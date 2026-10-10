@@ -2,7 +2,7 @@
 
 **Status:** Approved 2026-10-10 · **Stack:** SvelteKit, Svelte 5, TypeScript, Tailwind CSS v4, shadcn-svelte, Clerk, Convex · **Supersedes:** [starter plan](archive/promo-inbox-starter-plan.md)
 
-> **Agent instructions:** This document is the source of truth. Work one phase at a time, one issue at a time. Do not mark an issue done until its acceptance criteria pass. If a technical decision must change, write an ADR in `docs/adr/` first. Never weaken tenant isolation, subscriber consent, or untrusted-content isolation. Never build UI before the 3-Mobbin-options gate (Phase 1) has been passed for that screen.
+> **Agent instructions:** This document is the source of truth. Work one phase at a time, one issue at a time. Do not mark an issue done until its acceptance criteria pass. If a technical decision must change, write an ADR in `docs/adr/` first. Never weaken tenant isolation, subscriber consent, or untrusted-content isolation. Never build UI in the app before the design gate (three HTML/Tailwind examples grounded in Mobbin research, one picked) has been passed for that screen.
 
 ## Summary
 
@@ -28,13 +28,13 @@ Decisions locked for the MVP:
 
 ## Roles
 
-| Capability | SuperAdmin | Designer | Subscriber |
-|---|---|---|---|
-| Approve / suspend publishers, take down promotions | Yes, audited | No | No |
-| Create, edit, preview, publish own publisher's promotions | No (support access is post-MVP) | Yes, own publisher only | No |
-| See own publisher's audience | Audited | Aggregate counts only | No |
-| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber | As subscriber | Yes |
-| Compose / reply / forward | No | No | No |
+| Capability                                                  | SuperAdmin                      | Designer                | Subscriber |
+| ----------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- |
+| Approve / suspend publishers, take down promotions          | Yes, audited                    | No                      | No         |
+| Create, edit, preview, publish own publisher's promotions   | No (support access is post-MVP) | Yes, own publisher only | No         |
+| See own publisher's audience                                | Audited                         | Aggregate counts only   | No         |
+| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber                   | As subscriber           | Yes        |
+| Compose / reply / forward                                   | No                              | No                      | No         |
 
 Authorization rules:
 
@@ -46,18 +46,18 @@ Authorization rules:
 
 ## How this differs from the starter plan
 
-| Starter plan | Email Mark |
-|---|---|
-| Postgres + Drizzle, migrations | Convex schema (`convex/schema.ts`), indexes instead of SQL constraints |
-| "Select auth provider" | Clerk via `svelte-clerk`; Convex trusts Clerk JWTs (`convex/auth.config.ts`, JWT template `convex`) |
-| SvelteKit server actions / `src/lib/server/*` services | Convex queries/mutations/actions; every function calls a shared auth helper |
-| Roles from provider claims | Clerk = identity. Roles and publisher memberships live in Convex tables |
-| Monorepo, `workers/delivery`, `workers/compile` | Single package. Convex scheduler does fan-out; a Convex Node action does compile/sanitize |
-| Unique DB constraint for idempotent delivery | Mutation checks `by_campaign_subscriber` index before insert (Convex mutations are serializable transactions) |
-| Dedicated cookieless content origin from day one | MVP: sanitized artifact rendered in `<iframe sandbox="" srcdoc>` (no `allow-scripts`, no `allow-same-origin`, opaque origin) + CSP meta. Separate origin via Convex HTTP actions (`*.convex.site`) is a hardening task, recorded in an ADR |
-| Cursor pagination, optional real-time | Convex paginated queries; real-time comes free |
-| Full SuperAdmin suite | Light admin: approve/suspend publisher, take down promotion, audit log |
-| No design phase | Phase 1 is a full clickable prototype, signed off before any backend work |
+| Starter plan                                           | Email Mark                                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Postgres + Drizzle, migrations                         | Convex schema (`convex/schema.ts`), indexes instead of SQL constraints                                                                                                                                                                     |
+| "Select auth provider"                                 | Clerk via `svelte-clerk`; Convex trusts Clerk JWTs (`convex/auth.config.ts`, JWT template `convex`)                                                                                                                                        |
+| SvelteKit server actions / `src/lib/server/*` services | Convex queries/mutations/actions; every function calls a shared auth helper                                                                                                                                                                |
+| Roles from provider claims                             | Clerk = identity. Roles and publisher memberships live in Convex tables                                                                                                                                                                    |
+| Monorepo, `workers/delivery`, `workers/compile`        | Single package. Convex scheduler does fan-out; a Convex Node action does compile/sanitize                                                                                                                                                  |
+| Unique DB constraint for idempotent delivery           | Mutation checks `by_campaign_subscriber` index before insert (Convex mutations are serializable transactions)                                                                                                                              |
+| Dedicated cookieless content origin from day one       | MVP: sanitized artifact rendered in `<iframe sandbox="" srcdoc>` (no `allow-scripts`, no `allow-same-origin`, opaque origin) + CSP meta. Separate origin via Convex HTTP actions (`*.convex.site`) is a hardening task, recorded in an ADR |
+| Cursor pagination, optional real-time                  | Convex paginated queries; real-time comes free                                                                                                                                                                                             |
+| Full SuperAdmin suite                                  | Light admin: approve/suspend publisher, take down promotion, audit log                                                                                                                                                                     |
+| No design phase                                        | Phase 1 is a full clickable prototype, signed off before any backend work                                                                                                                                                                  |
 
 Carried over unchanged and non-negotiable: receive-only (no compose/reply/forward), delivery only to subscribers with an active opt-in, immutable publication revisions, one revision rendered in both views, designer HTML/CSS treated as untrusted, tenant isolation per publisher.
 
@@ -82,7 +82,16 @@ Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt cred
 
 ## Design gate (applies to all UI work)
 
-No screen or screen group is implemented until the product owner has chosen its direction from **three Mobbin examples**. The agent searches Mobbin, presents exactly three distinct examples with links and a one-line rationale each, the owner picks one or a mix, and the candidates, pick and reason are logged in [`docs/design/references.md`](design/references.md). Only then is the screen built. Every design issue lists this as its first acceptance criterion.
+No screen or screen group is implemented in the app until the product owner has chosen its direction from **three HTML/Tailwind examples**, each grounded in Mobbin research.
+
+1. **Research.** The agent searches the Mobbin MCP (screens and flows) for the screen group.
+2. **Build three examples.** The agent builds exactly three distinct, self-contained HTML + Tailwind CSS v4 mockups in `docs/design/options/<nn-screen-group>/option-{1,2,3}.html`, using realistic Email Mark content. Each one opens directly in a browser with no build step.
+3. **Cite Mobbin.** Every example names the Mobbin screens it draws on (app name, Mobbin URL, and what was taken from each), both in a comment block at the top of the HTML file and in the log entry. An example with no Mobbin reference is not valid.
+4. **Pick.** The owner picks one example, or a mix (for example "layout of 1, list rows of 2").
+5. **Log.** The three examples, their Mobbin references, the pick and the reason are recorded in [`docs/design/references.md`](design/references.md).
+6. **Build.** Only then is the screen built as a Svelte route under `src/routes/design/`.
+
+Every design issue lists this as its first acceptance criterion. Mobbin screenshots are research input and are not committed to the repo; the HTML examples are original work and are.
 
 ## Phase 1 — Design (prototype in `src/routes/design/`)
 
@@ -92,7 +101,10 @@ Goal: every MVP screen exists as a real, responsive, clickable Svelte page on mo
 
 ```text
 docs/design/
-  references.md        # Mobbin screens/flows cited per screen, with what we take from each
+  references.md        # per screen group: the 3 examples, their Mobbin references, the pick
+  options/             # the 3 HTML/Tailwind examples per screen group (design gate)
+    index.html         # links to every option
+    01-overall-direction/option-{1,2,3}.html
   DESIGN.md            # tokens, type scale, spacing, component inventory, interaction rules
 src/lib/design/mock/   # typed mock publishers, promotions, deliveries, sample promo HTML
 src/lib/components/
@@ -110,7 +122,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 
 **Tasks**
 
-1. **Overall direction (3 options)** — three Mobbin-backed directions for the app as a whole (e.g. dense mail-client, editorial/magazine, minimal reader). The pick sets the tone for everything after.
+1. **Overall direction (3 options)** — three HTML/Tailwind examples, each grounded in Mobbin references, showing directions for the app as a whole (e.g. dense mail-client, editorial/magazine, minimal reader). The pick sets the tone for everything after.
 2. **Design foundations** — from the chosen direction: brand treatment (via the `frontend-design` skill), color tokens light/dark in `theme.css`, type scale, radius/spacing, focus ring, motion rules incl. reduced motion. Write `DESIGN.md`.
 3. **Install shadcn-svelte primitives** — sidebar, resizable, scroll-area, button, badge, avatar, input, tabs, dropdown-menu, dialog, sheet, tooltip, skeleton, sonner, table, select, switch, command, breadcrumb, separator. Decide whether the existing `atoms/button` is kept or replaced by the shadcn button (one button, not two).
 4. **Mock data layer** — typed fixtures plus 4–6 sample promotions (plain CSS and Tailwind) rendered through the same sandboxed `srcdoc` iframe component the real app will use.
@@ -174,9 +186,10 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 
 ## Post-MVP roadmap
 
-Each post-MVP phase gets its own milestone and issues on the board (labelled `post-mvp`, status "Backlog"). Every phase that adds UI starts with a design task under `src/routes/design/` using the 3-Mobbin-options gate, exactly like Phase 1. Order is a recommendation: 7–10 are independent of each other, 11 depends on 7, 12 is optional.
+Each post-MVP phase gets its own milestone and issues on the board (labelled `post-mvp`, status "Backlog"). Every phase that adds UI starts with a design task under `src/routes/design/` using the design gate (three HTML/Tailwind examples grounded in Mobbin), exactly like Phase 1. Order is a recommendation: 7–10 are independent of each other, 11 depends on 7, 12 is optional.
 
 ### Phase 7 — Content-origin hardening
+
 - Serve artifacts from a separate cookieless origin (Convex HTTP actions on `*.convex.site` or a dedicated domain) with strict CSP and `frame-ancestors` limited to the app; short-lived signed artifact URLs derived from the authorized delivery.
 - Replace `srcdoc` rendering behind a feature flag; keep `srcdoc` as fallback.
 - External security review of sanitizer, CSP and sandbox.
@@ -184,6 +197,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 **Acceptance:** regression suite passes on the new origin; no app cookies or tokens are ever sent to it; flag can roll back instantly. Prerequisite for Phase 11.
 
 ### Phase 8 — Full moderation and admin
+
 - Moderation queue fed by subscriber reports and automated prepublish flags; optional `pending_review` gate for new publishers.
 - Publisher verification workflow and verified badge; admin user management; audit log filters/export; step-up auth for privileged actions (Clerk reverification).
 - Publisher-facing notices: rejection reasons, appeal.
@@ -191,6 +205,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 **Acceptance:** a reported promotion can be reviewed, taken down and appealed with a full audit trail; unverified publishers can't publish without review.
 
 ### Phase 9 — Publisher growth and insight
+
 - Privacy-preserving analytics: delivered / opened / expanded / favorited / unfollowed as aggregates only, minimum-cohort threshold, no per-subscriber view.
 - Public publisher profile pages and a discover directory with categories and search; shareable follow links and an embeddable follow button.
 - Teams: invite members, roles (`owner`, `publisher_admin`, `designer`), switch between publishers.
@@ -199,6 +214,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 **Acceptance:** analytics never expose an individual subscriber; a new user can go from a shared link to following a publisher in one flow; role changes are audited.
 
 ### Phase 10 — Subscriber experience upgrades
+
 - Notifications: opt-in email digest and/or web push for new promotions (transactional email via Resend; promotion content itself is never emailed).
 - Per-publisher preferences (mute, digest-only), custom folders/labels, saved searches, bulk actions, keyboard shortcuts and command palette.
 - Installable PWA with offline reading of already-opened promotions.
@@ -206,6 +222,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 **Acceptance:** notification preferences are per-publisher and honored; unsubscribing from notifications doesn't unfollow; offline reader shows cached promotions only.
 
 ### Phase 11 — Interactive Svelte promotions
+
 - Own threat model and ADR; approved component/library registry pinned to reviewed versions.
 - Isolated, network-restricted ephemeral build; artifacts on a third origin separate from app and static content; sandboxed iframe with `allow-scripts` only; schema-validated `postMessage` bridge (height, navigation request, engagement event).
 - Interactive preview in the studio, runtime diagnostics, reduced-motion and no-JS fallbacks; global kill switch.
@@ -214,6 +231,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 **Acceptance:** malicious component tests can't reach app cookies, parent DOM, private APIs, cross-user data or unrestricted network; disabling the tier leaves static promotions unaffected.
 
 ### Phase 12 — Monetization and scale (if pursued)
+
 - Publisher plans and limits (subscribers, sends per month, team seats) via Clerk Billing or Stripe; usage metering.
 - Scheduled recurring campaigns, audience segments based on declared preferences (not behavioral profiling), A/B subject tests on aggregate opens.
 - Load testing at 100k+ deliveries per campaign; data retention and archival policy.
@@ -222,7 +240,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 
 ## Key paths
 
-- Docs: `docs/PLAN.md`, `docs/design/DESIGN.md`, `docs/design/references.md`, `docs/adr/`
+- Docs: `docs/PLAN.md`, `docs/design/DESIGN.md`, `docs/design/references.md`, `docs/design/options/`, `docs/adr/`
 - Phase 1: `src/routes/design/**`, `src/lib/design/mock/**`, `src/lib/components/{ui,inbox,studio,admin,shared}/**`, `src/styles/theme.css`
 - Phase 2+: `convex/schema.ts`, `convex/auth.config.ts`, `convex/lib/auth.ts`, `src/hooks.server.ts`, `src/routes/+layout.svelte`, `svelte.config.js`
 

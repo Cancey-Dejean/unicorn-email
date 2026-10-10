@@ -7,7 +7,7 @@ A receive-only promotional inbox. Publishers author promotions in HTML, CSS and 
 ## Docs
 
 - [Product & implementation plan](docs/PLAN.md) — source of truth for scope, phases and acceptance criteria
-- [Design references](docs/design/references.md) — Mobbin options and picks per screen
+- [Design references](docs/design/references.md) — the three HTML/Tailwind examples per screen, their Mobbin references, and the pick
 - [Original starter plan](docs/archive/promo-inbox-starter-plan.md) — superseded
 
 The project is currently in **Phase 1 — Design**: a clickable prototype under `src/routes/design/` on mock data.
