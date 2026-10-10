@@ -344,9 +344,73 @@ export const groups: DesignGroup[] = [
 		scope:
 			'What the inbox, folders, search and reader show when there is nothing or something fails.',
 		persona: 'subscriber',
-		status: 'planned',
+		status: 'draft',
 		issue: 20,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Icon, one line, one action',
+				summary: 'Every state is a centred icon, title, one line of help and a single button.',
+				mobbin: [
+					{
+						app: 'Instagram',
+						url: 'https://mobbin.com/screens/a0e4ba1d-595a-4943-81d4-0e857fb4fa6e',
+						taken: 'Centred icon, short title, one line of help, one button.'
+					},
+					{
+						app: 'Skiff',
+						url: 'https://mobbin.com/screens/f7e56d77-8f37-4741-8f7b-9fa1b2c0ddf4',
+						taken: 'Errors in the same centred layout with a quieter second action.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Suggest the next step',
+				summary:
+					'Each state puts its fix on screen: publishers to follow, filters to remove, a support reference.',
+				mobbin: [
+					{
+						app: 'GoFundMe',
+						url: 'https://mobbin.com/screens/90bfbd85-1a4a-44a4-99f3-c3b32ea814d0',
+						taken: 'Empty state followed by a suggested list with Follow buttons.'
+					},
+					{
+						app: 'Curater',
+						url: 'https://mobbin.com/screens/c35ff1b5-2d0c-4504-ae84-1f954dbae662',
+						taken: 'Icon, title and explanation above the suggestions.'
+					},
+					{
+						app: 'PayPal',
+						url: 'https://mobbin.com/screens/71044211-2f4a-4b72-a66f-867a5ea94b35',
+						taken: 'Errors say it happens sometimes and give a reference to quote.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Stay in place',
+				summary:
+					'Tabs and column headings stay; messages sit where rows would start; errors are a banner.',
+				mobbin: [
+					{
+						app: 'Pin',
+						url: 'https://mobbin.com/screens/98cd8c88-3c85-4adc-9135-decb672479c9',
+						taken: 'Message top left where content would start, not floating in the centre.'
+					},
+					{
+						app: 'Front',
+						url: 'https://mobbin.com/screens/3d94bfd1-8132-4d90-94dc-7b3b05be77bb',
+						taken: 'Surrounding tabs and structure stay visible while a pane is empty.'
+					},
+					{
+						app: 'Typeform',
+						url: 'https://mobbin.com/screens/5794c9e8-ca65-40a4-b2d3-8ed618245921',
+						taken: 'Left-aligned errors with Retry and a second way forward.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '06-studio-lists',
