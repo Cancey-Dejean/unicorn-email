@@ -195,9 +195,67 @@ export const groups: DesignGroup[] = [
 		title: 'Immersive reader and mobile reading flow',
 		scope: 'Full-screen view of a promotion, and the list-to-reader flow on phones.',
 		persona: 'subscriber',
-		status: 'planned',
+		status: 'draft',
 		issue: 18,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Top bar reader',
+				summary: 'Slim bar with back, publisher, actions and paging; promotion fills the rest.',
+				mobbin: [
+					{
+						app: 'Substack',
+						url: 'https://mobbin.com/screens/748e369a-1f0e-444f-a010-dd66dafd23bb',
+						taken: 'Slim bar: way out on the left, publication, actions and previous / next.'
+					},
+					{
+						app: 'Microsoft Outlook (iOS)',
+						url: 'https://mobbin.com/screens/3502aa8b-f0ab-4d42-806a-b4aa94adfee7',
+						taken: 'On phones, back at the top and message actions in a bottom bar.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Edge to edge with floating controls',
+				summary: 'Promotion owns the whole screen; back, actions and paging float above it.',
+				mobbin: [
+					{
+						app: 'Obvious',
+						url: 'https://mobbin.com/screens/96f27d01-4ea9-47f4-bc24-559c3ae4e4da',
+						taken: 'Full-screen content with a floating pill for previous, position and next.'
+					},
+					{
+						app: 'Notion Mail (iOS)',
+						url: 'https://mobbin.com/screens/59484aa7-87e2-4e90-bf30-306960344463',
+						taken: 'Circular floating back button; action pills floating at the bottom.'
+					},
+					{
+						app: 'Apple Mail (iOS)',
+						url: 'https://mobbin.com/screens/523cc9d8-8627-4ca4-9fc0-8010e11dbfd1',
+						taken: 'Floating previous / next pair.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Stage with a side rail',
+				summary: 'Promotion as a centred page on a quiet canvas, actions in a rail beside it.',
+				mobbin: [
+					{
+						app: 'Mistral AI',
+						url: 'https://mobbin.com/screens/bcb01f7b-a499-4958-8b20-db03ff2062c1',
+						taken:
+							'Centred page on a quiet canvas, close and title top left, tool rail at the right.'
+					},
+					{
+						app: 'Matter',
+						url: 'https://mobbin.com/screens/93dc0dbd-a31c-4720-ae35-43112a852628',
+						taken: 'Icon-only actions stacked in the margin beside the reading column.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '04-search-subscriptions',
