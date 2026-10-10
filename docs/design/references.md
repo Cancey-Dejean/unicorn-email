@@ -37,3 +37,20 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Pick:** Option 1, with the icon sidebar of option 3. Built as: [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte)
 - **Reason:** Owner's choice — the familiar, dense inbox of option 1, with option 3's narrow icon rail replacing the full text sidebar.
 - **Consequences of the mix:** built on the shadcn-svelte `dashboard-01` block, with its sidebar collapsed to icons by default. Collapsed, it shows icons with tooltips for Inbox, Unread, Favorites, Archive and Discover, with Subscriptions, Settings, Help and the account menu at the bottom; search and filters sit in the header. It can expand to the full sidebar, which brings back labels, counts and the publisher list.
+
+### 02 — Inbox with folders, list and reading pane
+
+- **Date:** 2026-10-10
+- **Options:**
+  1. [`designs/02-inbox/option-1.svelte`](../../designs/02-inbox/option-1.svelte) — Compact rows with hover actions: one-line rows, star on every row, quick actions on hover, resizable reading pane
+     - Mobbin: [Superhuman Mail — starred list](https://mobbin.com/screens/8df679bd-12c9-4357-ae31-9782d80ac83f) — one-line rows grouped by date; quick actions replace the date on hover
+     - Mobbin: [Proton — inbox](https://mobbin.com/screens/a6838f9e-79d2-427c-bb4a-35e7e932d55c) — star toggle at the start of every row; filter chips above the list
+  2. [`designs/02-inbox/option-2.svelte`](../../designs/02-inbox/option-2.svelte) — Two-line cards with folder tabs: narrow column of avatar-led cards, most width to the promotion
+     - Mobbin: [Front — inbox](https://mobbin.com/screens/a25fd5f3-a74a-4abc-b5f5-11b38cb684fa) — narrow column of two-line cards with tabs above, wide open message
+     - Mobbin: [Cloaked — inbox](https://mobbin.com/screens/081f50d8-6969-47f6-9483-e94a95c3d3ef) — avatar-led cards grouped by day
+  3. [`designs/02-inbox/option-3.svelte`](../../designs/02-inbox/option-3.svelte) — Table with bulk actions, message in a sheet: full-width table with checkboxes; a promotion opens in a side sheet
+     - Mobbin: [Pipedrive — mail](https://mobbin.com/screens/ef1079dc-0645-4bab-a9f4-eb26868e75b5) — full-width mail table with checkboxes and a bulk toolbar with a selected count
+     - Mobbin: [Skiff — inbox](https://mobbin.com/screens/1c56a7f4-a30a-4398-9376-73f9b76cff43) — avatar and verified mark beside the sender, unread dot before the subject
+- **Pick:** Option 3, as built.
+- **Reason:** Owner's choice.
+- **Consequences:** the inbox has no always-visible reading pane. This replaces the list / reading-pane split shown in the 01 overall-direction mockup; the shell, sidebar and density from 01 are unchanged. A promotion opens in a sheet over the table, so the "docked pane" in the plan's dual-view contract is this sheet, and Expand still leads to the immersive view (issue 18). Folder tabs give way to the bulk toolbar while rows are selected. Below the `md` breakpoint the Publisher and Received columns fold into the Promotion cell.

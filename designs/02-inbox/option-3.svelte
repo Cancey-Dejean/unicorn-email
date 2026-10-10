@@ -53,17 +53,19 @@
 
 	<div class="flex h-12 shrink-0 items-center gap-2 border-b px-4">
 		{#if inbox.checked.length}
-			<span class="text-sm font-medium">{inbox.checked.length} selected</span>
+			<span class="text-sm font-medium whitespace-nowrap">{inbox.checked.length} selected</span>
 			<Button variant="outline" size="sm" onclick={() => bulk({ unread: false })}>
-				<MailOpenIcon /> Mark read
+				<MailOpenIcon /><span class="sr-only sm:not-sr-only">Mark read</span>
 			</Button>
 			<Button variant="outline" size="sm" onclick={() => bulk({ favorite: true })}>
-				<StarIcon /> Favorite
+				<StarIcon /><span class="sr-only sm:not-sr-only">Favorite</span>
 			</Button>
 			<Button variant="outline" size="sm" onclick={() => bulk({ archived: true })}>
-				<ArchiveIcon /> Archive
+				<ArchiveIcon /><span class="sr-only sm:not-sr-only">Archive</span>
 			</Button>
-			<Button variant="outline" size="sm"><EyeOffIcon /> Hide</Button>
+			<Button variant="outline" size="sm"
+				><EyeOffIcon /><span class="sr-only sm:not-sr-only">Hide</span></Button
+			>
 			<Button variant="ghost" size="sm" class="ml-auto" onclick={() => (inbox.checked = [])}>
 				Clear
 			</Button>
@@ -92,10 +94,10 @@
 							aria-label="Select all"
 						/>
 					</Table.Head>
-					<Table.Head class="w-56">Publisher</Table.Head>
+					<Table.Head class="hidden w-56 md:table-cell">Publisher</Table.Head>
 					<Table.Head>Promotion</Table.Head>
 					<Table.Head class="w-10"><span class="sr-only">Favorite</span></Table.Head>
-					<Table.Head class="w-28 pr-4 text-right">Received</Table.Head>
+					<Table.Head class="hidden w-28 pr-4 text-right md:table-cell">Received</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -112,7 +114,7 @@
 								aria-label="Select {delivery.title}"
 							/>
 						</Table.Cell>
-						<Table.Cell>
+						<Table.Cell class="hidden md:table-cell">
 							<span class="flex items-center gap-2">
 								<Avatar.Root class="size-6">
 									<Avatar.Fallback class="{delivery.art} text-[10px] font-semibold text-stone-900">
@@ -143,9 +145,28 @@
 									<span class="size-1.5 shrink-0 rounded-full bg-blue-600"></span>
 									<span class="sr-only">Unread.</span>
 								{/if}
-								<span class="truncate">
-									<span class={cn(delivery.unread && 'font-semibold')}>{delivery.title}</span>
-									<span class="text-muted-foreground">— {delivery.preheader}</span>
+								<span class="min-w-0 flex-1">
+									<!-- Below md the publisher and date move into this cell. -->
+									<span class="flex items-center gap-1 text-xs text-muted-foreground md:hidden">
+										<span
+											class={cn('truncate', delivery.unread && 'font-semibold text-foreground')}
+										>
+											{delivery.publisher}
+										</span>
+										{#if delivery.promotion.publisher.verified}
+											<BadgeCheckIcon class="size-3 shrink-0 text-emerald-700" aria-hidden="true" />
+										{/if}
+										<span class="ml-auto shrink-0">{delivery.date}</span>
+									</span>
+									<span class="block truncate">
+										<span class={cn(delivery.unread && 'font-semibold')}>{delivery.title}</span>
+										<span class="hidden text-muted-foreground md:inline"
+											>— {delivery.preheader}</span
+										>
+									</span>
+									<span class="block truncate text-muted-foreground md:hidden">
+										{delivery.preheader}
+									</span>
 								</span>
 							</button>
 						</Table.Cell>
@@ -164,7 +185,9 @@
 								/>
 							</Button>
 						</Table.Cell>
-						<Table.Cell class="pr-4 text-right text-muted-foreground">{delivery.date}</Table.Cell>
+						<Table.Cell class="hidden pr-4 text-right text-muted-foreground md:table-cell">
+							{delivery.date}
+						</Table.Cell>
 					</Table.Row>
 				{:else}
 					<Table.Row>

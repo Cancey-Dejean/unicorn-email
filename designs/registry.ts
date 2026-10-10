@@ -130,7 +130,7 @@ export const groups: DesignGroup[] = [
 		title: 'Inbox with folders, list and reading pane',
 		scope: 'Folder navigation, message list, reading pane and message actions.',
 		persona: 'subscriber',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 17,
 		options: [
 			{
@@ -172,6 +172,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-3',
 				title: 'Table with bulk actions, message in a sheet',
+				chosen: true,
 				summary:
 					'Full-width table with checkboxes and bulk actions; a promotion opens in a side sheet.',
 				mobbin: [
