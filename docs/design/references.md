@@ -21,4 +21,20 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 ## Entries
 
-_None yet._
+### 01 — Overall direction
+
+- **Date:** 2026-10-10
+- **Examples:**
+  1. [`options/01-overall-direction/option-1.html`](options/01-overall-direction/option-1.html) — Workhorse inbox: neutral, dense, folder sidebar, one-line rows grouped by date, reading pane on the right
+     - Mobbin: [Notion Mail — inbox with reading pane](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf) — three-region layout, single-line rows, slide-in reading pane
+     - Mobbin: [Superhuman Mail — inbox](https://mobbin.com/screens/e0c1b181-0384-4e82-b424-397a5b7a10f2) — date-grouped list, sender column ahead of subject, low chrome
+  2. [`options/01-overall-direction/option-2.html`](options/01-overall-direction/option-2.html) — Editorial feed: warm paper tone, serif headlines, one centred column of roomy rows with thumbnails
+     - Mobbin: [Substack — subscriptions](https://mobbin.com/screens/a73e691c-0ab5-4bfd-b0b6-7e4323728b03) — slim sidebar, publication-first rows, thumbnail, unread dot, filter tabs
+     - Mobbin: [Hashnode — reading history](https://mobbin.com/screens/5bb91bec-6f5a-40ab-a791-353c0c742fe3) — avatar line above the headline, bookmark on the row
+  3. [`options/01-overall-direction/option-3.html`](options/01-overall-direction/option-3.html) — Showcase inbox: dark canvas, image-led cards, opened promotion on a large rounded stage
+     - Mobbin: [Givingli — inbox](https://mobbin.com/screens/17d1e6c9-66db-464a-bb1f-19b076c63b76) — icon-and-label rail, edge-to-edge pane, floating pill controls
+     - Mobbin: [Matter — home](https://mobbin.com/screens/2214f7f4-9b62-422f-af70-66977abd72ea) — image-forward cards with overlaid titles
+- **Pick:** Option 1, with the icon sidebar of option 3. Combined mockup: [`options/01-overall-direction/chosen.html`](options/01-overall-direction/chosen.html)
+- **Reason:** Owner's choice — the familiar, dense inbox of option 1, with option 3's narrow icon rail replacing the full text sidebar.
+- **Consequences of the mix:** the rail holds Inbox, Unread, Favorites, Archive, Discover and Following; search and the publisher filter move into the list header because the rail has no room for a publisher list. The rail is drawn in option 1's light neutral palette rather than option 3's dark one.
+
