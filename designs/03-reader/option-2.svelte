@@ -17,7 +17,7 @@
 	import PromotionFrame from '$lib/components/promotion-frame.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils.js';
-	import { ReaderNav, inboxHref } from './parts/reader-nav.svelte';
+	import { ReaderNav } from './parts/reader-nav.svelte';
 
 	const nav = new ReaderNav();
 	const pill = 'rounded-full border bg-background/90 shadow-lg backdrop-blur';
@@ -33,7 +33,7 @@
 
 	<Button
 		variant="outline"
-		href={inboxHref}
+		href={nav.inboxHref}
 		class={cn(pill, 'absolute top-3 left-3 h-10 px-0 max-sm:w-10 sm:px-4')}
 	>
 		<ArrowLeftIcon /><span class="sr-only sm:not-sr-only">Back to Inbox</span>

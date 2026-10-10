@@ -1,20 +1,21 @@
-import { resolve } from '$app/paths';
+import { page } from '$app/state';
 import ArchiveIcon from '@lucide/svelte/icons/archive';
 import ArchiveRestoreIcon from '@lucide/svelte/icons/archive-restore';
 import MailIcon from '@lucide/svelte/icons/mail';
 import StarIcon from '@lucide/svelte/icons/star';
 import { frameTitle } from '$designs/mock/data';
 import { InboxState } from '$designs/02-inbox/parts/inbox-state.svelte';
-
-/** The inbox design chosen in 02; "Back to Inbox" returns here. */
-export const inboxHref = resolve('/design/[group]/[option]', {
-	group: '02-inbox',
-	option: 'option-3'
-});
+import { inboxHref } from './links';
 
 /** Local behaviour shared by the reader designs: which promotion is open, paging and actions. */
 export class ReaderNav {
-	inbox = new InboxState();
+	// Opened from the inbox with ?id= and ?folder=, so paging stays within the folder the reader
+	// came from and Back returns to it.
+	inbox = new InboxState({
+		folder: page.url.searchParams.get('folder'),
+		openId: Number(page.url.searchParams.get('id')) || undefined
+	});
+	inboxHref = $derived(inboxHref(this.inbox.folder));
 
 	delivery = $derived(this.inbox.opened ?? this.inbox.items[0]);
 	frameTitle = $derived(frameTitle(this.delivery.promotion));

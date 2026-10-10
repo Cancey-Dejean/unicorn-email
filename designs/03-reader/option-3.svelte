@@ -17,14 +17,14 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import { cn } from '$lib/utils.js';
-	import { ReaderNav, inboxHref } from './parts/reader-nav.svelte';
+	import { ReaderNav } from './parts/reader-nav.svelte';
 
 	const nav = new ReaderNav();
 </script>
 
 <div class="flex h-svh flex-col bg-muted">
 	<header class="flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4">
-		<Button variant="ghost" size="icon" href={inboxHref} aria-label="Back to Inbox">
+		<Button variant="ghost" size="icon" href={nav.inboxHref} aria-label="Back to Inbox">
 			<XIcon />
 		</Button>
 		<div class="min-w-0">

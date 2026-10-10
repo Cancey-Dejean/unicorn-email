@@ -8,6 +8,8 @@ export const folders = [
 ] as const;
 export type Folder = (typeof folders)[number]['value'];
 
+export const isFolder = (value: unknown): value is Folder => folders.some((f) => f.value === value);
+
 const inFolder: Record<Folder, (d: Delivery) => boolean> = {
 	inbox: (d) => !d.archived,
 	unread: (d) => !d.archived && d.unread,
@@ -25,8 +27,14 @@ export class InboxState {
 	visible = $derived(this.items.filter(inFolder[this.folder]));
 	opened = $derived(this.items.find((d) => d.id === this.openId) ?? null);
 
-	constructor({ open = true }: { open?: boolean } = {}) {
-		if (open) this.open(this.items[0].id);
+	constructor({
+		open = true,
+		folder,
+		openId
+	}: { open?: boolean; folder?: string | null; openId?: number } = {}) {
+		if (isFolder(folder)) this.folder = folder;
+		if (openId && this.items.some((d) => d.id === openId)) this.open(openId);
+		else if (open) this.open(this.items[0].id);
 	}
 
 	count(folder: Folder) {

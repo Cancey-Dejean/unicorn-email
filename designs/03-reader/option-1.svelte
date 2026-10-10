@@ -18,14 +18,14 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import { cn } from '$lib/utils.js';
-	import { ReaderNav, inboxHref } from './parts/reader-nav.svelte';
+	import { ReaderNav } from './parts/reader-nav.svelte';
 
 	const nav = new ReaderNav();
 </script>
 
 <div class="flex h-svh flex-col bg-background">
 	<header class="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:px-4">
-		<Button variant="ghost" size="sm" href={inboxHref}>
+		<Button variant="ghost" size="sm" href={nav.inboxHref}>
 			<ArrowLeftIcon /><span class="sr-only sm:not-sr-only">Back to Inbox</span>
 		</Button>
 		<Separator orientation="vertical" class="mx-1 hidden data-vertical:h-5 sm:block" />

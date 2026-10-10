@@ -195,12 +195,13 @@ export const groups: DesignGroup[] = [
 		title: 'Immersive reader and mobile reading flow',
 		scope: 'Full-screen view of a promotion, and the list-to-reader flow on phones.',
 		persona: 'subscriber',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 18,
 		options: [
 			{
 				slug: 'option-1',
 				title: 'Top bar reader',
+				chosen: true,
 				summary: 'Slim bar with back, publisher, actions and paging; promotion fills the rest.',
 				mobbin: [
 					{
