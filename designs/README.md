@@ -1,0 +1,34 @@
+# Designs
+
+Design work for Email Mark, built with Svelte and shadcn-svelte so it is as close to the real app as possible. Nothing here is imported by the app itself.
+
+## Viewing
+
+```sh
+pnpm dev
+```
+
+Open <http://localhost:5173/design>. Each design renders full-screen at `/design/<group>/<option>` with a small switcher at the bottom.
+
+## Layout
+
+```text
+designs/
+  registry.ts            # every group and option, with Mobbin references
+  mock/                  # typed mock data and sample promotions
+  01-overall-direction/
+    option-1.svelte      # the three options
+    option-2.svelte
+    option-3.svelte
+    chosen.svelte        # the product owner's pick, once made
+    parts/               # pieces shared between options in this group
+```
+
+## Adding a screen group
+
+Follow the design gate in [`docs/PLAN.md`](../docs/PLAN.md#design-gate-applies-to-all-ui-work):
+
+1. Research the screen group with the Mobbin MCP.
+2. Create `designs/<nn-screen-group>/option-1.svelte`, `option-2.svelte` and `option-3.svelte`. Use shadcn-svelte components from `$lib/components/ui` and the semantic color classes in [`docs/design/DESIGN.md`](../docs/design/DESIGN.md). Import mock data from `$designs/mock`.
+3. Start each file with a comment listing the Mobbin screens it draws on, and add the group to `registry.ts` with the same references.
+4. After the pick, add `chosen.svelte` (if the pick is a mix) and log it in [`docs/design/references.md`](../docs/design/references.md).

@@ -13,7 +13,15 @@ const config = {
 		// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 		adapter: adapter(),
 		alias: {
-			'@/*': './src/*'
+			'@/*': './src/*',
+			$designs: './designs'
+		},
+		// Type-check and lint the design work that lives outside src/.
+		typescript: {
+			config: (config) => ({
+				...config,
+				include: [...config.include, '../designs/**/*.ts', '../designs/**/*.svelte']
+			})
 		}
 	}
 };

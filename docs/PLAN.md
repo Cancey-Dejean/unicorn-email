@@ -2,7 +2,7 @@
 
 **Status:** Approved 2026-10-10 · **Stack:** SvelteKit, Svelte 5, TypeScript, Tailwind CSS v4, shadcn-svelte, Clerk, Convex · **Supersedes:** [starter plan](archive/promo-inbox-starter-plan.md)
 
-> **Agent instructions:** This document is the source of truth. Work one phase at a time, one issue at a time. Do not mark an issue done until its acceptance criteria pass. If a technical decision must change, write an ADR in `docs/adr/` first. Never weaken tenant isolation, subscriber consent, or untrusted-content isolation. Never build UI in the app before the design gate (three HTML/Tailwind examples grounded in Mobbin research, one picked) has been passed for that screen.
+> **Agent instructions:** This document is the source of truth. Work one phase at a time, one issue at a time. Do not mark an issue done until its acceptance criteria pass. If a technical decision must change, write an ADR in `docs/adr/` first. Never weaken tenant isolation, subscriber consent, or untrusted-content isolation. Never build UI in the app before the design gate (three Svelte + shadcn-svelte options grounded in Mobbin research, one picked) has been passed for that screen.
 
 ## Summary
 
@@ -82,16 +82,16 @@ Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt cred
 
 ## Design gate (applies to all UI work)
 
-No screen or screen group is implemented in the app until the product owner has chosen its direction from **three HTML/Tailwind examples**, each grounded in Mobbin research.
+No screen or screen group is implemented in the app until the product owner has chosen its direction from **three designs built with Svelte and shadcn-svelte**, each grounded in Mobbin research.
 
 1. **Research.** The agent searches the Mobbin MCP (screens and flows) for the screen group.
-2. **Build three examples.** The agent builds exactly three distinct, self-contained HTML + Tailwind CSS v4 mockups in `docs/design/options/<nn-screen-group>/option-{1,2,3}.html`, using realistic Email Mark content. Each one opens directly in a browser with no build step.
-3. **Cite Mobbin.** Every example names the Mobbin screens it draws on (app name, Mobbin URL, and what was taken from each), both in a comment block at the top of the HTML file and in the log entry. An example with no Mobbin reference is not valid.
-4. **Pick.** The owner picks one example, or a mix (for example "layout of 1, list rows of 2").
-5. **Log.** The three examples, their Mobbin references, the pick and the reason are recorded in [`docs/design/references.md`](design/references.md).
-6. **Build.** Only then is the screen built as a Svelte route under `src/routes/design/`.
+2. **Build three options.** The agent builds exactly three distinct designs as Svelte components in `designs/<nn-screen-group>/option-{1,2,3}.svelte`, using the app's own shadcn-svelte components, theme and realistic mock content, so they are as close to the real app as possible. They are viewed at `/design/<group>/<option>` with `pnpm dev`.
+3. **Cite Mobbin.** Every option names the Mobbin screens it draws on (app name, Mobbin URL, and what was taken from each) in a comment at the top of the file and in `designs/registry.ts`. An option with no Mobbin reference is not valid.
+4. **Pick.** The owner picks one option, or a mix (for example "option 1 with the sidebar of option 3"). A mix is built as `chosen.svelte`.
+5. **Log.** The three options, their Mobbin references, the pick and the reason are recorded in [`docs/design/references.md`](design/references.md).
+6. **Build.** Only then is the screen built into the prototype and, later, the app.
 
-Every design issue lists this as its first acceptance criterion. Mobbin screenshots are research input and are not committed to the repo; the HTML examples are original work and are.
+Every design issue lists this as its first acceptance criterion. Mobbin screenshots are research input and are not committed to the repo.
 
 ## Phase 1 — Design (prototype in `src/routes/design/`)
 
@@ -101,19 +101,15 @@ Goal: every MVP screen exists as a real, responsive, clickable Svelte page on mo
 
 ```text
 docs/design/
-  references.md        # per screen group: the 3 examples, their Mobbin references, the pick
-  options/             # the 3 HTML/Tailwind examples per screen group (design gate)
-    index.html         # links to every option
-    01-overall-direction/option-{1,2,3}.html
+  references.md        # per screen group: the 3 options, their Mobbin references, the pick
   DESIGN.md            # what we use from shadcn-svelte/Tailwind, usage rules, component inventory
-src/lib/design/mock/   # typed mock publishers, promotions, deliveries, sample promo HTML
+designs/               # all design work, in Svelte + shadcn-svelte (not imported by the app)
+  registry.ts          # every group and option, with Mobbin references
+  mock/                # typed mock publishers, promotions, deliveries, sample promo
+  <nn-screen-group>/   # option-1.svelte, option-2.svelte, option-3.svelte, chosen.svelte
 src/lib/components/
-  ui/                  # shadcn-svelte primitives (card already present)
-  inbox/ studio/ admin/ shared/   # composite components, each with a Storybook story
-src/routes/design/
-  +layout.svelte       # prototype chrome: persona switcher, viewport hints, screen index
-  +page.svelte         # index of all screens with status (draft / reviewed / approved)
-  inbox/ …  studio/ …  admin/ …  auth/ …  onboarding/ …
+  ui/                  # shadcn-svelte primitives
+src/routes/design/     # viewer only: index at /design, each design at /design/<group>/<option>
 ```
 
 Reuse what exists: `components.json` (shadcn-svelte registry, `$lib/components/ui`), `src/styles/theme.css` + `globals.css` for tokens, `src/lib/utils.ts`, `tailwind-variants`, `@lucide/svelte`, and the Storybook setup (a11y + themes addons) for component-level review.
@@ -122,7 +118,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 
 **Tasks**
 
-1. **Overall direction (3 options)** — three HTML/Tailwind examples, each grounded in Mobbin references, showing directions for the app as a whole (e.g. dense mail-client, editorial/magazine, minimal reader). The pick sets the tone for everything after.
+1. **Overall direction (3 options)** — three Svelte + shadcn-svelte options, each grounded in Mobbin references, showing directions for the app as a whole (e.g. dense mail-client, editorial/magazine, minimal reader). The pick sets the tone for everything after.
 2. **Design foundations** — no custom tokens: use the shadcn-svelte `neutral` theme already in `theme.css` and Tailwind's default type and spacing scales as-is. Write a short `DESIGN.md` recording that decision, the usage rules (semantic color classes, accent colors, motion) and the chosen direction.
 3. **Install shadcn-svelte primitives** — sidebar, resizable, scroll-area, button, badge, avatar, input, tabs, dropdown-menu, dialog, sheet, tooltip, skeleton, sonner, table, select, switch, command, breadcrumb, separator. Decide whether the existing `atoms/button` is kept or replaced by the shadcn button (one button, not two).
 4. **Mock data layer** — typed fixtures plus 4–6 sample promotions (plain CSS and Tailwind) rendered through the same sandboxed `srcdoc` iframe component the real app will use.
@@ -186,7 +182,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 
 ## Post-MVP roadmap
 
-Each post-MVP phase gets its own milestone and issues on the board (labelled `post-mvp`, status "Backlog"). Every phase that adds UI starts with a design task under `src/routes/design/` using the design gate (three HTML/Tailwind examples grounded in Mobbin), exactly like Phase 1. Order is a recommendation: 7–10 are independent of each other, 11 depends on 7, 12 is optional.
+Each post-MVP phase gets its own milestone and issues on the board (labelled `post-mvp`, status "Backlog"). Every phase that adds UI starts with a design task under `src/routes/design/` using the design gate (three Svelte + shadcn-svelte options grounded in Mobbin), exactly like Phase 1. Order is a recommendation: 7–10 are independent of each other, 11 depends on 7, 12 is optional.
 
 ### Phase 7 — Content-origin hardening
 
@@ -240,8 +236,8 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 
 ## Key paths
 
-- Docs: `docs/PLAN.md`, `docs/design/DESIGN.md`, `docs/design/references.md`, `docs/design/options/`, `docs/adr/`
-- Phase 1: `src/routes/design/**`, `src/lib/design/mock/**`, `src/lib/components/{ui,inbox,studio,admin,shared}/**`, `src/styles/theme.css`
+- Docs: `docs/PLAN.md`, `docs/design/DESIGN.md`, `docs/design/references.md`, `docs/adr/`
+- Phase 1: `designs/**`, `src/routes/design/**`, `src/lib/components/ui/**`
 - Phase 2+: `convex/schema.ts`, `convex/auth.config.ts`, `convex/lib/auth.ts`, `src/hooks.server.ts`, `src/routes/+layout.svelte`, `svelte.config.js`
 
 ## Testing strategy
