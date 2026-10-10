@@ -47,8 +47,12 @@ export default defineConfig(
 		rules: { 'svelte/no-useless-children-snippet': 'off' }
 	},
 	{
-		// shadcn-svelte primitives are generated; links receive their href from the caller.
-		files: ['src/lib/components/ui/**'],
-		rules: { 'svelte/no-navigation-without-resolve': 'off' }
+		// shadcn-svelte primitives and blocks are generated. Links receive their href from the
+		// caller, and unused parameters are prefixed with an underscore.
+		files: ['src/lib/components/ui/**', 'src/lib/components/nav-*.svelte'],
+		rules: {
+			'svelte/no-navigation-without-resolve': 'off',
+			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }]
+		}
 	}
 );

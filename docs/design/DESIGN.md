@@ -20,16 +20,24 @@ Email Mark uses [shadcn-svelte](https://shadcn-svelte.com/) on Tailwind CSS v4 *
 1. **Don't add tokens.** If a design seems to need a new color, size or font, use the nearest shadcn-svelte or Tailwind default instead. Changing `theme.css` needs the product owner's say-so.
 2. **Use semantic color classes** in designs and in the app: `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-sidebar`, `bg-primary`, `bg-accent`, `text-destructive`. These switch with dark mode automatically. Avoid raw `neutral-*` classes for app chrome.
 3. **Accent colors come from Tailwind's default palette**, used sparingly and never as the only signal: `blue-600` for the unread dot, `amber-500` for a favorite star, `emerald-700` for the verified mark. Each is paired with text or an accessible name.
-4. **Prefer a shadcn-svelte component** over a hand-built one. Add components with `pnpm dlx shadcn-svelte@latest add <name>`.
+4. **Start from a shadcn-svelte block, then a component, then hand-built — in that order.** Before designing a screen, check [shadcn-svelte blocks](https://www.shadcn-svelte.com/blocks) for one that fits and build on it. Add blocks and components with `pnpm dlx shadcn-svelte@latest add <name>`.
 5. **Dark mode** uses the `.dark` class already wired in `src/styles/globals.css`.
 6. **Motion** uses Tailwind and `tw-animate-css` defaults. Wrap non-essential animation in `motion-safe:` so it is skipped under `prefers-reduced-motion`.
 7. **Promotions are the exception.** Designer-authored content inside the sandboxed frame brings its own colors and type; app chrome around it stays neutral so the promotion carries the color.
+
+## Blocks in use
+
+| Block                                                  | What we use it for                                                                                                                                             | Files                                                                                                                                                                                           |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`dashboard-01`](https://www.shadcn-svelte.com/blocks) | The app shell: collapsible sidebar, header and inset layout. Its cards, chart and data table are the starting point for the studio dashboard and list screens. | `src/lib/components/app-sidebar.svelte`, `nav-*.svelte`, `site-header.svelte`, `section-cards.svelte`, `chart-area-interactive.svelte`, `data-table*.svelte`; reference page at `/dashboard-01` |
+
+Changes made to the block for Email Mark: navigation and user data replaced with subscriber placeholders; the "Quick Create" and mail buttons removed from the sidebar (Email Mark has no compose); sidebar collapses to icons instead of off-canvas; header takes a title and action slot.
 
 ## Chosen direction
 
 Option 1 with the icon rail of option 3 — see [`references.md`](references.md#01--overall-direction) and [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte).
 
-- **Layout:** collapsible icon sidebar · message list · reading pane, with a resizable divider.
+- **Layout:** the `dashboard-01` shell (collapsible icon sidebar, header, inset content) holding the message list and reading pane with a resizable divider.
 - **Density:** one-line rows at `text-sm`, grouped by date.
 - **Chrome:** neutral and quiet; borders over shadows.
 
