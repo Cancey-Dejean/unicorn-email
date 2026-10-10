@@ -19,13 +19,90 @@
 			// Mock content shared by the design-gate examples. Not used by the app.
 			window.EM = {
 				deliveries: [
-					{ id: 1, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'The Autumn Table: 20% off solid oak dining', pre: 'Six new pieces, made to order and delivered before the holidays.', date: '10:24 AM', group: 'Today', unread: true, fav: false },
-					{ id: 2, pub: 'Northwind Coffee', initials: 'NC', hue: 'from-stone-300 to-stone-600', title: 'New harvest: Ethiopia Guji is back', pre: 'Bright, floral and limited to 400 bags. Subscribers get first pour.', date: '8:02 AM', group: 'Today', unread: true, fav: true },
-					{ id: 3, pub: 'Lumen Running', initials: 'LR', hue: 'from-lime-200 to-emerald-500', title: 'Meet the Stride 4', pre: 'Lighter foam, wider toe box, same 30-day road test.', date: 'Yesterday', group: 'Yesterday', unread: false, fav: false },
-					{ id: 4, pub: 'Field Notes Press', initials: 'FN', hue: 'from-sky-200 to-indigo-500', title: 'Winter reading list, chosen by our editors', pre: 'Twelve books for long evenings, plus free shipping this week.', date: 'Yesterday', group: 'Yesterday', unread: true, fav: false },
-					{ id: 5, pub: 'Kiln Ceramics', initials: 'KC', hue: 'from-rose-200 to-rose-500', title: 'Studio seconds sale opens Friday', pre: 'Small flaws, big savings. Mugs, bowls and planters from $12.', date: 'Oct 8', group: 'Earlier this week', unread: false, fav: true },
-					{ id: 6, pub: 'Tidewater Outdoors', initials: 'TO', hue: 'from-teal-200 to-cyan-600', title: 'Pack list: three days on the coast trail', pre: 'What our guides carry, and what they leave at home.', date: 'Oct 7', group: 'Earlier this week', unread: false, fav: false },
-					{ id: 7, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'How we finish a tabletop', pre: 'Four coats of hardwax oil and a week of patience.', date: 'Oct 6', group: 'Earlier this week', unread: false, fav: false }
+					{
+						id: 1,
+						pub: 'Alder & Oak',
+						initials: 'AO',
+						hue: 'from-amber-200 to-orange-400',
+						title: 'The Autumn Table: 20% off solid oak dining',
+						pre: 'Six new pieces, made to order and delivered before the holidays.',
+						date: '10:24 AM',
+						group: 'Today',
+						unread: true,
+						fav: false
+					},
+					{
+						id: 2,
+						pub: 'Northwind Coffee',
+						initials: 'NC',
+						hue: 'from-stone-300 to-stone-600',
+						title: 'New harvest: Ethiopia Guji is back',
+						pre: 'Bright, floral and limited to 400 bags. Subscribers get first pour.',
+						date: '8:02 AM',
+						group: 'Today',
+						unread: true,
+						fav: true
+					},
+					{
+						id: 3,
+						pub: 'Lumen Running',
+						initials: 'LR',
+						hue: 'from-lime-200 to-emerald-500',
+						title: 'Meet the Stride 4',
+						pre: 'Lighter foam, wider toe box, same 30-day road test.',
+						date: 'Yesterday',
+						group: 'Yesterday',
+						unread: false,
+						fav: false
+					},
+					{
+						id: 4,
+						pub: 'Field Notes Press',
+						initials: 'FN',
+						hue: 'from-sky-200 to-indigo-500',
+						title: 'Winter reading list, chosen by our editors',
+						pre: 'Twelve books for long evenings, plus free shipping this week.',
+						date: 'Yesterday',
+						group: 'Yesterday',
+						unread: true,
+						fav: false
+					},
+					{
+						id: 5,
+						pub: 'Kiln Ceramics',
+						initials: 'KC',
+						hue: 'from-rose-200 to-rose-500',
+						title: 'Studio seconds sale opens Friday',
+						pre: 'Small flaws, big savings. Mugs, bowls and planters from $12.',
+						date: 'Oct 8',
+						group: 'Earlier this week',
+						unread: false,
+						fav: true
+					},
+					{
+						id: 6,
+						pub: 'Tidewater Outdoors',
+						initials: 'TO',
+						hue: 'from-teal-200 to-cyan-600',
+						title: 'Pack list: three days on the coast trail',
+						pre: 'What our guides carry, and what they leave at home.',
+						date: 'Oct 7',
+						group: 'Earlier this week',
+						unread: false,
+						fav: false
+					},
+					{
+						id: 7,
+						pub: 'Alder & Oak',
+						initials: 'AO',
+						hue: 'from-amber-200 to-orange-400',
+						title: 'How we finish a tabletop',
+						pre: 'Four coats of hardwax oil and a week of patience.',
+						date: 'Oct 6',
+						group: 'Earlier this week',
+						unread: false,
+						fav: false
+					}
 				],
 				folders: [
 					{ name: 'Inbox', count: 3, active: true },
@@ -33,7 +110,14 @@
 					{ name: 'Favorites', count: 2 },
 					{ name: 'Archive' }
 				],
-				publishers: ['Alder & Oak', 'Northwind Coffee', 'Lumen Running', 'Field Notes Press', 'Kiln Ceramics', 'Tidewater Outdoors']
+				publishers: [
+					'Alder & Oak',
+					'Northwind Coffee',
+					'Lumen Running',
+					'Field Notes Press',
+					'Kiln Ceramics',
+					'Tidewater Outdoors'
+				]
 			};
 			// The opened promotion, as a designer might author it. Reused by every example.
 			window.EM.promo = `
@@ -57,14 +141,28 @@
 		<div class="flex h-full">
 			<!-- Rail -->
 			<aside class="hidden w-16 shrink-0 flex-col items-center gap-2 py-4 md:flex">
-				<span class="grid size-9 place-items-center rounded-xl bg-white text-base font-black text-zinc-950">E</span>
+				<span
+					class="grid size-9 place-items-center rounded-xl bg-white text-base font-black text-zinc-950"
+					>E</span
+				>
 				<nav aria-label="Main" class="mt-4 flex flex-col gap-1 text-[10px] text-zinc-400">
-					<a href="#" class="grid w-12 place-items-center rounded-xl bg-white/10 py-2 text-white"><span class="text-base">✉</span>Inbox</a>
-					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"><span class="text-base">★</span>Saved</a>
-					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"><span class="text-base">▣</span>Archive</a>
-					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"><span class="text-base">◎</span>Discover</a>
+					<a href="#" class="grid w-12 place-items-center rounded-xl bg-white/10 py-2 text-white"
+						><span class="text-base">✉</span>Inbox</a
+					>
+					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"
+						><span class="text-base">★</span>Saved</a
+					>
+					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"
+						><span class="text-base">▣</span>Archive</a
+					>
+					<a href="#" class="grid w-12 place-items-center rounded-xl py-2 hover:bg-white/5"
+						><span class="text-base">◎</span>Discover</a
+					>
 				</nav>
-				<span class="mt-auto grid size-8 place-items-center rounded-full bg-zinc-700 text-xs font-semibold">JD</span>
+				<span
+					class="mt-auto grid size-8 place-items-center rounded-full bg-zinc-700 text-xs font-semibold"
+					>JD</span
+				>
 			</aside>
 
 			<!-- List -->
@@ -79,21 +177,44 @@
 			<!-- Stage -->
 			<main class="relative m-2 hidden flex-1 overflow-hidden rounded-3xl bg-white md:block">
 				<div class="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
-					<button class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur">← Inbox</button>
+					<button
+						class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur"
+					>
+						← Inbox
+					</button>
 					<div class="flex gap-2">
-						<button class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur">☆ Save</button>
-						<button class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur">Archive</button>
-						<button class="rounded-full bg-white px-4 py-2 text-xs font-semibold text-zinc-950 shadow">⤢ Full screen</button>
+						<button
+							class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur"
+						>
+							☆ Save
+						</button>
+						<button
+							class="rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-medium text-white backdrop-blur"
+						>
+							Archive
+						</button>
+						<button
+							class="rounded-full bg-white px-4 py-2 text-xs font-semibold text-zinc-950 shadow"
+						>
+							⤢ Full screen
+						</button>
 					</div>
 				</div>
 				<div class="h-full overflow-y-auto" id="promo"></div>
-				<div class="absolute inset-x-4 bottom-4 flex items-center gap-3 rounded-2xl bg-zinc-950/85 px-4 py-3 backdrop-blur">
-					<span class="grid size-9 place-items-center rounded-full bg-gradient-to-br from-amber-200 to-orange-400 text-xs font-bold text-zinc-950">AO</span>
+				<div
+					class="absolute inset-x-4 bottom-4 flex items-center gap-3 rounded-2xl bg-zinc-950/85 px-4 py-3 backdrop-blur"
+				>
+					<span
+						class="grid size-9 place-items-center rounded-full bg-gradient-to-br from-amber-200 to-orange-400 text-xs font-bold text-zinc-950"
+						>AO</span
+					>
 					<div class="min-w-0">
 						<p class="truncate font-semibold">The Autumn Table: 20% off solid oak dining</p>
 						<p class="text-xs text-zinc-400">Alder &amp; Oak · Verified · Today, 10:24 AM</p>
 					</div>
-					<button class="ml-auto rounded-full border border-white/20 px-3 py-1.5 text-xs">Following ✓</button>
+					<button class="ml-auto rounded-full border border-white/20 px-3 py-1.5 text-xs">
+						Following ✓
+					</button>
 				</div>
 			</main>
 		</div>
@@ -102,7 +223,10 @@
 			const { deliveries, promo } = window.EM;
 			document.getElementById('cards').innerHTML = deliveries
 				.map(
-					(d, i) => `<a href="#" class="relative block overflow-hidden rounded-2xl ${i === 0 ? 'ring-2 ring-white' : ''}">
+					(
+						d,
+						i
+					) => `<a href="#" class="relative block overflow-hidden rounded-2xl ${i === 0 ? 'ring-2 ring-white' : ''}">
 						<div class="h-28 bg-gradient-to-br ${d.hue}"></div>
 						<div class="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-zinc-950/90 via-zinc-950/30 to-transparent p-3">
 							<p class="flex items-center gap-2 text-[11px] text-zinc-200">

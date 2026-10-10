@@ -11,26 +11,26 @@ updates:
     groups:
       storybook:
         patterns:
-          - "@storybook/*"
-          - "@chromatic-com/*"
-          - "storybook"
-          - "storybook-*"
-          - "@whitespace/storybook-addon-html"
+          - '@storybook/*'
+          - '@chromatic-com/*'
+          - 'storybook'
+          - 'storybook-*'
+          - '@whitespace/storybook-addon-html'
       svelte:
         patterns:
-          - "svelte"
-          - "svelte-*"
-          - "@sveltejs/*"
+          - 'svelte'
+          - 'svelte-*'
+          - '@sveltejs/*'
       tailwind:
         patterns:
-          - "tailwind*"
-          - "@tailwindcss/*"
-          - "tw-animate-css"
+          - 'tailwind*'
+          - '@tailwindcss/*'
+          - 'tw-animate-css'
       lint-and-format:
         patterns:
-          - "eslint*"
-          - "@eslint/*"
-          - "typescript*"
-          - "typescript-eslint"
-          - "prettier*"
-          - "globals"
+          - 'eslint*'
+          - '@eslint/*'
+          - 'typescript*'
+          - 'typescript-eslint'
+          - 'prettier*'
+          - 'globals'
