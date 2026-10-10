@@ -12,7 +12,9 @@
 <Tabs.Root {value} onValueChange={(next) => (value = next as Surface)}>
 	<Tabs.List aria-label="Surface">
 		{#each surfaces as surface (surface.value)}
-			<Tabs.Trigger value={surface.value}>{surface.label}</Tabs.Trigger>
+			<Tabs.Trigger value={surface.value} class="max-sm:px-1.5 max-sm:text-xs">
+				{surface.label}
+			</Tabs.Trigger>
 		{/each}
 	</Tabs.List>
 </Tabs.Root>

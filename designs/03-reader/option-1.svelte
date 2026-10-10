@@ -28,7 +28,7 @@
 		<Button variant="ghost" size="sm" href={nav.inboxHref}>
 			<ArrowLeftIcon /><span class="sr-only sm:not-sr-only">Back to Inbox</span>
 		</Button>
-		<Separator orientation="vertical" class="mx-1 hidden data-vertical:h-5 sm:block" />
+		<Separator orientation="vertical" class="mx-1 hidden sm:block data-vertical:h-5" />
 		<Avatar.Root class="size-7">
 			<Avatar.Fallback class="{nav.delivery.art} text-[10px] font-semibold text-stone-900">
 				{nav.delivery.initials}

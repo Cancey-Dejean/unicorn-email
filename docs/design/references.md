@@ -77,3 +77,28 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Same promotion everywhere:** sheet and reader render the same promotion through `PromotionFrame`.
   - **Back keeps the filter:** the open promotion and the current folder travel in the URL (`?id=`, `?folder=`), so Back to Inbox returns to the folder the reader came from and previous / next page within it.
 - **Left for the app build (Phase 3):** restoring the list's scroll position and returning keyboard focus to the originating row on Back. Both need real routes (`/inbox/[deliveryId]` and `/expand`) and SvelteKit snapshots; the designs here are separate pages with local state.
+
+### 04 — Search, filters, subscriptions and discover
+
+- **Date:** 2026-10-10
+- **Options:** each option covers all three surfaces (inbox search and filters, Subscriptions, Discover).
+  1. [`designs/04-search-subscriptions/option-1.svelte`](../../designs/04-search-subscriptions/option-1.svelte) — Filter chips, toggle list, card grid: search with removable filter chips; subscriptions as switches; discover as cards with a confirmation dialog
+     - Mobbin: [Notion Mail — filtered inbox](https://mobbin.com/screens/6a74e906-9ac9-49ca-bc5b-a9f614532f3a) — active filters as removable chips above the list
+     - Mobbin: [Amazon — email subscriptions](https://mobbin.com/screens/8039c073-9a1d-467f-87d7-2dfeee9a4754) — rows with frequency and an on / off switch
+     - Mobbin: [Kit — discover creators](https://mobbin.com/screens/87858c1b-f700-4c71-b9d3-967410d553a3) — grid of cards with avatar, name and description
+  2. [`designs/04-search-subscriptions/option-2.svelte`](../../designs/04-search-subscriptions/option-2.svelte) — Command palette, table, featured banners: search in a ⌘K palette; subscriptions as a table with Unfollow; discover as artwork-led cards with consent inline
+     - Mobbin: [Vapi — command palette](https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b) — palette with grouped results
+     - Mobbin: [Proton — email subscriptions](https://mobbin.com/screens/cc534947-6feb-48d4-8128-bd982d353602) — one dense list with how often each sends
+     - Mobbin: [Ghost — explore](https://mobbin.com/screens/4fec3d09-bcaf-430e-8a46-fe488ed2eb51) — large featured cards led by artwork
+  3. [`designs/04-search-subscriptions/option-3.svelte`](../../designs/04-search-subscriptions/option-3.svelte) — One publishers hub with profiles: one search field with a Promotions / Publishers toggle; following and suggested in one list with a profile beside it
+     - Mobbin: [Contra — discover](https://mobbin.com/screens/6f8b6384-bc09-46b6-b106-797bc7d433a0) — one wide search field with a scope toggle
+     - Mobbin: [Front — search](https://mobbin.com/screens/c6ee2604-e9d3-4109-ab3f-3c1cfbc95a17) — list on the left, detail beside it
+     - Mobbin: [Maze — email preferences](https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9) — preferences grouped under headings with explanations
+- **Pick:** Option 1, as built.
+- **Reason:** Owner's choice.
+- **What this settles:**
+  - **Search and filters** live above the inbox table: a search field, dashed filter buttons (Publisher, Unread), active filters as removable chips, Clear all, and a live result count. Search covers archived promotions too and labels them.
+  - **Subscriptions** is a list of switches. Switching a publisher off unfollows immediately with no dialog; the row stays so it can be switched back on. The explanation of what unfollowing does sits above the list.
+  - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.svelte.ts`).
+  - The Search / Subscriptions / Discover tabs in the design's header only stand in for the sidebar's Inbox, Subscriptions and Discover links.
+- **Consent wording to confirm before launch:** the follow text promises that nothing is sent to the subscriber's email address and that publishers never see who their followers are. Both follow from the plan (receive-only, aggregate-only audience) but are product promises and should be reviewed with the privacy policy in Phase 6.

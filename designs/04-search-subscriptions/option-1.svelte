@@ -122,7 +122,7 @@
 		</div>
 		<ScrollArea class="min-h-0 flex-1"><ResultRows deliveries={publishers.results} /></ScrollArea>
 	{:else if surface === 'subscriptions'}
-		<ScrollArea class="min-h-0 flex-1">
+		<div class="min-h-0 flex-1 overflow-y-auto">
 			<div class="mx-auto max-w-3xl px-4 py-8">
 				<h2 class="text-lg font-semibold">Publishers you follow</h2>
 				<p class="mt-1 text-sm text-muted-foreground">{unfollowNote}</p>
@@ -149,9 +149,9 @@
 					{/each}
 				</ul>
 			</div>
-		</ScrollArea>
+		</div>
 	{:else}
-		<ScrollArea class="min-h-0 flex-1">
+		<div class="min-h-0 flex-1 overflow-y-auto">
 			<div class="p-4 lg:p-6">
 				<ToggleGroup.Root
 					type="single"
@@ -197,7 +197,7 @@
 					{/each}
 				</ul>
 			</div>
-		</ScrollArea>
+		</div>
 	{/if}
 </InboxShell>
 

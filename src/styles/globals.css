@@ -3,6 +3,23 @@
 @import 'tw-animate-css';
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * State variants used by the shadcn-svelte components (`data-open:`, `data-checked:`, …).
+ * bits-ui reports state as `data-state="open"` and `data-orientation="vertical"`, so without
+ * these the bare variants would only match a literal `data-open` attribute and never apply.
+ * Each one also accepts the bare attribute unless it is explicitly "false".
+ */
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+@custom-variant data-checked (&:where([data-state="checked"], [data-checked]:not([data-checked="false"])));
+@custom-variant data-unchecked (&:where([data-state="unchecked"], [data-unchecked]:not([data-unchecked="false"])));
+@custom-variant data-active (&:where([data-state="active"], [data-state="on"], [data-active]:not([data-active="false"])));
+@custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]:not([data-vertical="false"])));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"], [data-horizontal]:not([data-horizontal="false"])));
+@custom-variant data-disabled (&:where([data-disabled]:not([data-disabled="false"])));
+@custom-variant data-selected (&:where([data-selected]:not([data-selected="false"])));
+@custom-variant data-inset (&:where([data-inset]:not([data-inset="false"])));
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

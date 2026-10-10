@@ -263,12 +263,13 @@ export const groups: DesignGroup[] = [
 		title: 'Search, filters, subscriptions and discover',
 		scope: 'Finding messages, managing followed publishers and following new ones.',
 		persona: 'subscriber',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 19,
 		options: [
 			{
 				slug: 'option-1',
 				title: 'Filter chips, toggle list, card grid',
+				chosen: true,
 				summary:
 					'Search with removable filter chips; subscriptions as switches; discover as cards with a confirm dialog.',
 				mobbin: [
