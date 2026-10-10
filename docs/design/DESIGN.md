@@ -18,7 +18,7 @@ Email Mark uses [shadcn-svelte](https://shadcn-svelte.com/) on Tailwind CSS v4 *
 ## Rules
 
 1. **Don't add tokens.** If a design seems to need a new color, size or font, use the nearest shadcn-svelte or Tailwind default instead. Changing `theme.css` needs the product owner's say-so.
-2. **Use semantic color classes in the app**: `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-sidebar`, `bg-primary`, `bg-accent`, `text-destructive`. These switch with dark mode automatically. The HTML examples in `options/` use raw `neutral-*` classes because they run without the theme; translate them when building the Svelte screen (for example `text-neutral-500` → `text-muted-foreground`, `border-neutral-200` → `border-border`, `bg-neutral-50` → `bg-sidebar`).
+2. **Use semantic color classes** in designs and in the app: `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-sidebar`, `bg-primary`, `bg-accent`, `text-destructive`. These switch with dark mode automatically. Avoid raw `neutral-*` classes for app chrome.
 3. **Accent colors come from Tailwind's default palette**, used sparingly and never as the only signal: `blue-600` for the unread dot, `amber-500` for a favorite star, `emerald-700` for the verified mark. Each is paired with text or an accessible name.
 4. **Prefer a shadcn-svelte component** over a hand-built one. Add components with `pnpm dlx shadcn-svelte@latest add <name>`.
 5. **Dark mode** uses the `.dark` class already wired in `src/styles/globals.css`.
@@ -27,9 +27,9 @@ Email Mark uses [shadcn-svelte](https://shadcn-svelte.com/) on Tailwind CSS v4 *
 
 ## Chosen direction
 
-Option 1 with the icon rail of option 3 — see [`references.md`](references.md#01--overall-direction) and [`options/01-overall-direction/chosen.html`](options/01-overall-direction/chosen.html).
+Option 1 with the icon rail of option 3 — see [`references.md`](references.md#01--overall-direction) and [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte).
 
-- **Layout:** icon rail · message list · reading pane.
+- **Layout:** collapsible icon sidebar · message list · reading pane, with a resizable divider.
 - **Density:** one-line rows at `text-sm`, grouped by date.
 - **Chrome:** neutral and quiet; borders over shadows.
 

@@ -2,21 +2,21 @@
 
 Log of the design gate described in [PLAN.md](../PLAN.md#design-gate-applies-to-all-ui-work). One entry per screen group, added before that group is built in the app.
 
-For each screen group the agent researches Mobbin through the Mobbin MCP, builds three HTML/Tailwind examples under [`options/`](options/), and the product owner picks one or a mix.
+For each screen group the agent researches Mobbin through the Mobbin MCP, builds three options in Svelte and shadcn-svelte under [`designs/`](../../designs/) (viewed at `/design` with `pnpm dev`), and the product owner picks one or a mix.
 
 ## Entry template
 
 ### <nn> — <Screen group>
 
 - **Date:**
-- **Examples:**
-  1. [`options/<nn-screen-group>/option-1.html`](options/) — one-line description
+- **Options:**
+  1. [`designs/<nn-screen-group>/option-1.svelte`](../../designs/) — one-line description
      - Mobbin: [App — screen](mobbin-url) — what was taken from it
-  2. [`options/<nn-screen-group>/option-2.html`](options/) — …
+  2. [`designs/<nn-screen-group>/option-2.svelte`](../../designs/) — …
      - Mobbin: [App — screen](mobbin-url) — …
-  3. [`options/<nn-screen-group>/option-3.html`](options/) — …
+  3. [`designs/<nn-screen-group>/option-3.svelte`](../../designs/) — …
      - Mobbin: [App — screen](mobbin-url) — …
-- **Pick:** (one example, or a mix such as "layout of 1, list rows of 2")
+- **Pick:** (one option, or a mix such as "layout of 1, list rows of 2")
 - **Reason:**
 
 ## Entries
@@ -24,16 +24,16 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 ### 01 — Overall direction
 
 - **Date:** 2026-10-10
-- **Examples:**
-  1. [`options/01-overall-direction/option-1.html`](options/01-overall-direction/option-1.html) — Workhorse inbox: neutral, dense, folder sidebar, one-line rows grouped by date, reading pane on the right
+- **Options:**
+  1. [`designs/01-overall-direction/option-1.svelte`](../../designs/01-overall-direction/option-1.svelte) — Workhorse inbox: neutral, dense, folder sidebar, one-line rows grouped by date, reading pane on the right
      - Mobbin: [Notion Mail — inbox with reading pane](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf) — three-region layout, single-line rows, slide-in reading pane
      - Mobbin: [Superhuman Mail — inbox](https://mobbin.com/screens/e0c1b181-0384-4e82-b424-397a5b7a10f2) — date-grouped list, sender column ahead of subject, low chrome
-  2. [`options/01-overall-direction/option-2.html`](options/01-overall-direction/option-2.html) — Editorial feed: warm paper tone, serif headlines, one centred column of roomy rows with thumbnails
+  2. [`designs/01-overall-direction/option-2.svelte`](../../designs/01-overall-direction/option-2.svelte) — Editorial feed: warm paper tone, serif headlines, one centred column of roomy rows with thumbnails
      - Mobbin: [Substack — subscriptions](https://mobbin.com/screens/a73e691c-0ab5-4bfd-b0b6-7e4323728b03) — slim sidebar, publication-first rows, thumbnail, unread dot, filter tabs
      - Mobbin: [Hashnode — reading history](https://mobbin.com/screens/5bb91bec-6f5a-40ab-a791-353c0c742fe3) — avatar line above the headline, bookmark on the row
-  3. [`options/01-overall-direction/option-3.html`](options/01-overall-direction/option-3.html) — Showcase inbox: dark canvas, image-led cards, opened promotion on a large rounded stage
+  3. [`designs/01-overall-direction/option-3.svelte`](../../designs/01-overall-direction/option-3.svelte) — Showcase inbox: dark canvas, image-led cards, opened promotion on a large rounded stage
      - Mobbin: [Givingli — inbox](https://mobbin.com/screens/17d1e6c9-66db-464a-bb1f-19b076c63b76) — icon-and-label rail, edge-to-edge pane, floating pill controls
      - Mobbin: [Matter — home](https://mobbin.com/screens/2214f7f4-9b62-422f-af70-66977abd72ea) — image-forward cards with overlaid titles
-- **Pick:** Option 1, with the icon sidebar of option 3. Combined mockup: [`options/01-overall-direction/chosen.html`](options/01-overall-direction/chosen.html)
+- **Pick:** Option 1, with the icon sidebar of option 3. Built as: [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte)
 - **Reason:** Owner's choice — the familiar, dense inbox of option 1, with option 3's narrow icon rail replacing the full text sidebar.
-- **Consequences of the mix:** the rail holds Inbox, Unread, Favorites, Archive, Discover and Following; search and the publisher filter move into the list header because the rail has no room for a publisher list. The rail is drawn in option 1's light neutral palette rather than option 3's dark one.
+- **Consequences of the mix:** built on the shadcn-svelte Sidebar in its icon-collapsed state. Collapsed, it shows icons with tooltips for Inbox, Unread, Favorites, Archive, Discover and Subscriptions, and search moves into the list header. It can expand to the full sidebar, which brings back labels, counts and the publisher list.
