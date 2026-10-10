@@ -48,6 +48,11 @@
 		Each screen group gets three options built with Svelte and shadcn-svelte, grounded in Mobbin
 		research. The product owner picks one or a mix before the screen is built in the app.
 	</p>
+	<p class="mt-3">
+		<Button variant="outline" size="sm" href={resolve('/design/promotions')}>
+			Sample promotions in the sandboxed frame
+		</Button>
+	</p>
 
 	<div class="mt-8 flex flex-wrap items-center justify-between gap-3">
 		<Tabs.Root value={persona} onValueChange={selectPersona}>

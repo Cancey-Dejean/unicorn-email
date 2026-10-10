@@ -22,8 +22,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { cn } from '$lib/utils.js';
-	import { deliveries, unreadCount } from '$designs/mock/data';
-	import Promo from '$designs/mock/promo.svelte';
+	import PromotionFrame from '$lib/components/promotion-frame.svelte';
+	import { deliveries, frameTitle, unreadCount } from '$designs/mock/data';
 
 	const nav: { name: string; icon: Component; active?: boolean }[] = [
 		{ name: 'Inbox', icon: InboxIcon, active: true },
@@ -102,7 +102,7 @@
 				<Button size="sm" class="rounded-full"><Maximize2Icon /> Full screen</Button>
 			</div>
 		</div>
-		<ScrollArea class="h-full"><Promo /></ScrollArea>
+		<PromotionFrame promotion={selected.promotion} title={frameTitle(selected.promotion)} />
 		<div
 			class="absolute inset-x-4 bottom-4 flex items-center gap-3 rounded-2xl bg-background/90 px-4 py-3 backdrop-blur"
 		>
