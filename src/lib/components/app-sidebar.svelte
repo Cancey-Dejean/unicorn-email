@@ -1,5 +1,10 @@
 <script lang="ts">
 	import ArchiveIcon from '@tabler/icons-svelte/icons/archive';
+	import LayoutDashboardIcon from '@tabler/icons-svelte/icons/layout-dashboard';
+	import SendIcon from '@tabler/icons-svelte/icons/send';
+	import TemplateIcon from '@tabler/icons-svelte/icons/template';
+	import FileIcon from '@tabler/icons-svelte/icons/file';
+	import PhotoIcon from '@tabler/icons-svelte/icons/photo';
 	import BuildingStoreIcon from '@tabler/icons-svelte/icons/building-store';
 	import CompassIcon from '@tabler/icons-svelte/icons/compass';
 	import HelpIcon from '@tabler/icons-svelte/icons/help';
@@ -15,36 +20,56 @@
 	import NavUser from './nav-user.svelte';
 	import type { ComponentProps } from 'svelte';
 
-	// Placeholder subscriber navigation until Clerk and Convex supply real data (Phase 2).
-	const data = {
-		user: {
-			name: 'Jane Doe',
-			email: 'jane@example.com',
-			avatar: ''
+	// Placeholder navigation until Clerk and Convex supply real data (Phase 2).
+	const user = { name: 'Jane Doe', email: 'jane@example.com', avatar: '' };
+	const navSecondary = [
+		{ title: 'Settings', url: '#', icon: SettingsIcon },
+		{ title: 'Get Help', url: '#', icon: HelpIcon }
+	];
+
+	const personas = {
+		subscriber: {
+			navMain: [
+				{ title: 'Inbox', url: '#', icon: InboxIcon, isActive: true, badge: '3' },
+				{ title: 'Unread', url: '#', icon: MailIcon, badge: '3' },
+				{ title: 'Favorites', url: '#', icon: StarIcon, badge: '2' },
+				{ title: 'Archive', url: '#', icon: ArchiveIcon },
+				{ title: 'Discover', url: '#', icon: CompassIcon }
+			],
+			navSecondary: [{ title: 'Subscriptions', url: '#', icon: UsersIcon }, ...navSecondary],
+			listLabel: 'Publishers',
+			list: [
+				'Alder & Oak',
+				'Northwind Coffee',
+				'Lumen Running',
+				'Field Notes Press',
+				'Kiln Ceramics',
+				'Tidewater Outdoors'
+			].map((name) => ({ name, url: '#', icon: BuildingStoreIcon }))
 		},
-		navMain: [
-			{ title: 'Inbox', url: '#', icon: InboxIcon, isActive: true, badge: '3' },
-			{ title: 'Unread', url: '#', icon: MailIcon, badge: '3' },
-			{ title: 'Favorites', url: '#', icon: StarIcon, badge: '2' },
-			{ title: 'Archive', url: '#', icon: ArchiveIcon },
-			{ title: 'Discover', url: '#', icon: CompassIcon }
-		],
-		navSecondary: [
-			{ title: 'Subscriptions', url: '#', icon: UsersIcon },
-			{ title: 'Settings', url: '#', icon: SettingsIcon },
-			{ title: 'Get Help', url: '#', icon: HelpIcon }
-		],
-		publishers: [
-			'Alder & Oak',
-			'Northwind Coffee',
-			'Lumen Running',
-			'Field Notes Press',
-			'Kiln Ceramics',
-			'Tidewater Outdoors'
-		].map((name) => ({ name, url: '#', icon: BuildingStoreIcon }))
+		designer: {
+			navMain: [
+				{ title: 'Dashboard', url: '#', icon: LayoutDashboardIcon, isActive: true },
+				{ title: 'Promotions', url: '#', icon: SendIcon, badge: '3' },
+				{ title: 'Templates', url: '#', icon: TemplateIcon },
+				{ title: 'Assets', url: '#', icon: PhotoIcon },
+				{ title: 'Audience', url: '#', icon: UsersIcon }
+			],
+			navSecondary,
+			listLabel: 'Recent drafts',
+			list: ['Holiday gift guide', 'Workshop open day', 'New: walnut side table'].map((name) => ({
+				name,
+				url: '#',
+				icon: FileIcon
+			}))
+		}
 	};
 
-	let { ...restProps }: ComponentProps<typeof Sidebar.Root> = $props();
+	let {
+		persona = 'subscriber',
+		...restProps
+	}: ComponentProps<typeof Sidebar.Root> & { persona?: keyof typeof personas } = $props();
+	const data = $derived(personas[persona]);
 </script>
 
 <Sidebar.Root collapsible="icon" {...restProps}>
@@ -64,10 +89,10 @@
 	</Sidebar.Header>
 	<Sidebar.Content>
 		<NavMain items={data.navMain} />
-		<NavDocuments label="Publishers" items={data.publishers} />
+		<NavDocuments label={data.listLabel} items={data.list} />
 		<NavSecondary items={data.navSecondary} class="mt-auto" />
 	</Sidebar.Content>
 	<Sidebar.Footer>
-		<NavUser user={data.user} />
+		<NavUser {user} />
 	</Sidebar.Footer>
 </Sidebar.Root>

@@ -441,9 +441,73 @@ export const groups: DesignGroup[] = [
 		title: 'Dashboard, templates and promotions lists',
 		scope: 'The designer landing page and the lists of templates and promotions by status.',
 		persona: 'designer',
-		status: 'planned',
+		status: 'draft',
 		issue: 21,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Stat cards and tables',
+				summary:
+					'The dashboard block: stat cards, then tables with status tabs for promotions and a table of templates.',
+				mobbin: [
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/7fe0cf1e-1fce-4f85-91d2-682df359ca83',
+						taken: 'Status tabs across the top of the table, search beneath, row actions.'
+					},
+					{
+						app: 'Outseta',
+						url: 'https://mobbin.com/screens/804d7517-45f2-4592-b486-b73f3c919817',
+						taken: 'Plain table with a status badge column, send time and delivery numbers.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Pipeline board and template gallery',
+				summary: 'Promotions as a board with one column per status; templates as a thumbnail grid.',
+				mobbin: [
+					{
+						app: 'Strut',
+						url: 'https://mobbin.com/screens/7696b0fd-e7eb-490d-9027-85ea7b6d522f',
+						taken: 'One column per stage with a count and plain cards.'
+					},
+					{
+						app: 'Buffer',
+						url: 'https://mobbin.com/screens/ce57e680-83b0-4808-9a98-10bf5fc89490',
+						taken: 'Cards led by a preview of the content.'
+					},
+					{
+						app: 'HoneyBook',
+						url: 'https://mobbin.com/screens/6a7d2011-d1bc-4e81-aecb-42bf77c4d34a',
+						taken: 'Templates as a thumbnail grid with a menu under each.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'What needs you, then everything else',
+				summary:
+					'Lists grouped by urgency with the next step on every row; templates with a large live preview.',
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/9961305a-c801-43f8-8917-1f2ce43923a2',
+						taken: 'Each row states its next step in words.'
+					},
+					{
+						app: 'Eventbrite',
+						url: 'https://mobbin.com/screens/34fb18b7-439b-4329-bab0-a7044bc68fa1',
+						taken: 'Short summary strip above rows with thumbnail and status.'
+					},
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/5a10bd07-3ec4-453c-b116-ca44f915d63e',
+						taken: 'Large template preview with two clear buttons.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '07-studio-editor',
