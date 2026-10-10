@@ -8,7 +8,7 @@
 </script>
 
 <Select.Root type="single" bind:value>
-	<Select.Trigger size="sm" class="w-48" aria-label="State to preview">
+	<Select.Trigger size="sm" class="w-36 sm:w-48" aria-label="State to preview">
 		{current?.label}
 	</Select.Trigger>
 	<Select.Content>

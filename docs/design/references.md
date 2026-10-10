@@ -102,3 +102,27 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.svelte.ts`).
   - The Search / Subscriptions / Discover tabs in the design's header only stand in for the sidebar's Inbox, Subscriptions and Discover links.
 - **Consent wording to confirm before launch:** the follow text promises that nothing is sent to the subscriber's email address and that publishers never see who their followers are. Both follow from the plan (receive-only, aggregate-only audience) but are product promises and should be reviewed with the privacy policy in Phase 6.
+
+### 05 — Empty, loading and error states
+
+- **Date:** 2026-10-10
+- **States covered:** empty inbox, empty folder, no search results, inbox loading, inbox error, reader loading, reader error, promotion removed. Wording is shared by every option (`designs/05-inbox-states/parts/states.ts`); the options differ only in presentation. Open a state directly with `?state=<key>`.
+- **Options:**
+  1. [`designs/05-inbox-states/option-1.svelte`](../../designs/05-inbox-states/option-1.svelte) — Icon, one line, one action: every state is a centred icon, title, one line of help and a single button
+     - Mobbin: [Instagram — messages empty](https://mobbin.com/screens/a0e4ba1d-595a-4943-81d4-0e857fb4fa6e) — centred icon, short title, one line, one button
+     - Mobbin: [Skiff — unable to load](https://mobbin.com/screens/f7e56d77-8f37-4741-8f7b-9fa1b2c0ddf4) — errors in the same layout with a quieter second action
+  2. [`designs/05-inbox-states/option-2.svelte`](../../designs/05-inbox-states/option-2.svelte) — Suggest the next step: each state puts its fix on screen
+     - Mobbin: [GoFundMe — no notifications](https://mobbin.com/screens/90bfbd85-1a4a-44a4-99f3-c3b32ea814d0) — empty state followed by a suggested list with Follow buttons
+     - Mobbin: [Curater — not following anyone](https://mobbin.com/screens/c35ff1b5-2d0c-4504-ae84-1f954dbae662) — icon, title and explanation above suggestions
+     - Mobbin: [PayPal — something went wrong](https://mobbin.com/screens/71044211-2f4a-4b72-a66f-867a5ea94b35) — error with a reference to quote
+  3. [`designs/05-inbox-states/option-3.svelte`](../../designs/05-inbox-states/option-3.svelte) — Stay in place: tabs and column headings stay; messages sit where rows would start; errors are a banner
+     - Mobbin: [Pin — no conversations](https://mobbin.com/screens/98cd8c88-3c85-4adc-9135-decb672479c9) — message top left where content starts
+     - Mobbin: [Front — empty inbox](https://mobbin.com/screens/3d94bfd1-8132-4d90-94dc-7b3b05be77bb) — surrounding structure stays visible
+     - Mobbin: [Typeform — something went wrong](https://mobbin.com/screens/5794c9e8-ca65-40a4-b2d3-8ed618245921) — left-aligned error with two ways forward
+- **Pick:** Option 1 as the base, with option 2's treatment for the empty inbox only. Built as: [`designs/05-inbox-states/chosen.svelte`](../../designs/05-inbox-states/chosen.svelte)
+- **Reason:** Owner's choice. The empty inbox is what every new subscriber sees first, so it gets the suggestions; the other states stay calm.
+- **Details of the mix:**
+  - The empty inbox lists up to four suggested publishers with Follow buttons and a link to Discover. Follow opens the same confirmation dialog as Discover (04), so consent is stated here too. A followed publisher leaves the list.
+  - Loading uses skeleton rows shaped like the inbox table, and a skeleton shaped like a promotion in the reader.
+  - Errors use the same centred layout with `role="alert"`, a primary action and a quieter link.
+  - "Promotion removed" is shown when a reader opens a promotion that moderation has taken down.

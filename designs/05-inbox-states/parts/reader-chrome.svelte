@@ -21,11 +21,13 @@
 		<Separator orientation="vertical" class="mx-1 hidden sm:block data-vertical:h-5" />
 		{#if loading}
 			<Skeleton class="size-7 rounded-full" />
-			<div class="space-y-1.5"><Skeleton class="h-3.5 w-56" /><Skeleton class="h-3 w-32" /></div>
+			<div class="space-y-1.5">
+				<Skeleton class="h-3.5 w-20 sm:w-56" /><Skeleton class="h-3 w-14 sm:w-32" />
+			</div>
 		{:else}
 			<p class="text-sm text-muted-foreground">Promotion</p>
 		{/if}
-		<div class="ml-auto">{@render controls?.()}</div>
+		<div class="ml-auto min-w-0">{@render controls?.()}</div>
 	</header>
 	<main class="min-h-0 flex-1" aria-busy={loading}>{@render children()}</main>
 </div>

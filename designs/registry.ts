@@ -344,7 +344,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'What the inbox, folders, search and reader show when there is nothing or something fails.',
 		persona: 'subscriber',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 20,
 		options: [
 			{
@@ -407,6 +407,30 @@ export const groups: DesignGroup[] = [
 						app: 'Typeform',
 						url: 'https://mobbin.com/screens/5794c9e8-ca65-40a4-b2d3-8ed618245921',
 						taken: 'Left-aligned errors with Retry and a second way forward.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1, with option 2’s empty inbox',
+				summary:
+					'Centred icon, title and one action for every state; the empty inbox also suggests publishers to follow.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Instagram',
+						url: 'https://mobbin.com/screens/a0e4ba1d-595a-4943-81d4-0e857fb4fa6e',
+						taken: 'Centred icon, short title, one line of help, one button.'
+					},
+					{
+						app: 'Skiff',
+						url: 'https://mobbin.com/screens/f7e56d77-8f37-4741-8f7b-9fa1b2c0ddf4',
+						taken: 'Errors in the same centred layout with a quieter second action.'
+					},
+					{
+						app: 'GoFundMe',
+						url: 'https://mobbin.com/screens/90bfbd85-1a4a-44a4-99f3-c3b32ea814d0',
+						taken: 'Empty inbox only: a suggested list with Follow buttons under the message.'
 					}
 				]
 			}
