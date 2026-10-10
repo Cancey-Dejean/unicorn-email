@@ -81,7 +81,8 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'chosen',
 				title: 'Option 1 with the icon sidebar of option 3',
-				summary: 'Workhorse inbox on a collapsible icon sidebar.',
+				summary:
+					'Workhorse inbox on the shadcn-svelte dashboard-01 shell, sidebar collapsed to icons.',
 				chosen: true,
 				mobbin: [notionMail, superhuman, { ...givingli, taken: 'Narrow icon navigation.' }]
 			}

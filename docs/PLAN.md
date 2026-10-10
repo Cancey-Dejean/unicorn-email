@@ -85,7 +85,7 @@ Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt cred
 No screen or screen group is implemented in the app until the product owner has chosen its direction from **three designs built with Svelte and shadcn-svelte**, each grounded in Mobbin research.
 
 1. **Research.** The agent searches the Mobbin MCP (screens and flows) for the screen group.
-2. **Build three options.** The agent builds exactly three distinct designs as Svelte components in `designs/<nn-screen-group>/option-{1,2,3}.svelte`, using the app's own shadcn-svelte components, theme and realistic mock content, so they are as close to the real app as possible. They are viewed at `/design/<group>/<option>` with `pnpm dev`.
+2. **Build three options.** The agent builds exactly three distinct designs as Svelte components in `designs/<nn-screen-group>/option-{1,2,3}.svelte`, starting from a [shadcn-svelte block](https://www.shadcn-svelte.com/blocks) where one fits, and using the app's own shadcn-svelte components, theme and realistic mock content, so they are as close to the real app as possible. They are viewed at `/design/<group>/<option>` with `pnpm dev`.
 3. **Cite Mobbin.** Every option names the Mobbin screens it draws on (app name, Mobbin URL, and what was taken from each) in a comment at the top of the file and in `designs/registry.ts`. An option with no Mobbin reference is not valid.
 4. **Pick.** The owner picks one option, or a mix (for example "option 1 with the sidebar of option 3"). A mix is built as `chosen.svelte`.
 5. **Log.** The three options, their Mobbin references, the pick and the reason are recorded in [`docs/design/references.md`](design/references.md).

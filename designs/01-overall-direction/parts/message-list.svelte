@@ -1,38 +1,21 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
-	import SearchIcon from '@lucide/svelte/icons/search';
 	import StarIcon from '@lucide/svelte/icons/star';
-	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { cn } from '$lib/utils.js';
 	import { deliveryGroups } from '$designs/mock/data';
+	import InboxFilters from './inbox-filters.svelte';
 
-	let {
-		selectedId = 1,
-		showSearch = false,
-		leading
-	}: { selectedId?: number; showSearch?: boolean; leading?: Snippet } = $props();
+	let { selectedId = 1, showHeader = true }: { selectedId?: number; showHeader?: boolean } =
+		$props();
 </script>
 
 <div class="flex h-full flex-col">
-	<header class="flex items-center gap-2 border-b px-4 py-2.5">
-		{@render leading?.()}
-		<h1 class="text-base font-semibold">Inbox</h1>
-		<div class="ml-auto flex items-center gap-1.5">
-			{#if showSearch}
-				<div class="relative hidden sm:block">
-					<SearchIcon
-						class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input class="h-8 w-40 pl-7" placeholder="Search" aria-label="Search inbox" />
-				</div>
-			{/if}
-			<Button variant="outline" size="sm">All publishers <ChevronDownIcon /></Button>
-			<Button variant="outline" size="sm">Unread only</Button>
-		</div>
-	</header>
+	{#if showHeader}
+		<header class="flex items-center gap-2 border-b px-4 py-2.5">
+			<h1 class="text-base font-semibold">Inbox</h1>
+			<div class="ml-auto flex items-center gap-1.5"><InboxFilters /></div>
+		</header>
+	{/if}
 
 	<ScrollArea class="min-h-0 flex-1">
 		{#each deliveryGroups as group (group.label)}

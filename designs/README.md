@@ -29,6 +29,7 @@ designs/
 Follow the design gate in [`docs/PLAN.md`](../docs/PLAN.md#design-gate-applies-to-all-ui-work):
 
 1. Research the screen group with the Mobbin MCP.
-2. Create `designs/<nn-screen-group>/option-1.svelte`, `option-2.svelte` and `option-3.svelte`. Use shadcn-svelte components from `$lib/components/ui` and the semantic color classes in [`docs/design/DESIGN.md`](../docs/design/DESIGN.md). Import mock data from `$designs/mock`.
-3. Start each file with a comment listing the Mobbin screens it draws on, and add the group to `registry.ts` with the same references.
-4. After the pick, add `chosen.svelte` (if the pick is a mix) and log it in [`docs/design/references.md`](../docs/design/references.md).
+2. Check [shadcn-svelte blocks](https://www.shadcn-svelte.com/blocks) for one that fits the screen and build on it where possible.
+3. Create `designs/<nn-screen-group>/option-1.svelte`, `option-2.svelte` and `option-3.svelte`. Use shadcn-svelte components from `$lib/components/ui` and the semantic color classes in [`docs/design/DESIGN.md`](../docs/design/DESIGN.md). Import mock data from `$designs/mock`.
+4. Start each file with a comment listing the Mobbin screens it draws on, and add the group to `registry.ts` with the same references.
+5. After the pick, add `chosen.svelte` (if the pick is a mix) and log it in [`docs/design/references.md`](../docs/design/references.md).
