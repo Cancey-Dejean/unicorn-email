@@ -1,38 +1,30 @@
-# sv
+# Email Mark
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A receive-only promotional inbox. Publishers author promotions in HTML, CSS and Tailwind; subscribers who follow them read those promotions in a familiar inbox, in a reading pane or an immersive full-screen view. No compose, reply or forward.
 
-## Creating a project
+**Stack:** SvelteKit · Svelte 5 · TypeScript · Tailwind CSS v4 · shadcn-svelte · Clerk · Convex
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Docs
 
-```sh
-# create a new project in the current directory
-npx sv create
+- [Product & implementation plan](docs/PLAN.md) — source of truth for scope, phases and acceptance criteria
+- [Design references](docs/design/references.md) — Mobbin options and picks per screen
+- [Original starter plan](docs/archive/promo-inbox-starter-plan.md) — superseded
 
-# create a new project in my-app
-npx sv create my-app
-```
+The project is currently in **Phase 1 — Design**: a clickable prototype under `src/routes/design/` on mock data.
 
 ## Developing
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Requires Node 24 and pnpm.
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+pnpm install
+pnpm dev          # app at http://localhost:5173
+pnpm storybook    # component workbench at http://localhost:6006
 ```
 
-## Building
-
-To create a production version of your app:
+## Checks
 
 ```sh
-npm run build
+pnpm check        # svelte-check
+pnpm lint         # prettier + eslint
 ```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
