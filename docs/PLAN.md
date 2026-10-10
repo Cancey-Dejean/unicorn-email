@@ -105,7 +105,7 @@ docs/design/
   options/             # the 3 HTML/Tailwind examples per screen group (design gate)
     index.html         # links to every option
     01-overall-direction/option-{1,2,3}.html
-  DESIGN.md            # tokens, type scale, spacing, component inventory, interaction rules
+  DESIGN.md            # what we use from shadcn-svelte/Tailwind, usage rules, component inventory
 src/lib/design/mock/   # typed mock publishers, promotions, deliveries, sample promo HTML
 src/lib/components/
   ui/                  # shadcn-svelte primitives (card already present)
@@ -123,7 +123,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 **Tasks**
 
 1. **Overall direction (3 options)** — three HTML/Tailwind examples, each grounded in Mobbin references, showing directions for the app as a whole (e.g. dense mail-client, editorial/magazine, minimal reader). The pick sets the tone for everything after.
-2. **Design foundations** — from the chosen direction: brand treatment (via the `frontend-design` skill), color tokens light/dark in `theme.css`, type scale, radius/spacing, focus ring, motion rules incl. reduced motion. Write `DESIGN.md`.
+2. **Design foundations** — no custom tokens: use the shadcn-svelte `neutral` theme already in `theme.css` and Tailwind's default type and spacing scales as-is. Write a short `DESIGN.md` recording that decision, the usage rules (semantic color classes, accent colors, motion) and the chosen direction.
 3. **Install shadcn-svelte primitives** — sidebar, resizable, scroll-area, button, badge, avatar, input, tabs, dropdown-menu, dialog, sheet, tooltip, skeleton, sonner, table, select, switch, command, breadcrumb, separator. Decide whether the existing `atoms/button` is kept or replaced by the shadcn button (one button, not two).
 4. **Mock data layer** — typed fixtures plus 4–6 sample promotions (plain CSS and Tailwind) rendered through the same sandboxed `srcdoc` iframe component the real app will use.
 5. **Subscriber screens** — inbox (sidebar + list + reading pane), unread / favorites / archive, immersive reader, mobile list → full-screen reader, search and publisher filter, subscriptions settings, discover/follow publisher, empty/loading/error states.
