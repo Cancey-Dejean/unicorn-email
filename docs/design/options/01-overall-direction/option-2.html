@@ -1,0 +1,124 @@
+<!doctype html>
+<!--
+	Email Mark design gate · 01 Overall direction · Option 2: Editorial feed
+
+	Mobbin references (researched through the Mobbin MCP):
+	- Substack — https://mobbin.com/screens/a73e691c-0ab5-4bfd-b0b6-7e4323728b03
+	  Taken: slim sidebar, single centred column, publication name leading each row, thumbnail on
+	  the right, unread dot beside the date, filter tabs instead of a folder tree.
+	- Hashnode — https://mobbin.com/screens/5bb91bec-6f5a-40ab-a791-353c0c742fe3
+	  Taken: author/publication avatar line above the headline, bookmark action on the row.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Option 2 · Editorial feed</title>
+		<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+		<script>
+			// Mock content shared by the design-gate examples. Not used by the app.
+			window.EM = {
+				deliveries: [
+					{ id: 1, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'The Autumn Table: 20% off solid oak dining', pre: 'Six new pieces, made to order and delivered before the holidays.', date: '10:24 AM', group: 'Today', unread: true, fav: false },
+					{ id: 2, pub: 'Northwind Coffee', initials: 'NC', hue: 'from-stone-300 to-stone-600', title: 'New harvest: Ethiopia Guji is back', pre: 'Bright, floral and limited to 400 bags. Subscribers get first pour.', date: '8:02 AM', group: 'Today', unread: true, fav: true },
+					{ id: 3, pub: 'Lumen Running', initials: 'LR', hue: 'from-lime-200 to-emerald-500', title: 'Meet the Stride 4', pre: 'Lighter foam, wider toe box, same 30-day road test.', date: 'Yesterday', group: 'Yesterday', unread: false, fav: false },
+					{ id: 4, pub: 'Field Notes Press', initials: 'FN', hue: 'from-sky-200 to-indigo-500', title: 'Winter reading list, chosen by our editors', pre: 'Twelve books for long evenings, plus free shipping this week.', date: 'Yesterday', group: 'Yesterday', unread: true, fav: false },
+					{ id: 5, pub: 'Kiln Ceramics', initials: 'KC', hue: 'from-rose-200 to-rose-500', title: 'Studio seconds sale opens Friday', pre: 'Small flaws, big savings. Mugs, bowls and planters from $12.', date: 'Oct 8', group: 'Earlier this week', unread: false, fav: true },
+					{ id: 6, pub: 'Tidewater Outdoors', initials: 'TO', hue: 'from-teal-200 to-cyan-600', title: 'Pack list: three days on the coast trail', pre: 'What our guides carry, and what they leave at home.', date: 'Oct 7', group: 'Earlier this week', unread: false, fav: false },
+					{ id: 7, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'How we finish a tabletop', pre: 'Four coats of hardwax oil and a week of patience.', date: 'Oct 6', group: 'Earlier this week', unread: false, fav: false }
+				],
+				folders: [
+					{ name: 'Inbox', count: 3, active: true },
+					{ name: 'Unread', count: 3 },
+					{ name: 'Favorites', count: 2 },
+					{ name: 'Archive' }
+				],
+				publishers: ['Alder & Oak', 'Northwind Coffee', 'Lumen Running', 'Field Notes Press', 'Kiln Ceramics', 'Tidewater Outdoors']
+			};
+			// The opened promotion, as a designer might author it. Reused by every example.
+			window.EM.promo = `
+			<div class="bg-[#f6efe6] text-stone-900">
+				<div class="bg-gradient-to-br from-amber-200 via-orange-300 to-orange-500 px-8 py-16 text-center">
+					<p class="text-xs font-semibold tracking-[0.3em] text-stone-900/70 uppercase">Alder &amp; Oak</p>
+					<h2 class="mt-4 font-serif text-4xl leading-tight font-semibold text-balance sm:text-5xl">The Autumn Table</h2>
+					<p class="mx-auto mt-4 max-w-md text-stone-900/80">Six new pieces in solid oak, made to order and delivered before the holidays.</p>
+					<a href="#" class="mt-8 inline-block rounded-full bg-stone-900 px-6 py-3 text-sm font-medium text-white">Shop the collection</a>
+				</div>
+				<div class="grid gap-4 p-8 sm:grid-cols-3">
+					<div><div class="aspect-square rounded-xl bg-gradient-to-br from-stone-200 to-stone-400"></div><p class="mt-3 text-sm font-medium">Harvest dining table</p><p class="text-sm text-stone-600">$1,480 <s class="text-stone-400">$1,850</s></p></div>
+					<div><div class="aspect-square rounded-xl bg-gradient-to-br from-amber-100 to-amber-300"></div><p class="mt-3 text-sm font-medium">Spindle chair, set of 2</p><p class="text-sm text-stone-600">$520 <s class="text-stone-400">$650</s></p></div>
+					<div><div class="aspect-square rounded-xl bg-gradient-to-br from-orange-100 to-orange-300"></div><p class="mt-3 text-sm font-medium">Long bench</p><p class="text-sm text-stone-600">$392 <s class="text-stone-400">$490</s></p></div>
+				</div>
+				<p class="px-8 pb-10 text-center text-xs text-stone-500">Offer ends October 31. You are receiving this because you follow Alder &amp; Oak.</p>
+			</div>`;
+		</script>
+	</head>
+	<body class="min-h-dvh bg-[#faf8f4] font-sans text-stone-900 antialiased">
+		<div class="mx-auto flex max-w-6xl">
+			<!-- Sidebar -->
+			<aside class="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col px-4 py-6 md:flex">
+				<a href="#" class="font-serif text-2xl font-semibold tracking-tight">Email Mark</a>
+				<nav aria-label="Main" class="mt-8 space-y-1 text-[15px]">
+					<a href="#" class="block rounded-lg bg-stone-900/5 px-3 py-2 font-semibold">Inbox</a>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Favorites</a>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Archive</a>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Discover</a>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Subscriptions</a>
+				</nav>
+				<div class="mt-auto flex items-center gap-2 text-sm text-stone-600">
+					<span class="grid size-8 place-items-center rounded-full bg-stone-900 text-xs font-semibold text-white">JD</span>
+					Jane Doe
+				</div>
+			</aside>
+
+			<!-- Feed -->
+			<main class="min-w-0 flex-1 px-4 py-6 sm:px-8">
+				<div class="mx-auto max-w-2xl">
+					<div class="flex items-center justify-between gap-4">
+						<div role="tablist" class="flex gap-1 rounded-full bg-stone-900/5 p-1 text-sm">
+							<button role="tab" aria-selected="true" class="rounded-full bg-white px-4 py-1.5 font-medium shadow-sm">All</button>
+							<button role="tab" class="rounded-full px-4 py-1.5 text-stone-600">Unread <span class="text-stone-400">3</span></button>
+							<button role="tab" class="rounded-full px-4 py-1.5 text-stone-600">Favorites</button>
+						</div>
+						<button class="rounded-full border border-stone-300 px-4 py-1.5 text-sm text-stone-600">Search</button>
+					</div>
+					<div class="mt-4 divide-y divide-stone-200" id="feed"></div>
+				</div>
+			</main>
+
+			<!-- Followed publishers -->
+			<aside class="sticky top-0 hidden h-dvh w-60 shrink-0 px-4 py-6 xl:block">
+				<p class="text-xs font-semibold tracking-widest text-stone-500 uppercase">Following</p>
+				<ul class="mt-3 space-y-3 text-sm" id="following"></ul>
+			</aside>
+		</div>
+
+		<script>
+			const { deliveries, publishers } = window.EM;
+			document.getElementById('feed').innerHTML = deliveries
+				.map(
+					(d) => `<article class="group flex gap-5 py-6">
+						<div class="min-w-0 flex-1">
+							<div class="flex items-center gap-2 text-xs font-semibold tracking-wider text-stone-500 uppercase">
+								<span class="grid size-5 place-items-center rounded bg-gradient-to-br ${d.hue} text-[9px] text-stone-900">${d.initials}</span>
+								<span class="truncate">${d.pub}</span>
+								<span class="ml-auto font-normal tracking-normal normal-case">${d.date}</span>
+								${d.unread ? '<span class="size-2 rounded-full bg-orange-600"></span><span class="sr-only">Unread</span>' : ''}
+							</div>
+							<h2 class="mt-2 font-serif text-xl leading-snug ${d.unread ? 'font-semibold' : 'font-medium text-stone-700'}">
+								<a href="#" class="group-hover:underline">${d.title}</a></h2>
+							<p class="mt-1 line-clamp-2 text-[15px] text-stone-600">${d.pre}</p>
+							<div class="mt-3 flex gap-4 text-xs text-stone-500">
+								<button>${d.fav ? '★ Favorited' : '☆ Favorite'}</button><button>Archive</button><button>Open full screen</button>
+							</div>
+						</div>
+						<a href="#" aria-hidden="true" tabindex="-1" class="block h-24 w-32 shrink-0 rounded-lg bg-gradient-to-br ${d.hue} sm:h-28 sm:w-40"></a>
+					</article>`
+				)
+				.join('');
+			document.getElementById('following').innerHTML = publishers
+				.map((p) => `<li class="flex items-center justify-between"><span>${p}</span><span class="text-xs text-emerald-700">✓</span></li>`)
+				.join('');
+		</script>
+	</body>
+</html>

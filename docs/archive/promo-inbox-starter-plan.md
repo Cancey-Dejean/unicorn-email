@@ -34,18 +34,18 @@ The MVP uses **safe declarative HTML/CSS** promotions rendered on a separate, re
 
 ## 2. Roles & Authorization
 
-| Capability | SuperAdmin | Designer | Subscriber |
-|---|---|---|---|
-| Manage platform users and publishers | Yes | No | No |
-| Review/suspend publisher and promotion | Yes | No | No |
-| Create/edit own publisher promotions | Optional for support, audited | Yes, own workspace | No |
-| Preview unpublished promotion | Yes, authorized/audited | Yes, own workspace | No |
-| Publish promotion | Override, audited | Yes, subject to policies | No |
-| Manage own publisher's subscribers | Admin/audited | Limited, scoped | No |
-| View subscriber inbox | Only own subscriber persona; no routine impersonation | Only own subscriber persona | Yes |
-| Follow/unfollow publishers | As subscriber | As subscriber | Yes |
-| Read, favorite, archive, hide promotions | As subscriber | As subscriber | Yes |
-| Compose/reply/forward | No | No | No |
+| Capability                               | SuperAdmin                                            | Designer                    | Subscriber |
+| ---------------------------------------- | ----------------------------------------------------- | --------------------------- | ---------- |
+| Manage platform users and publishers     | Yes                                                   | No                          | No         |
+| Review/suspend publisher and promotion   | Yes                                                   | No                          | No         |
+| Create/edit own publisher promotions     | Optional for support, audited                         | Yes, own workspace          | No         |
+| Preview unpublished promotion            | Yes, authorized/audited                               | Yes, own workspace          | No         |
+| Publish promotion                        | Override, audited                                     | Yes, subject to policies    | No         |
+| Manage own publisher's subscribers       | Admin/audited                                         | Limited, scoped             | No         |
+| View subscriber inbox                    | Only own subscriber persona; no routine impersonation | Only own subscriber persona | Yes        |
+| Follow/unfollow publishers               | As subscriber                                         | As subscriber               | Yes        |
+| Read, favorite, archive, hide promotions | As subscriber                                         | As subscriber               | Yes        |
+| Compose/reply/forward                    | No                                                    | No                          | No         |
 
 ### Authorization policies
 
@@ -115,7 +115,7 @@ The same `publication_revision_id` is rendered in both locations:
 ### Responsive content contract
 
 - Promotion canvas should fill the available iframe viewport width.
-- Designers preview at both *viewport widths* and *container widths*.
+- Designers preview at both _viewport widths_ and _container widths_.
 - Use container queries where appropriate, with progressive enhancement for unsupported capabilities.
 - Respect `prefers-reduced-motion` and offer a platform-level reduce-motion setting.
 - Large immersive designs must degrade gracefully within the narrower pane.
@@ -187,7 +187,7 @@ Do not enable by default. Design an isolated build-and-run pipeline:
 6. Audit supported APIs, block top-level navigation and popups unless explicitly user-triggered and approved, and provide reduced-motion fallbacks.
 7. Security review and penetration test are hard gates before release.
 
-**Do not promise that any npm package can run safely.** The product supports *approved capabilities* under a controlled execution policy, not arbitrary public packages.
+**Do not promise that any npm package can run safely.** The product supports _approved capabilities_ under a controlled execution policy, not arbitrary public packages.
 
 ### Privacy and consent
 
@@ -264,16 +264,16 @@ src/lib/server/
 
 **Illustrative contract examples:**
 
-| Operation | Input | Required checks | Result |
-|---|---|---|---|
-| Save draft | template ID, source, revision token | designer membership, ownership, input limits | new revision/token |
-| Compile preview | source hash, HTML/CSS, config | authenticated designer, rate limit, safe compiler | isolated preview artifact/errors |
-| Publish | promotion ID, revision ID, audience scope, idempotency key | permission, validation, publisher status, eligible opt-ins | campaign ID/job status |
-| List inbox | cursor, filter, search | session subscriber identity | subscriber-scoped page |
-| Read delivery | delivery ID | delivery owner and visibility policy | metadata + authorized artifact |
-| Update inbox state | delivery ID, read/favorite/archive state | delivery owner | updated state |
-| Follow publisher | publisher ID, consent metadata | user identity, active publisher | subscription |
-| Unfollow | publisher ID | user identity | revoked subscription |
+| Operation          | Input                                                      | Required checks                                            | Result                           |
+| ------------------ | ---------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------- |
+| Save draft         | template ID, source, revision token                        | designer membership, ownership, input limits               | new revision/token               |
+| Compile preview    | source hash, HTML/CSS, config                              | authenticated designer, rate limit, safe compiler          | isolated preview artifact/errors |
+| Publish            | promotion ID, revision ID, audience scope, idempotency key | permission, validation, publisher status, eligible opt-ins | campaign ID/job status           |
+| List inbox         | cursor, filter, search                                     | session subscriber identity                                | subscriber-scoped page           |
+| Read delivery      | delivery ID                                                | delivery owner and visibility policy                       | metadata + authorized artifact   |
+| Update inbox state | delivery ID, read/favorite/archive state                   | delivery owner                                             | updated state                    |
+| Follow publisher   | publisher ID, consent metadata                             | user identity, active publisher                            | subscription                     |
+| Unfollow           | publisher ID                                               | user identity                                              | revoked subscription             |
 
 **Critical:** `GET /inbox/[deliveryId]` must not load an arbitrary `publication_revision_id` submitted by the client; derive it through the authorized delivery record.
 
@@ -344,6 +344,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** architecture diagram, permission matrix, route map, role/persona model, storage boundary specification, threat model, minimal design system.
 
 **Tasks:**
+
 - [ ] Decide project working name and owned app/content origins.
 - [ ] Define advertiser/publisher onboarding and approval policy.
 - [ ] Define consent rule: no delivery without publisher-specific opt-in.
@@ -359,6 +360,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** running SvelteKit app, DB migrations, auth, guarded routes, empty Admin/Studio/Inbox shells, CI.
 
 **Tasks:**
+
 - [ ] Bootstrap SvelteKit + Svelte 5 + TypeScript + Tailwind v4.
 - [ ] Configure ESLint, Prettier, Svelte type checks, unit tests, Playwright.
 - [ ] Implement user synchronization from auth provider.
@@ -374,6 +376,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** realistic read-only inbox with seeded promotions, dual presentation routes, and persisted message state.
 
 **Tasks:**
+
 - [ ] Implement publisher and subscription entities.
 - [ ] Implement delivery entity and subscriber-scoped queries.
 - [ ] Build folder sidebar, list, filters, and accessible reader pane.
@@ -389,6 +392,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** Designer Studio with HTML/CSS source editing, Tailwind compilation, safe iframe preview, draft/version persistence.
 
 **Tasks:**
+
 - [ ] Add templates and draft revisions with optimistic concurrency.
 - [ ] Integrate CodeMirror HTML/CSS editor and validation errors.
 - [ ] Implement runtime Tailwind compilation as a bounded job/service.
@@ -405,6 +409,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** end-to-end publish → eligible subscriptions → inbox delivery.
 
 **Tasks:**
+
 - [ ] Create promotions, immutable publication revisions, and campaigns.
 - [ ] Implement follow/unfollow and record consent provenance.
 - [ ] Build publisher audience preview with aggregate eligible counts.
@@ -420,6 +425,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Deliverables:** operating controls, abuse handling, security tests, production readiness.
 
 **Tasks:**
+
 - [ ] Publisher approval/suspension and promotion takedown.
 - [ ] Audit privileged actions and enforce least privilege.
 - [ ] Add rate limits, payload quotas, abuse reporting, and storage retention.
@@ -435,6 +441,7 @@ A smaller single-package repo is acceptable for the first vertical slice; avoid 
 **Prerequisites:** separate threat model, security review, approved component registry, isolated build/hosting, a documented allowed capability model.
 
 **Tasks:**
+
 - [ ] Design versioned schema for interactive promotion manifests.
 - [ ] Create approved libraries/components and a reproducible pinned build.
 - [ ] Implement network-restricted ephemeral build execution.
@@ -504,20 +511,20 @@ remaining issues, and the next smallest task. Do not broaden scope silently.
 
 ## 14. Key Decisions to Lock Before Coding
 
-| Question | Recommended MVP decision |
-|---|---|
-| What counts as an “email”? | An internal `inbox_delivery` pointing to a published web promotion; not SMTP. |
-| Default desktop reader? | Split inbox with reading pane. |
-| Default mobile reader? | Full-screen focused reader, accessible back navigation. |
-| Immersive view? | Always available; same immutable publication revision. |
-| Who can send? | Approved publisher members with publish permission. |
-| Who receives? | Users with explicit active subscriptions to that publisher. |
-| Can designers paste code? | Yes: HTML, CSS, Tailwind v4 in MVP. |
-| Can designers run arbitrary Svelte/npm code? | No; approved isolated interactive tier is post-MVP. |
-| How are promotions secured? | Isolated cookieless content origin, sanitizer, CSP, sandbox, ownership checks. |
-| How are deliveries represented? | Idempotent rows referencing a shared immutable artifact. |
-| What is external email for? | Optional account/service alerts, not rendering primary promotions. |
-| What makes the app different? | Subscriber-controlled promotional inbox + modern web rendering + dual-view reading. |
+| Question                                     | Recommended MVP decision                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| What counts as an “email”?                   | An internal `inbox_delivery` pointing to a published web promotion; not SMTP.       |
+| Default desktop reader?                      | Split inbox with reading pane.                                                      |
+| Default mobile reader?                       | Full-screen focused reader, accessible back navigation.                             |
+| Immersive view?                              | Always available; same immutable publication revision.                              |
+| Who can send?                                | Approved publisher members with publish permission.                                 |
+| Who receives?                                | Users with explicit active subscriptions to that publisher.                         |
+| Can designers paste code?                    | Yes: HTML, CSS, Tailwind v4 in MVP.                                                 |
+| Can designers run arbitrary Svelte/npm code? | No; approved isolated interactive tier is post-MVP.                                 |
+| How are promotions secured?                  | Isolated cookieless content origin, sanitizer, CSP, sandbox, ownership checks.      |
+| How are deliveries represented?              | Idempotent rows referencing a shared immutable artifact.                            |
+| What is external email for?                  | Optional account/service alerts, not rendering primary promotions.                  |
+| What makes the app different?                | Subscriber-controlled promotional inbox + modern web rendering + dual-view reading. |
 
 ---
 
