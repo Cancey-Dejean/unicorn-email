@@ -37,8 +37,8 @@ Changes made to the block for Email Mark: navigation and user data replaced with
 
 Option 1 with the icon rail of option 3 — see [`references.md`](references.md#01--overall-direction) and [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte).
 
-- **Layout:** the `dashboard-01` shell (collapsible icon sidebar, header, inset content) holding the message list and reading pane with a resizable divider.
-- **Density:** one-line rows at `text-sm`, grouped by date.
+- **Layout:** the `dashboard-01` shell (collapsible icon sidebar, header, inset content). The inbox is a full-width table with bulk actions; a promotion opens in a side sheet (see 02 in `references.md`).
+- **Density:** one-line rows at `text-sm`.
 - **Chrome:** neutral and quiet; borders over shadows.
 
 ## Component inventory

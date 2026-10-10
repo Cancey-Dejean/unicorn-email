@@ -31,7 +31,11 @@
 			class="rounded-full"
 			href={resolve('/design/[group]/[option]', { group: data.group.slug, option: option.slug })}
 		>
-			{option.chosen ? 'Chosen' : option.slug.replace('option-', 'Option ')}
+			{option.slug === 'chosen'
+				? 'Chosen'
+				: option.slug.replace('option-', 'Option ')}{option.chosen && option.slug !== 'chosen'
+				? ' ✓'
+				: ''}
 		</Button>
 	{/each}
 </nav>
