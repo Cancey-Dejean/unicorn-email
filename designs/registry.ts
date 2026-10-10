@@ -130,9 +130,64 @@ export const groups: DesignGroup[] = [
 		title: 'Inbox with folders, list and reading pane',
 		scope: 'Folder navigation, message list, reading pane and message actions.',
 		persona: 'subscriber',
-		status: 'planned',
+		status: 'draft',
 		issue: 17,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Compact rows with hover actions',
+				summary:
+					'One-line rows, star on every row, quick actions on hover, resizable reading pane.',
+				mobbin: [
+					{
+						app: 'Superhuman Mail',
+						url: 'https://mobbin.com/screens/8df679bd-12c9-4357-ae31-9782d80ac83f',
+						taken: 'One-line rows grouped by date; quick actions replace the date on hover.'
+					},
+					{
+						app: 'Proton',
+						url: 'https://mobbin.com/screens/a6838f9e-79d2-427c-bb4a-35e7e932d55c',
+						taken: 'Star toggle at the start of every row; filter chips above the list.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Two-line cards with folder tabs',
+				summary:
+					'Narrow column of avatar-led cards, folder tabs above, most width to the promotion.',
+				mobbin: [
+					{
+						app: 'Front',
+						url: 'https://mobbin.com/screens/a25fd5f3-a74a-4abc-b5f5-11b38cb684fa',
+						taken: 'Narrow column of two-line cards with tabs above, wide open message.'
+					},
+					{
+						app: 'Cloaked',
+						url: 'https://mobbin.com/screens/081f50d8-6969-47f6-9483-e94a95c3d3ef',
+						taken: 'Avatar-led cards grouped by day, sender and time first, subject below.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Table with bulk actions, message in a sheet',
+				summary:
+					'Full-width table with checkboxes and bulk actions; a promotion opens in a side sheet.',
+				mobbin: [
+					{
+						app: 'Pipedrive',
+						url: 'https://mobbin.com/screens/ef1079dc-0645-4bab-a9f4-eb26868e75b5',
+						taken: 'Full-width mail table with checkboxes and a bulk toolbar with a selected count.'
+					},
+					{
+						app: 'Skiff',
+						url: 'https://mobbin.com/screens/1c56a7f4-a30a-4398-9376-73f9b76cff43',
+						taken: 'Avatar and verified mark beside the sender, unread dot before the subject.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '03-reader',
