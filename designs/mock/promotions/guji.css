@@ -1,0 +1,109 @@
+* {
+	box-sizing: border-box;
+	margin: 0;
+}
+body {
+	container-type: inline-size;
+	font-family: Georgia, 'Times New Roman', serif;
+	background: #1c1410;
+	color: #f3e9dc;
+}
+.hero {
+	padding: 4rem 2rem 3rem;
+	text-align: center;
+	background: radial-gradient(circle at 50% 0%, #5a3a26, #1c1410 70%);
+}
+.eyebrow {
+	font:
+		600 0.75rem/1 system-ui,
+		sans-serif;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	color: #d9a066;
+}
+h1 {
+	margin-top: 1rem;
+	font-size: clamp(2.25rem, 9cqi, 4.5rem);
+	line-height: 1.05;
+	text-wrap: balance;
+}
+.lede {
+	max-width: 28rem;
+	margin: 1.25rem auto 0;
+	color: #cdbba7;
+	font-size: 1.125rem;
+}
+.notes {
+	display: grid;
+	gap: 1px;
+	background: #3a2a20;
+	font:
+		500 0.9375rem/1 system-ui,
+		sans-serif;
+}
+.notes div {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 1.25rem 2rem;
+	background: #1c1410;
+}
+.dot {
+	width: 0.875rem;
+	height: 0.875rem;
+	border-radius: 50%;
+}
+.jasmine {
+	background: #f7f1d0;
+}
+.peach {
+	background: #f4b08a;
+}
+.honey {
+	background: #e0a43a;
+}
+.details {
+	padding: 2.5rem 2rem 3rem;
+}
+dl {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 1.5rem;
+	font-family: system-ui, sans-serif;
+}
+dt {
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: #a08b76;
+}
+dd {
+	margin-top: 0.25rem;
+	font-size: 1.125rem;
+}
+.cta {
+	display: block;
+	margin-top: 2.5rem;
+	padding: 1rem;
+	border-radius: 0.5rem;
+	background: #d9a066;
+	color: #1c1410;
+	font:
+		600 1rem/1 system-ui,
+		sans-serif;
+	text-align: center;
+	text-decoration: none;
+}
+/* Responds to the frame's width, so the same source works in the pane and full screen. */
+@container (min-width: 40rem) {
+	.notes {
+		grid-template-columns: repeat(3, 1fr);
+	}
+	dl {
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.cta {
+		display: inline-block;
+		padding-inline: 2rem;
+	}
+}

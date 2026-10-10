@@ -15,7 +15,7 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import * as Resizable from '$lib/components/ui/resizable/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
-	import { favoriteCount, publishers, unreadCount } from '$designs/mock/data';
+	import { favoriteCount, publisherNames, unreadCount } from '$designs/mock/data';
 	import MessageList from './parts/message-list.svelte';
 	import ReadingPane from './parts/reading-pane.svelte';
 
@@ -56,7 +56,7 @@
 			<Sidebar.Group>
 				<Sidebar.GroupLabel>Publishers</Sidebar.GroupLabel>
 				<Sidebar.Menu>
-					{#each publishers as publisher (publisher)}
+					{#each publisherNames as publisher (publisher)}
 						<Sidebar.MenuItem>
 							<Sidebar.MenuButton><span>{publisher}</span></Sidebar.MenuButton>
 						</Sidebar.MenuItem>

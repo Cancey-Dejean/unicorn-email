@@ -26,7 +26,8 @@ Persona, status and the list of options for each group live in `registry.ts`; up
 ```text
 designs/
   registry.ts            # every group and option, with Mobbin references
-  mock/                  # typed mock data and sample promotions
+  mock/                  # typed mock data
+    promotions/          # sample promotion sources and compiled CSS
   01-overall-direction/
     option-1.svelte      # the three options
     option-2.svelte
@@ -34,6 +35,18 @@ designs/
     chosen.svelte        # the product owner's pick, once made
     parts/               # pieces shared between options in this group
 ```
+
+## Mock data and sample promotions
+
+`mock/data.ts` exports typed publishers, promotions and deliveries. Deliveries cover unread, favorite, archived and long-content cases.
+
+`mock/promotions/` holds six sample promotions as a designer would author them: three in plain CSS and three in Tailwind. The app never loads Tailwind inside a promotion, so Tailwind samples are compiled to plain CSS ahead of time, as the publish pipeline will do. After editing a Tailwind sample, run:
+
+```sh
+pnpm compile:promotions
+```
+
+Every promotion renders through `PromotionFrame` (`src/lib/components/promotion-frame.svelte`), the sandboxed iframe the real app will use. Preview all six at mobile, pane, tablet and full widths at `/design/promotions`.
 
 ## Adding a screen group
 

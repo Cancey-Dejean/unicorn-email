@@ -22,7 +22,7 @@
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import { cn } from '$lib/utils.js';
-	import { deliveries, publishers, unreadCount } from '$designs/mock/data';
+	import { deliveries, publisherNames, unreadCount } from '$designs/mock/data';
 
 	const nav = [
 		{ name: 'Inbox', icon: InboxIcon, active: true },
@@ -113,7 +113,7 @@
 	<aside class="sticky top-0 hidden h-svh w-60 shrink-0 px-4 py-6 xl:block">
 		<p class="text-xs font-semibold tracking-widest text-muted-foreground uppercase">Following</p>
 		<ul class="mt-3 space-y-3 text-sm">
-			{#each publishers as publisher (publisher)}
+			{#each publisherNames as publisher (publisher)}
 				<li class="flex items-center justify-between">
 					{publisher}
 					<BadgeCheckIcon class="size-4 text-emerald-700" aria-label="Verified" />

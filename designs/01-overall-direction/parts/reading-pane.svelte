@@ -9,9 +9,8 @@
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
-	import { deliveries } from '$designs/mock/data';
-	import Promo from '$designs/mock/promo.svelte';
+	import PromotionFrame from '$lib/components/promotion-frame.svelte';
+	import { deliveries, frameTitle } from '$designs/mock/data';
 
 	const delivery = deliveries[0];
 </script>
@@ -48,9 +47,9 @@
 		</div>
 	</header>
 
-	<ScrollArea class="min-h-0 flex-1 bg-muted">
-		<div class="p-4">
-			<div class="overflow-hidden rounded-lg border shadow-xs"><Promo /></div>
+	<div class="min-h-0 flex-1 bg-muted p-4">
+		<div class="h-full overflow-hidden rounded-lg border shadow-xs">
+			<PromotionFrame promotion={delivery.promotion} title={frameTitle(delivery.promotion)} />
 		</div>
-	</ScrollArea>
+	</div>
 </section>
