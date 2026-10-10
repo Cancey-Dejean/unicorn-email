@@ -19,13 +19,90 @@
 			// Mock content shared by the design-gate examples. Not used by the app.
 			window.EM = {
 				deliveries: [
-					{ id: 1, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'The Autumn Table: 20% off solid oak dining', pre: 'Six new pieces, made to order and delivered before the holidays.', date: '10:24 AM', group: 'Today', unread: true, fav: false },
-					{ id: 2, pub: 'Northwind Coffee', initials: 'NC', hue: 'from-stone-300 to-stone-600', title: 'New harvest: Ethiopia Guji is back', pre: 'Bright, floral and limited to 400 bags. Subscribers get first pour.', date: '8:02 AM', group: 'Today', unread: true, fav: true },
-					{ id: 3, pub: 'Lumen Running', initials: 'LR', hue: 'from-lime-200 to-emerald-500', title: 'Meet the Stride 4', pre: 'Lighter foam, wider toe box, same 30-day road test.', date: 'Yesterday', group: 'Yesterday', unread: false, fav: false },
-					{ id: 4, pub: 'Field Notes Press', initials: 'FN', hue: 'from-sky-200 to-indigo-500', title: 'Winter reading list, chosen by our editors', pre: 'Twelve books for long evenings, plus free shipping this week.', date: 'Yesterday', group: 'Yesterday', unread: true, fav: false },
-					{ id: 5, pub: 'Kiln Ceramics', initials: 'KC', hue: 'from-rose-200 to-rose-500', title: 'Studio seconds sale opens Friday', pre: 'Small flaws, big savings. Mugs, bowls and planters from $12.', date: 'Oct 8', group: 'Earlier this week', unread: false, fav: true },
-					{ id: 6, pub: 'Tidewater Outdoors', initials: 'TO', hue: 'from-teal-200 to-cyan-600', title: 'Pack list: three days on the coast trail', pre: 'What our guides carry, and what they leave at home.', date: 'Oct 7', group: 'Earlier this week', unread: false, fav: false },
-					{ id: 7, pub: 'Alder & Oak', initials: 'AO', hue: 'from-amber-200 to-orange-400', title: 'How we finish a tabletop', pre: 'Four coats of hardwax oil and a week of patience.', date: 'Oct 6', group: 'Earlier this week', unread: false, fav: false }
+					{
+						id: 1,
+						pub: 'Alder & Oak',
+						initials: 'AO',
+						hue: 'from-amber-200 to-orange-400',
+						title: 'The Autumn Table: 20% off solid oak dining',
+						pre: 'Six new pieces, made to order and delivered before the holidays.',
+						date: '10:24 AM',
+						group: 'Today',
+						unread: true,
+						fav: false
+					},
+					{
+						id: 2,
+						pub: 'Northwind Coffee',
+						initials: 'NC',
+						hue: 'from-stone-300 to-stone-600',
+						title: 'New harvest: Ethiopia Guji is back',
+						pre: 'Bright, floral and limited to 400 bags. Subscribers get first pour.',
+						date: '8:02 AM',
+						group: 'Today',
+						unread: true,
+						fav: true
+					},
+					{
+						id: 3,
+						pub: 'Lumen Running',
+						initials: 'LR',
+						hue: 'from-lime-200 to-emerald-500',
+						title: 'Meet the Stride 4',
+						pre: 'Lighter foam, wider toe box, same 30-day road test.',
+						date: 'Yesterday',
+						group: 'Yesterday',
+						unread: false,
+						fav: false
+					},
+					{
+						id: 4,
+						pub: 'Field Notes Press',
+						initials: 'FN',
+						hue: 'from-sky-200 to-indigo-500',
+						title: 'Winter reading list, chosen by our editors',
+						pre: 'Twelve books for long evenings, plus free shipping this week.',
+						date: 'Yesterday',
+						group: 'Yesterday',
+						unread: true,
+						fav: false
+					},
+					{
+						id: 5,
+						pub: 'Kiln Ceramics',
+						initials: 'KC',
+						hue: 'from-rose-200 to-rose-500',
+						title: 'Studio seconds sale opens Friday',
+						pre: 'Small flaws, big savings. Mugs, bowls and planters from $12.',
+						date: 'Oct 8',
+						group: 'Earlier this week',
+						unread: false,
+						fav: true
+					},
+					{
+						id: 6,
+						pub: 'Tidewater Outdoors',
+						initials: 'TO',
+						hue: 'from-teal-200 to-cyan-600',
+						title: 'Pack list: three days on the coast trail',
+						pre: 'What our guides carry, and what they leave at home.',
+						date: 'Oct 7',
+						group: 'Earlier this week',
+						unread: false,
+						fav: false
+					},
+					{
+						id: 7,
+						pub: 'Alder & Oak',
+						initials: 'AO',
+						hue: 'from-amber-200 to-orange-400',
+						title: 'How we finish a tabletop',
+						pre: 'Four coats of hardwax oil and a week of patience.',
+						date: 'Oct 6',
+						group: 'Earlier this week',
+						unread: false,
+						fav: false
+					}
 				],
 				folders: [
 					{ name: 'Inbox', count: 3, active: true },
@@ -33,7 +110,14 @@
 					{ name: 'Favorites', count: 2 },
 					{ name: 'Archive' }
 				],
-				publishers: ['Alder & Oak', 'Northwind Coffee', 'Lumen Running', 'Field Notes Press', 'Kiln Ceramics', 'Tidewater Outdoors']
+				publishers: [
+					'Alder & Oak',
+					'Northwind Coffee',
+					'Lumen Running',
+					'Field Notes Press',
+					'Kiln Ceramics',
+					'Tidewater Outdoors'
+				]
 			};
 			// The opened promotion, as a designer might author it. Reused by every example.
 			window.EM.promo = `
@@ -60,13 +144,24 @@
 				<a href="#" class="font-serif text-2xl font-semibold tracking-tight">Email Mark</a>
 				<nav aria-label="Main" class="mt-8 space-y-1 text-[15px]">
 					<a href="#" class="block rounded-lg bg-stone-900/5 px-3 py-2 font-semibold">Inbox</a>
-					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Favorites</a>
-					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Archive</a>
-					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Discover</a>
-					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5">Subscriptions</a>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5"
+						>Favorites</a
+					>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5"
+						>Archive</a
+					>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5"
+						>Discover</a
+					>
+					<a href="#" class="block rounded-lg px-3 py-2 text-stone-600 hover:bg-stone-900/5"
+						>Subscriptions</a
+					>
 				</nav>
 				<div class="mt-auto flex items-center gap-2 text-sm text-stone-600">
-					<span class="grid size-8 place-items-center rounded-full bg-stone-900 text-xs font-semibold text-white">JD</span>
+					<span
+						class="grid size-8 place-items-center rounded-full bg-stone-900 text-xs font-semibold text-white"
+						>JD</span
+					>
 					Jane Doe
 				</div>
 			</aside>
@@ -76,11 +171,21 @@
 				<div class="mx-auto max-w-2xl">
 					<div class="flex items-center justify-between gap-4">
 						<div role="tablist" class="flex gap-1 rounded-full bg-stone-900/5 p-1 text-sm">
-							<button role="tab" aria-selected="true" class="rounded-full bg-white px-4 py-1.5 font-medium shadow-sm">All</button>
-							<button role="tab" class="rounded-full px-4 py-1.5 text-stone-600">Unread <span class="text-stone-400">3</span></button>
+							<button
+								role="tab"
+								aria-selected="true"
+								class="rounded-full bg-white px-4 py-1.5 font-medium shadow-sm"
+							>
+								All
+							</button>
+							<button role="tab" class="rounded-full px-4 py-1.5 text-stone-600">
+								Unread <span class="text-stone-400">3</span>
+							</button>
 							<button role="tab" class="rounded-full px-4 py-1.5 text-stone-600">Favorites</button>
 						</div>
-						<button class="rounded-full border border-stone-300 px-4 py-1.5 text-sm text-stone-600">Search</button>
+						<button class="rounded-full border border-stone-300 px-4 py-1.5 text-sm text-stone-600">
+							Search
+						</button>
 					</div>
 					<div class="mt-4 divide-y divide-stone-200" id="feed"></div>
 				</div>
@@ -117,7 +222,10 @@
 				)
 				.join('');
 			document.getElementById('following').innerHTML = publishers
-				.map((p) => `<li class="flex items-center justify-between"><span>${p}</span><span class="text-xs text-emerald-700">✓</span></li>`)
+				.map(
+					(p) =>
+						`<li class="flex items-center justify-between"><span>${p}</span><span class="text-xs text-emerald-700">✓</span></li>`
+				)
 				.join('');
 		</script>
 	</body>

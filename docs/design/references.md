@@ -37,4 +37,3 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Pick:** Option 1, with the icon sidebar of option 3. Combined mockup: [`options/01-overall-direction/chosen.html`](options/01-overall-direction/chosen.html)
 - **Reason:** Owner's choice — the familiar, dense inbox of option 1, with option 3's narrow icon rail replacing the full text sidebar.
 - **Consequences of the mix:** the rail holds Inbox, Unread, Favorites, Archive, Discover and Following; search and the publisher filter move into the list header because the rail has no room for a publisher list. The rail is drawn in option 1's light neutral palette rather than option 3's dark one.
-

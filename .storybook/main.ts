@@ -10,7 +10,7 @@ const config: StorybookConfig = {
 		'@storybook/addon-links',
 		'@storybook/addon-themes',
 		'storybook-addon-test-codegen',
-		"@whitespace/storybook-addon-html",
+		'@whitespace/storybook-addon-html',
 		'@storybook/addon-vitest'
 	],
 	framework: {
