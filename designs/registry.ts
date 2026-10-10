@@ -263,9 +263,80 @@ export const groups: DesignGroup[] = [
 		title: 'Search, filters, subscriptions and discover',
 		scope: 'Finding messages, managing followed publishers and following new ones.',
 		persona: 'subscriber',
-		status: 'planned',
+		status: 'reviewed',
 		issue: 19,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Filter chips, toggle list, card grid',
+				chosen: true,
+				summary:
+					'Search with removable filter chips; subscriptions as switches; discover as cards with a confirm dialog.',
+				mobbin: [
+					{
+						app: 'Notion Mail',
+						url: 'https://mobbin.com/screens/6a74e906-9ac9-49ca-bc5b-a9f614532f3a',
+						taken: 'Active filters as removable chips above the list.'
+					},
+					{
+						app: 'Amazon',
+						url: 'https://mobbin.com/screens/8039c073-9a1d-467f-87d7-2dfeee9a4754',
+						taken: 'Subscriptions as rows with frequency and an on / off switch.'
+					},
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/87858c1b-f700-4c71-b9d3-967410d553a3',
+						taken: 'Discover as a grid of cards with avatar, name and description.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Command palette, table, featured banners',
+				summary:
+					'Search in a ⌘K palette; subscriptions as a table with Unfollow; discover as artwork-led cards with consent inline.',
+				mobbin: [
+					{
+						app: 'Vapi',
+						url: 'https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b',
+						taken: 'Search as a command palette with grouped results.'
+					},
+					{
+						app: 'Proton',
+						url: 'https://mobbin.com/screens/cc534947-6feb-48d4-8128-bd982d353602',
+						taken: 'Subscriptions as one dense list with how often each sends.'
+					},
+					{
+						app: 'Ghost',
+						url: 'https://mobbin.com/screens/4fec3d09-bcaf-430e-8a46-fe488ed2eb51',
+						taken: 'Large featured cards led by artwork, audience size below.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'One publishers hub with profiles',
+				summary:
+					'One search field with a Promotions / Publishers toggle; following and suggested in one list with a profile beside it.',
+				mobbin: [
+					{
+						app: 'Contra',
+						url: 'https://mobbin.com/screens/6f8b6384-bc09-46b6-b106-797bc7d433a0',
+						taken: 'One wide search field with a toggle for what is searched.'
+					},
+					{
+						app: 'Front',
+						url: 'https://mobbin.com/screens/c6ee2604-e9d3-4109-ab3f-3c1cfbc95a17',
+						taken: 'List on the left, detail of the selected item beside it.'
+					},
+					{
+						app: 'Maze',
+						url: 'https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9',
+						taken: 'Preferences grouped under headings with an explanation each.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '05-inbox-states',
