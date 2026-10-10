@@ -10,6 +10,17 @@ pnpm dev
 
 Open <http://localhost:5173/design>. Each design renders full-screen at `/design/<group>/<option>` with a small switcher at the bottom.
 
+The index lists every planned screen group with its persona (shared, subscriber, designer, admin) and status, and filters by persona.
+
+| Status        | Meaning                                                     |
+| ------------- | ----------------------------------------------------------- |
+| Planned       | No designs yet                                              |
+| Awaiting pick | Three options built, waiting for the product owner's choice |
+| Reviewed      | Pick made and built                                         |
+| Approved      | Signed off at the end of the design phase                   |
+
+Persona, status and the list of options for each group live in `registry.ts`; update it whenever a group moves forward.
+
 ## Layout
 
 ```text

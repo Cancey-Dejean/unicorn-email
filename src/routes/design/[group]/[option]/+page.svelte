@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { personaLabels, statusLabels } from '$designs/registry';
 
 	let { data } = $props();
 	const Design = $derived(data.component);
@@ -19,6 +21,9 @@
 	<Button variant="ghost" size="sm" class="rounded-full" href={resolve('/design')}>
 		<ArrowLeftIcon /> Designs
 	</Button>
+	<Badge variant="outline" class="hidden sm:inline-flex">
+		{personaLabels[data.group.persona]} · {statusLabels[data.group.status]}
+	</Badge>
 	{#each data.group.options as option (option.slug)}
 		<Button
 			variant={option.slug === data.option.slug ? 'default' : 'ghost'}
