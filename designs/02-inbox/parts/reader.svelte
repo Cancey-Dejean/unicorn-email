@@ -12,6 +12,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils.js';
 	import { frameTitle } from '$designs/mock/data';
+	import { readerHref } from '$designs/03-reader/parts/links';
 	import type { InboxState } from './inbox-state.svelte';
 
 	let {
@@ -46,7 +47,9 @@
 			<Button variant="ghost" size="sm" onclick={() => inbox.toggle(delivery.id, 'unread')}>
 				<MailIcon /> Mark unread
 			</Button>
-			<Button size="sm" class="ml-auto"><Maximize2Icon /> Expand</Button>
+			<Button size="sm" class="ml-auto" href={readerHref(delivery.id, inbox.folder)}>
+				<Maximize2Icon /> Expand
+			</Button>
 		</div>
 
 		<header class="border-b px-5 py-4">

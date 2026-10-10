@@ -54,3 +54,26 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Pick:** Option 3, as built.
 - **Reason:** Owner's choice.
 - **Consequences:** the inbox has no always-visible reading pane. This replaces the list / reading-pane split shown in the 01 overall-direction mockup; the shell, sidebar and density from 01 are unchanged. A promotion opens in a sheet over the table, so the "docked pane" in the plan's dual-view contract is this sheet, and Expand still leads to the immersive view (issue 18). Folder tabs give way to the bulk toolbar while rows are selected. Below the `md` breakpoint the Publisher and Received columns fold into the Promotion cell.
+
+### 03 — Immersive reader and mobile reading flow
+
+- **Date:** 2026-10-10
+- **Options:**
+  1. [`designs/03-reader/option-1.svelte`](../../designs/03-reader/option-1.svelte) — Top bar reader: slim bar with back, publisher, actions and paging; promotion fills the rest; on phones the actions move to a bottom bar
+     - Mobbin: [Substack — web reader](https://mobbin.com/screens/748e369a-1f0e-444f-a010-dd66dafd23bb) — slim bar with the way out on the left, publication, actions and previous / next
+     - Mobbin: [Microsoft Outlook (iOS) — message](https://mobbin.com/screens/3502aa8b-f0ab-4d42-806a-b4aa94adfee7) — back at the top, message actions in a bottom bar
+  2. [`designs/03-reader/option-2.svelte`](../../designs/03-reader/option-2.svelte) — Edge to edge with floating controls: promotion owns the whole screen; back, actions and paging float above it
+     - Mobbin: [Obvious — presentation](https://mobbin.com/screens/96f27d01-4ea9-47f4-bc24-559c3ae4e4da) — floating pill for previous, position and next
+     - Mobbin: [Notion Mail (iOS) — message](https://mobbin.com/screens/59484aa7-87e2-4e90-bf30-306960344463) — circular floating back button, floating action pills
+     - Mobbin: [Apple Mail (iOS) — message](https://mobbin.com/screens/523cc9d8-8627-4ca4-9fc0-8010e11dbfd1) — floating previous / next pair
+  3. [`designs/03-reader/option-3.svelte`](../../designs/03-reader/option-3.svelte) — Stage with a side rail: promotion as a centred page on a quiet canvas, actions in a rail beside it
+     - Mobbin: [Mistral AI — document](https://mobbin.com/screens/bcb01f7b-a499-4958-8b20-db03ff2062c1) — centred page, close and title top left, tool rail at the right
+     - Mobbin: [Matter — reader](https://mobbin.com/screens/93dc0dbd-a31c-4720-ae35-43112a852628) — icon-only actions in the margin
+- **Pick:** Option 1, as built.
+- **Reason:** Owner's choice. It keeps the publisher's identity and the way back visible at all times without covering or shrinking the promotion.
+- **Flow decided with this pick:**
+  - **Tablet and desktop:** a row in the inbox opens the promotion in the side sheet; Expand in the sheet opens this reader.
+  - **Phones (below `md`):** a tap on a row skips the sheet and opens this reader directly.
+  - **Same promotion everywhere:** sheet and reader render the same promotion through `PromotionFrame`.
+  - **Back keeps the filter:** the open promotion and the current folder travel in the URL (`?id=`, `?folder=`), so Back to Inbox returns to the folder the reader came from and previous / next page within it.
+- **Left for the app build (Phase 3):** restoring the list's scroll position and returning keyboard focus to the originating row on Back. Both need real routes (`/inbox/[deliveryId]` and `/expand`) and SvelteKit snapshots; the designs here are separate pages with local state.

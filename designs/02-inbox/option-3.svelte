@@ -10,6 +10,8 @@
 	  bulk actions.
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import StarIcon from '@lucide/svelte/icons/star';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
@@ -24,12 +26,23 @@
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte.js';
 	import { cn } from '$lib/utils.js';
+	import { readerHref } from '$designs/03-reader/parts/links';
 	import { InboxState, folders, type Folder } from './parts/inbox-state.svelte';
 	import InboxShell from './parts/inbox-shell.svelte';
 	import Reader from './parts/reader.svelte';
 
-	const inbox = new InboxState({ open: false });
+	const inbox = new InboxState({ open: false, folder: page.url.searchParams.get('folder') });
+	const isMobile = new IsMobile();
+
+	// On phones a side sheet would cover the whole screen anyway, so a tap goes straight to the
+	// full-screen reader. Wider screens open the sheet, with Expand leading to the same reader.
+	function openDelivery(id: number) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved path plus a query string
+		if (isMobile.current) goto(readerHref(id, inbox.folder));
+		else inbox.open(id);
+	}
 	// Start with two rows ticked so the bulk toolbar is visible.
 	inbox.checked = [2, 4];
 
@@ -105,7 +118,7 @@
 					<Table.Row
 						data-state={inbox.checked.includes(delivery.id) ? 'selected' : undefined}
 						class="cursor-pointer"
-						onclick={() => inbox.open(delivery.id)}
+						onclick={() => openDelivery(delivery.id)}
 					>
 						<Table.Cell class="pl-4" onclick={(event) => event.stopPropagation()}>
 							<Checkbox
@@ -138,7 +151,7 @@
 								class="flex w-full items-center gap-2 text-left"
 								onclick={(event) => {
 									event.stopPropagation();
-									inbox.open(delivery.id);
+									openDelivery(delivery.id);
 								}}
 							>
 								{#if delivery.unread}
