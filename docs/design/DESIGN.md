@@ -1,5 +1,7 @@
 # Email Mark design foundations
 
+**Status:** Frozen at design sign-off on 2026-10-10. All ten screen groups are approved by the product owner (see `/design` and [`references.md`](references.md)). Changes from here need the owner's approval and an entry in `references.md`.
+
 Email Mark uses [shadcn-svelte](https://shadcn-svelte.com/) on Tailwind CSS v4 **as-is**. There are no custom color tokens, type scale or spacing scale to maintain.
 
 ## What we use
@@ -45,4 +47,75 @@ Option 1 with the icon rail of option 3 — see [`references.md`](references.md#
 
 ## Component inventory
 
-_Filled in as screens are built; finalized at design sign-off._
+What Phase 2 and later reuse, traced from the ten chosen designs. Parts under `designs/` are not imported by the app; when a screen is built, its parts move into `src/lib/components/` and their mock state is replaced by Convex queries and mutations.
+
+### Chosen design per screen group
+
+| Group                    | Chosen file                                       |
+| ------------------------ | ------------------------------------------------- |
+| 01 Overall direction     | `designs/01-overall-direction/chosen.svelte`      |
+| 02 Inbox                 | `designs/02-inbox/option-3.svelte`                |
+| 03 Reader                | `designs/03-reader/option-1.svelte`               |
+| 04 Search, subscriptions | `designs/04-search-subscriptions/option-1.svelte` |
+| 05 Empty, loading, error | `designs/05-inbox-states/chosen.svelte`           |
+| 06 Studio lists          | `designs/06-studio-lists/chosen.svelte`           |
+| 07 Studio editor         | `designs/07-studio-editor/option-4.svelte`        |
+| 08 Publish flow          | `designs/08-studio-publish/option-3.svelte`       |
+| 09 Admin                 | `designs/09-admin/option-2.svelte`                |
+| 10 Auth and onboarding   | `designs/10-auth-onboarding/option-3.svelte`      |
+
+The inbox design in 02 replaces the list and reading-pane layout shown in 01; 01 stays as the record of the shell, sidebar and density.
+
+### App components (`src/lib/components/`), reused as they are
+
+| Component                                                | Used for                                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `promotion-frame.svelte`                                 | The one sandboxed renderer for a promotion: inbox sheet, reader, editor preview, template thumbnails, admin preview |
+| `code-editor.svelte`                                     | CodeMirror editor for HTML and CSS, themed from the tokens                                                          |
+| `app-sidebar.svelte`                                     | The icon sidebar, with `persona` set to `subscriber`, `designer` or `admin`                                         |
+| `site-header.svelte`                                     | The slim header: title and one slot for actions                                                                     |
+| `nav-main`, `nav-documents`, `nav-secondary`, `nav-user` | Sidebar sections                                                                                                    |
+| `$lib/promotion-document.js`                             | Builds the document `PromotionFrame` renders                                                                        |
+| `$lib/hooks/is-mobile.svelte.js`                         | Phone check: a tap on an inbox row goes straight to the reader                                                      |
+
+### shadcn-svelte primitives in use (`src/lib/components/ui/`)
+
+alert, avatar, badge, button, card, checkbox, dialog, dropdown-menu, empty, input, label, popover, resizable, scroll-area, select, separator, sheet, sidebar, skeleton, spinner, switch, table, tabs, textarea, toggle-group.
+
+Installed but not used directly by a chosen design: breadcrumb, chart, command, drawer, input-group, sonner, toggle, tooltip. The `dashboard-01` block's `section-cards`, `chart-area-interactive` and `data-table*` files and the `/dashboard-01` reference page are also unused by the chosen designs. Remove them in Phase 2 unless a screen needs them.
+
+### Design parts to carry into the app
+
+| Area       | Parts (under `designs/<group>/parts/`)                                                                        | Becomes                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Shells     | `02-inbox/inbox-shell`, `06-studio-lists/studio-shell`, `09-admin/admin-shell`                                | The three route-group layouts                                 |
+| Inbox      | `02-inbox/reader`, `04-search-subscriptions/result-rows`                                                      | Promotion sheet and table rows                                |
+| Reader     | `03-reader/links`, `03-reader/reader-nav`                                                                     | Reader routes; folder and position travel in the URL          |
+| Publishers | `04-search-subscriptions/publisher-avatar`, `confirm-dialog`                                                  | Avatar with verified mark; follow and unfollow consent dialog |
+| States     | `05-inbox-states/states.ts`, `skeleton-table`, `reader-skeleton`, `reader-chrome`                             | Empty, loading and error wording and layouts                  |
+| Studio     | `06-studio-lists/status-badge`, `promotion-actions`, `template-thumb`                                         | Status badge, one primary action per status, live thumbnails  |
+| Editor     | `07-studio-editor/code-panel`, `checks`, `history`, `save-status`, `conflict-banner`                          | Editor screen pieces                                          |
+| Publishing | `08-studio-publish/when-choice`, `audience-line`, `test-send`, `confirm-text`, `campaign-status`              | The Publish panel's states                                    |
+| Admin      | `09-admin/admin-badge`, `subject-action`, `publisher-detail`, `subject-sheet`, `reason-dialog`, `audit-lines` | Admin screen pieces                                           |
+| Onboarding | `10-auth-onboarding/brand`, `persona-choice`, `persona-continue`, `application-form`, `application-sent`      | Onboarding routes                                             |
+
+Shared wording lives in these files and should move with them: `followConsent` and `unfollowNote` (04), `states.ts` (05), `primaryAction` (06), `consequences` and the suspend / takedown reasons (09), `reviewSteps` (10).
+
+### Design-only, not carried over
+
+- State classes that hold mock behaviour: `inbox-state`, `publishers-state`, `editor-state`, `publish-flow`, `admin-state`, `auth-flow`. Their shape is a guide for the Convex functions.
+- Review controls: `state-picker`, both `stage-picker` files, `surface-tabs`, `studio-tabs`, and `08-studio-publish/editor-backdrop`.
+- `10-auth-onboarding/clerk-stand-in`, replaced by Clerk's own components.
+- Everything in `designs/mock/`.
+- The unchosen options. They were not part of the review pass.
+
+## Carried forward from the design phase
+
+No design decision is open for an MVP screen. These follow-ups are tracked as issues:
+
+- [#99](https://github.com/Cancey-Dejean/email-mark/issues/99) — Storybook stories for composite components (Phase 2)
+- [#100](https://github.com/Cancey-Dejean/email-mark/issues/100) — keyboard focus when onboarding changes step (Phase 2)
+- [#101](https://github.com/Cancey-Dejean/email-mark/issues/101) — launch wording: follow consent and publisher review time (Phase 6)
+- [#102](https://github.com/Cancey-Dejean/email-mark/issues/102) — remove unused `dashboard-01` block files (Phase 2)
+
+Also noted in `references.md` for the build: restoring inbox scroll position and focus on Back (03), joining the editor's Publish panel to the publish flow (07, 08), and whether the admin sidebar keeps a Promotions link (09).
