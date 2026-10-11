@@ -10,3 +10,5 @@ bun.lockb
 
 # Generated
 *.compiled.css
+/convex/_generated/
+/.convex/

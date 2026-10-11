@@ -80,5 +80,10 @@
 		"vaul-svelte": "1.0.0-next.7",
 		"vite": "^8.1.0",
 		"zod": "^4.6.5"
+	},
+	"dependencies": {
+		"convex": "^1.46.0",
+		"convex-svelte": "^0.14.0",
+		"svelte-clerk": "^1.2.0"
 	}
 }
