@@ -233,7 +233,7 @@
 				<Popover.Trigger>
 					{#snippet child({ props })}<Button {...props} size="sm">Publish</Button>{/snippet}
 				</Popover.Trigger>
-				<Popover.Content align="end" sideOffset={8} class="w-96 p-0">
+				<Popover.Content align="end" sideOffset={8} class="w-96 max-w-[calc(100vw-1rem)] p-0">
 					<div class="grid gap-4 p-4">
 						<h2 class="text-base font-semibold">Publish this promotion</h2>
 						<div class="grid gap-1.5">
@@ -264,7 +264,7 @@
 							</Badge>
 							<ChevronRightIcon
 								class={cn(
-									'size-4 text-muted-foreground transition-transform',
+									'size-4 text-muted-foreground motion-safe:transition-transform',
 									checksOpen && 'rotate-90'
 								)}
 							/>
@@ -295,7 +295,7 @@
 						</div>
 					</div>
 				</Resizable.Pane>
-				<Resizable.Handle class="bg-transparent" />
+				<Resizable.Handle aria-label="Resize panels" class="bg-transparent" />
 				<Resizable.Pane defaultSize={60} minSize={25}>{@render preview()}</Resizable.Pane>
 			</Resizable.PaneGroup>
 		{:else if showCode}

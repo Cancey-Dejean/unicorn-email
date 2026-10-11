@@ -20,7 +20,10 @@
 	{#if showName}
 		<span class="truncate font-medium">{publisher.name}</span>
 		{#if publisher.verified}
-			<BadgeCheckIcon class="size-3.5 shrink-0 text-emerald-700" aria-label="Verified" />
+			<BadgeCheckIcon
+				class="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"
+				aria-label="Verified"
+			/>
 		{/if}
 	{/if}
 </span>

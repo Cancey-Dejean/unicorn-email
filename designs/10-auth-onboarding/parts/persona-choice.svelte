@@ -1,4 +1,4 @@
-<!-- The two ways to use Email Mark, as a radio group. Rows stack; cards sit side by side. -->
+<!-- The two ways to use Email Mark, as a pair of toggle buttons. Rows stack; cards sit side by side. -->
 <script lang="ts">
 	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import SendIcon from '@lucide/svelte/icons/send';
@@ -10,17 +10,16 @@
 </script>
 
 <div
-	role="radiogroup"
+	role="group"
 	aria-label="How you will use Email Mark"
 	class={cn('grid gap-3', layout === 'cards' && 'sm:grid-cols-2')}
 >
 	{#each personas as persona (persona.value)}
 		{@const Icon = icons[persona.value]}
 		<button
-			role="radio"
-			aria-checked={flow.persona === persona.value}
+			aria-pressed={flow.persona === persona.value}
 			class={cn(
-				'flex gap-3 rounded-xl border p-4 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-primary aria-checked:ring-1 aria-checked:ring-primary',
+				'flex gap-3 rounded-xl border p-4 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary',
 				layout === 'cards' && 'sm:flex-col sm:p-5'
 			)}
 			onclick={() => flow.choose(persona.value)}

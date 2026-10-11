@@ -8,7 +8,7 @@
 
 {#if flow.testSent}
 	<p class="flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
-		<CheckIcon class="size-4 text-emerald-700" /> Test sent to your own inbox.
+		<CheckIcon class="size-4 text-emerald-700 dark:text-emerald-400" /> Test sent to your own inbox.
 	</p>
 {:else}
 	<Button variant="link" class="h-auto justify-start p-0" onclick={() => flow.sendTest()}>

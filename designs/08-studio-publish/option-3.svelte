@@ -37,7 +37,7 @@
 					<Button {...props} size="sm">{flow.status ? 'Status' : 'Publish'}</Button>
 				{/snippet}
 			</Popover.Trigger>
-			<Popover.Content align="end" sideOffset={8} class="grid w-96 gap-4">
+			<Popover.Content align="end" sideOffset={8} class="grid w-96 max-w-[calc(100vw-1rem)] gap-4">
 				{#if flow.stage === 'setup'}
 					<h2 class="text-base font-semibold">When should it go out?</h2>
 					<WhenChoice {flow} />

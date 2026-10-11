@@ -81,7 +81,7 @@
 											</span>
 											{#if delivery.promotion.publisher.verified}
 												<BadgeCheckIcon
-													class="size-3.5 shrink-0 text-emerald-700"
+													class="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"
 													aria-label="Verified"
 												/>
 											{/if}

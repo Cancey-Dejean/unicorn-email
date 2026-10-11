@@ -99,7 +99,7 @@
 	{#if mode === 'split'}
 		<Resizable.PaneGroup direction="horizontal" class="min-h-0 flex-1">
 			<Resizable.Pane defaultSize={45} minSize={25}><CodePanel {editor} /></Resizable.Pane>
-			<Resizable.Handle withHandle />
+			<Resizable.Handle aria-label="Resize panels" withHandle />
 			<Resizable.Pane defaultSize={55} minSize={25}><Preview {editor} /></Resizable.Pane>
 		</Resizable.PaneGroup>
 	{:else if mode === 'code'}

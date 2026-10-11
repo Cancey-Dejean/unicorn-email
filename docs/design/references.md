@@ -263,7 +263,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **What this settles:**
   - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Email Mark name above one centred card. It starts from the layout of the shadcn-svelte `login-03` block, built by hand.
   - **Clerk's component sits straight on the canvas**, not inside another card, since it brings its own. The design uses a stand-in (`parts/clerk-stand-in.svelte`) sized like Clerk's card: 25rem at most and shrinking with its container. Every screen fits a 320px-wide phone without horizontal scrolling.
-  - **Persona choice comes after the first sign-in:** Read promotions or Publish promotions, as a radio group. Choosing to read ends onboarding; choosing to publish goes on to the application. Publishers get an inbox too, and applying later stays possible.
+  - **Persona choice comes after the first sign-in:** Read promotions or Publish promotions, as two toggle buttons. Choosing to read ends onboarding; choosing to publish goes on to the application. Publishers get an inbox too, and applying later stays possible.
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
   - **Application sent** says what happens next and offers the inbox in the meantime.
