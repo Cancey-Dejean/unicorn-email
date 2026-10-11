@@ -543,9 +543,69 @@ export const groups: DesignGroup[] = [
 		title: 'Code editor with live preview and prepublish checks',
 		scope: 'HTML and CSS editing, preview at pane and device widths, and the checks panel.',
 		persona: 'designer',
-		status: 'planned',
+		status: 'draft',
 		issue: 22,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Side by side, checks in a bottom panel',
+				summary:
+					'Code and preview split the screen; checks, details and history share a collapsible strip below.',
+				mobbin: [
+					{
+						app: 'Codecademy',
+						url: 'https://mobbin.com/screens/e2b573e0-cea5-439f-9c34-33a811e05340',
+						taken: 'File tabs above the code on the left, rendered page on the right.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/3dee539c-7dd1-454f-a48a-01b54af3ef03',
+						taken: 'Last saved beside the name; a control in the bar opens the problems.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Code, preview and an inspector',
+				summary:
+					'Three columns: code, preview, and an always-visible inspector for checks, details and history.',
+				mobbin: [
+					{
+						app: 'AutoSend',
+						url: 'https://mobbin.com/screens/d2d09f6f-8c93-4ee3-a969-a77f8733ec50',
+						taken: 'Properties column down the right edge beside the content.'
+					},
+					{
+						app: 'Base44',
+						url: 'https://mobbin.com/screens/d632edff-b5fd-4be3-ab76-0d5f61721f5b',
+						taken: 'Code and preview as two titled panes with their own toolbars.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'One thing at a time, checks at publish',
+				summary:
+					'A Code / Split / Preview switch; subject fields above the work area; checks open from the Publish button.',
+				mobbin: [
+					{
+						app: 'Bolt.new',
+						url: 'https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28',
+						taken: 'Code / Preview switch instead of permanent panes.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/f7e23172-ac84-4f27-9370-c0631b683457',
+						taken: 'Device toggle centred above the preview.'
+					},
+					{
+						app: 'Lovable',
+						url: 'https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de',
+						taken: 'Publish opens a small panel with the scan result first.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '08-studio-publish',
