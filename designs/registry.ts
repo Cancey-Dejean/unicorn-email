@@ -632,9 +632,79 @@ export const groups: DesignGroup[] = [
 		title: 'Audience, schedule, publish and campaign status',
 		scope: 'From a validated draft to a published campaign and its progress.',
 		persona: 'designer',
-		status: 'planned',
+		status: 'draft',
 		issue: 23,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One dialog',
+				summary:
+					'A single dialog over the editor: when, who, confirm, then status, all in the same place.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/48b842e4-bad4-4daf-ab38-9262a5cdaa61',
+						taken: 'Schedule or send as one dialog with the two choices as cards.'
+					},
+					{
+						app: 'Eventbrite',
+						url: 'https://mobbin.com/screens/c659ef6e-f76b-4dfc-8f07-34b10072b6e8',
+						taken: 'A final confirmation stating how many people are about to get it.'
+					},
+					{
+						app: 'Posh',
+						url: 'https://mobbin.com/screens/d759b037-9cd4-4846-ac37-8c3e5b739297',
+						taken: 'The same surface shows progress and says you may leave.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'One short page',
+				summary:
+					'A single column: who gets it, when, one button. A confirmation dialog, then the page becomes the status.',
+				mobbin: [
+					{
+						app: 'Mailchimp',
+						url: 'https://mobbin.com/screens/21b6b0ef-7496-4013-ab72-6d7bfea352b5',
+						taken: 'One column of plainly-titled sections with the preview beside it.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/1bf2ba3d-44c9-4580-b59e-ced6656114ba',
+						taken: 'Review reads top to bottom, one fact per section.'
+					},
+					{
+						app: 'Podia',
+						url: 'https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2',
+						taken: 'After sending, one status card with the count sent.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Stay in the editor',
+				summary:
+					'The Publish panel from the editor carries on: when, confirm and status all happen in it.',
+				mobbin: [
+					{
+						app: 'Lovable',
+						url: 'https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de',
+						taken: 'Everything about publishing lives in the panel under the Publish button.'
+					},
+					{
+						app: 'Wix',
+						url: 'https://mobbin.com/screens/b778c7a8-0471-432c-b25e-8cdf0d10576d',
+						taken: 'A short plain message once it is queued.'
+					},
+					{
+						app: 'Podia',
+						url: 'https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2',
+						taken: 'Sent count shown as x of y beside the status.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '09-admin',
