@@ -76,7 +76,7 @@ export const groups: DesignGroup[] = [
 		title: 'Overall direction',
 		scope: 'The look and layout of the app as a whole.',
 		persona: 'shared',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 12,
 		options: [
 			{
@@ -130,7 +130,7 @@ export const groups: DesignGroup[] = [
 		title: 'Inbox with folders, list and reading pane',
 		scope: 'Folder navigation, message list, reading pane and message actions.',
 		persona: 'subscriber',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 17,
 		options: [
 			{
@@ -195,7 +195,7 @@ export const groups: DesignGroup[] = [
 		title: 'Immersive reader and mobile reading flow',
 		scope: 'Full-screen view of a promotion, and the list-to-reader flow on phones.',
 		persona: 'subscriber',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 18,
 		options: [
 			{
@@ -263,7 +263,7 @@ export const groups: DesignGroup[] = [
 		title: 'Search, filters, subscriptions and discover',
 		scope: 'Finding messages, managing followed publishers and following new ones.',
 		persona: 'subscriber',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 19,
 		options: [
 			{
@@ -344,7 +344,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'What the inbox, folders, search and reader show when there is nothing or something fails.',
 		persona: 'subscriber',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 20,
 		options: [
 			{
@@ -441,7 +441,7 @@ export const groups: DesignGroup[] = [
 		title: 'Dashboard, templates and promotions lists',
 		scope: 'The designer landing page and the lists of templates and promotions by status.',
 		persona: 'designer',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 21,
 		options: [
 			{
@@ -543,7 +543,7 @@ export const groups: DesignGroup[] = [
 		title: 'Code editor with live preview and prepublish checks',
 		scope: 'HTML and CSS editing, preview at pane and device widths, and the checks panel.',
 		persona: 'designer',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 22,
 		options: [
 			{
@@ -632,7 +632,7 @@ export const groups: DesignGroup[] = [
 		title: 'Audience, schedule, publish and campaign status',
 		scope: 'From a validated draft to a published campaign and its progress.',
 		persona: 'designer',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 23,
 		options: [
 			{
@@ -712,7 +712,7 @@ export const groups: DesignGroup[] = [
 		title: 'Publishers, takedown and audit log',
 		scope: 'Approving and suspending publishers, taking down promotions, reviewing the audit log.',
 		persona: 'admin',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 24,
 		options: [
 			{
@@ -805,7 +805,7 @@ export const groups: DesignGroup[] = [
 		title: 'Auth and onboarding',
 		scope: 'Sign-in and sign-up shells, persona choice and the publisher application.',
 		persona: 'shared',
-		status: 'reviewed',
+		status: 'approved',
 		issue: 25,
 		options: [
 			{
