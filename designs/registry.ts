@@ -805,7 +805,7 @@ export const groups: DesignGroup[] = [
 		title: 'Auth and onboarding',
 		scope: 'Sign-in and sign-up shells, persona choice and the publisher application.',
 		persona: 'shared',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 25,
 		options: [
 			{
@@ -857,6 +857,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-3',
 				title: 'One card on a quiet canvas',
+				chosen: true,
 				summary:
 					'A muted page with one card in the middle; onboarding stays in that card with a two-step marker.',
 				mobbin: [
