@@ -604,6 +604,25 @@ export const groups: DesignGroup[] = [
 						taken: 'Publish opens a small panel with the scan result first.'
 					}
 				]
+			},
+			{
+				slug: 'option-4',
+				title: 'Clean canvas',
+				summary:
+					'One slim bar, the code and a large rounded preview. Subject, preheader and checks live in the Publish panel.',
+				mobbin: [
+					{
+						app: 'Lovable',
+						url: 'https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de',
+						taken:
+							'One slim bar, a pill of view toggles, a rounded preview canvas, and a Publish panel with the scan result.'
+					},
+					{
+						app: 'Bolt.new',
+						url: 'https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28',
+						taken: 'Code and Preview as toggles rather than permanent titled panes.'
+					}
+				]
 			}
 		]
 	},
