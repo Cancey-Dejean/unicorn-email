@@ -805,8 +805,78 @@ export const groups: DesignGroup[] = [
 		title: 'Auth and onboarding',
 		scope: 'Sign-in and sign-up shells, persona choice and the publisher application.',
 		persona: 'shared',
-		status: 'planned',
+		status: 'draft',
 		issue: 25,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Centred and bare',
+				summary:
+					'One narrow centred column on a plain page for sign-in, the persona choice and the application.',
+				mobbin: [
+					{
+						app: 'ElevenLabs',
+						url: 'https://mobbin.com/screens/454f212d-aaac-4307-b45e-df8ca4eb6248',
+						taken: 'The name at the top of an empty page and the form alone in the middle.'
+					},
+					{
+						app: 'Perplexity',
+						url: 'https://mobbin.com/screens/be77de08-7011-42a4-914f-00a1368ec9c5',
+						taken: 'The usage question as stacked rows: icon, title and one line.'
+					},
+					{
+						app: 'Cake Equity',
+						url: 'https://mobbin.com/screens/e204e355-3374-4e66-92dc-cb3fc99af132',
+						taken: 'A short single-column form under a plain centred heading.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Split, with a promotion beside it',
+				summary:
+					'The form in the left half and a real promotion in the right; the right half becomes "how it works" when applying.',
+				mobbin: [
+					{
+						app: 'Clay',
+						url: 'https://mobbin.com/screens/c8a7c270-676e-4cbd-9fb8-3e96a01022f5',
+						taken: 'Name top left, form in the left half, the product itself in the right half.'
+					},
+					{
+						app: 'fal',
+						url: 'https://mobbin.com/screens/6b2cc39b-b142-4589-b277-1583b445f8f1',
+						taken: 'The same split carries on into the usage question, as two cards.'
+					},
+					{
+						app: 'Wix',
+						url: 'https://mobbin.com/screens/36826f7f-bb98-4373-a099-255e01825973',
+						taken: 'A short numbered "how it works" beside the application form.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'One card on a quiet canvas',
+				summary:
+					'A muted page with one card in the middle; onboarding stays in that card with a two-step marker.',
+				mobbin: [
+					{
+						app: 'Visual Electric',
+						url: 'https://mobbin.com/screens/0dec82db-ab7f-4b50-b93e-ad24079f09ff',
+						taken: 'A tinted page with the name above a single card.'
+					},
+					{
+						app: 'Descript',
+						url: 'https://mobbin.com/screens/e36ff833-6f54-4fe6-8bb7-079993327eae',
+						taken: 'The usage choices as cards side by side, icon above the title.'
+					},
+					{
+						app: 'Grammarly',
+						url: 'https://mobbin.com/screens/965e4e5e-731a-4408-9e18-9ff0df5ae986',
+						taken: '"Step 1 of 2" with a small bar.'
+					}
+				]
+			}
+		]
 	}
 ];
