@@ -240,3 +240,32 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - Status is always an icon and a word (`parts/admin-badge.svelte`).
 - **Sidebar:** `AppSidebar` takes `persona="admin"` with Publishers, Promotions and Audit log. With this pick there is no separate Promotions page; whether the sidebar keeps that link is decided when the admin is built (Phase 6).
 - **Not in the issue, shown in the mock:** report counts on promotions, anticipating the subscriber report action in Phase 6.
+
+### 10 — Auth and onboarding
+
+- **Date:** 2026-10-10
+- **Screens covered:** sign in, sign up, persona choice, publisher application, application sent. All three options share the same parts and wording (`designs/10-auth-onboarding/parts/`) and differ in the page around them. Open a screen directly with `?stage=<sign-in|sign-up|persona|apply|submitted>`.
+- **Options:**
+  1. [`designs/10-auth-onboarding/option-1.svelte`](../../designs/10-auth-onboarding/option-1.svelte) — Centred and bare: one narrow centred column on a plain page
+     - Mobbin: [ElevenLabs — sign in](https://mobbin.com/screens/454f212d-aaac-4307-b45e-df8ca4eb6248) — the name at the top of an empty page, the form alone in the middle
+     - Mobbin: [Perplexity — how do you want to use it](https://mobbin.com/screens/be77de08-7011-42a4-914f-00a1368ec9c5) — the usage question as stacked rows
+     - Mobbin: [Cake Equity — company details](https://mobbin.com/screens/e204e355-3374-4e66-92dc-cb3fc99af132) — a short single-column form under a plain centred heading
+  2. [`designs/10-auth-onboarding/option-2.svelte`](../../designs/10-auth-onboarding/option-2.svelte) — Split, with a promotion beside it: the form in the left half, a real promotion in the right
+     - Mobbin: [Clay — sign up](https://mobbin.com/screens/c8a7c270-676e-4cbd-9fb8-3e96a01022f5) — form in the left half, the product itself in the right
+     - Mobbin: [fal — welcome](https://mobbin.com/screens/6b2cc39b-b142-4589-b277-1583b445f8f1) — the split carries on into the usage question, as two cards
+     - Mobbin: [Wix — contact info](https://mobbin.com/screens/36826f7f-bb98-4373-a099-255e01825973) — a numbered "how it works" beside the form
+  3. [`designs/10-auth-onboarding/option-3.svelte`](../../designs/10-auth-onboarding/option-3.svelte) — One card on a quiet canvas: a muted page, the name above, one card in the middle
+     - Mobbin: [Visual Electric — log in](https://mobbin.com/screens/0dec82db-ab7f-4b50-b93e-ad24079f09ff) — a tinted page with the name above a single card
+     - Mobbin: [Descript — what are you using it for](https://mobbin.com/screens/e36ff833-6f54-4fe6-8bb7-079993327eae) — choices as cards side by side, icon above the title
+     - Mobbin: [Grammarly — about yourself](https://mobbin.com/screens/965e4e5e-731a-4408-9e18-9ff0df5ae986) — "Step 1 of 2" with a small bar
+- **Pick:** Option 3, as built.
+- **Reason:** Owner's choice.
+- **What this settles:**
+  - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Email Mark name above one centred card. It starts from the layout of the shadcn-svelte `login-03` block, built by hand.
+  - **Clerk's component sits straight on the canvas**, not inside another card, since it brings its own. The design uses a stand-in (`parts/clerk-stand-in.svelte`) sized like Clerk's card: 25rem at most and shrinking with its container. Every screen fits a 320px-wide phone without horizontal scrolling.
+  - **Persona choice comes after the first sign-in:** Read promotions or Publish promotions, as a radio group. Choosing to read ends onboarding; choosing to publish goes on to the application. Publishers get an inbox too, and applying later stays possible.
+  - **Onboarding shows "Step n of 2"** in the card.
+  - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
+  - **Application sent** says what happens next and offers the inbox in the meantime.
+- **To confirm before launch:** the "two working days" review time is a placeholder.
+- **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
