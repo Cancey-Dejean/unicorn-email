@@ -12,6 +12,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint .",
+		"test": "vitest run",
 		"compile:promotions": "node designs/mock/promotions/compile.mjs",
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build"
@@ -26,6 +27,7 @@
 		"@dnd-kit-svelte/svelte": "^0.1.6",
 		"@dnd-kit/abstract": "^0.2.4",
 		"@dnd-kit/helpers": "^0.2.4",
+		"@edge-runtime/vm": "^5.0.0",
 		"@eslint/compat": "^2.1.0",
 		"@eslint/js": "^10.0.1",
 		"@internationalized/date": "^3.12.4",
@@ -53,6 +55,7 @@
 		"bits-ui": "^2.19.5",
 		"clsx": "^2.1.1",
 		"codemirror": "^6.0.2",
+		"convex-test": "^0.0.61",
 		"d3-scale": "^4.0.2",
 		"d3-shape": "^3.2.0",
 		"eslint": "^10.6.0",
@@ -79,6 +82,7 @@
 		"typescript-eslint": "^8.62.0",
 		"vaul-svelte": "1.0.0-next.7",
 		"vite": "^8.1.0",
+		"vitest": "^5.0.3",
 		"zod": "^4.6.5"
 	},
 	"dependencies": {
