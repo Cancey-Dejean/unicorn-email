@@ -11,7 +11,7 @@ A receive-only promotional inbox. Publishers author promotions in HTML, CSS and 
 - [Designs](designs/README.md) — design work in Svelte and shadcn-svelte, viewed at `/design`
 - [Original starter plan](docs/archive/promo-inbox-starter-plan.md) — superseded
 
-The project is currently in **Phase 1 — Design**: designs built in `designs/` with Svelte and shadcn-svelte on mock data, viewed at `/design`.
+Phase 1 (design) is signed off: the approved designs live in `designs/` and are viewed at `/design`. The project is now in **Phase 2 — Foundation**: Clerk for sign-in, Convex for data.
 
 ## Developing
 
@@ -22,6 +22,16 @@ pnpm install
 pnpm dev          # app at http://localhost:5173
 pnpm storybook    # component workbench at http://localhost:6006
 ```
+
+### Sign-in and data
+
+The app runs without any keys, but sign-in and Convex stay off until they are set.
+
+1. Copy `.env.example` to `.env.local` and add the two Clerk keys from a Clerk application with the Convex integration switched on.
+2. Run `pnpm exec convex dev` and keep it running; it links a Convex project and writes its URLs to `.env.local`.
+3. Run `pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
+
+Sign in at `/sign-in`. How the two services are joined is in [ADR-001](docs/adr/001-clerk-convex-auth.md).
 
 ## Checks
 
