@@ -543,7 +543,7 @@ export const groups: DesignGroup[] = [
 		title: 'Code editor with live preview and prepublish checks',
 		scope: 'HTML and CSS editing, preview at pane and device widths, and the checks panel.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 22,
 		options: [
 			{
@@ -608,6 +608,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-4',
 				title: 'Clean canvas',
+				chosen: true,
 				summary:
 					'One slim bar, the code and a large rounded preview. Subject, preheader and checks live in the Publish panel.',
 				mobbin: [

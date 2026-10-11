@@ -153,3 +153,34 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Template thumbnails are live**: the real template rendered through `PromotionFrame` and scaled down.
   - Numbers shown to the publisher are aggregates only (followers, delivered).
 - **Sidebar:** `AppSidebar` now takes a `persona` (`subscriber` or `designer`); the studio uses Dashboard, Promotions, Templates, Assets and Audience.
+
+### 07 — Studio: code editor with live preview and prepublish checks
+
+- **Date:** 2026-10-10
+- **Options:** all four share one set of working parts (a CodeMirror editor, live preview through `PromotionFrame`, checks computed from the draft, details, revision history, autosave status, edit-conflict banner) and differ in layout.
+  1. [`designs/07-studio-editor/option-1.svelte`](../../designs/07-studio-editor/option-1.svelte) — Side by side, checks in a bottom panel
+     - Mobbin: [Codecademy — workspace](https://mobbin.com/screens/e2b573e0-cea5-439f-9c34-33a811e05340) — file tabs above the code, rendered page on the right
+     - Mobbin: [Customer.io — message editor](https://mobbin.com/screens/3dee539c-7dd1-454f-a48a-01b54af3ef03) — last saved beside the name; a control in the bar opens the problems
+  2. [`designs/07-studio-editor/option-2.svelte`](../../designs/07-studio-editor/option-2.svelte) — Code, preview and an inspector
+     - Mobbin: [AutoSend — template editor](https://mobbin.com/screens/d2d09f6f-8c93-4ee3-a969-a77f8733ec50) — properties column down the right edge
+     - Mobbin: [Base44 — code and preview](https://mobbin.com/screens/d632edff-b5fd-4be3-ab76-0d5f61721f5b) — two titled panes with their own toolbars
+  3. [`designs/07-studio-editor/option-3.svelte`](../../designs/07-studio-editor/option-3.svelte) — One thing at a time, checks at publish
+     - Mobbin: [Bolt.new — workspace](https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28) — Code / Preview switch
+     - Mobbin: [Klaviyo — template editor](https://mobbin.com/screens/f7e23172-ac84-4f27-9370-c0631b683457) — device toggle centred above the preview
+     - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — Publish opens a panel with the scan result
+  4. [`designs/07-studio-editor/option-4.svelte`](../../designs/07-studio-editor/option-4.svelte) — Clean canvas: one slim bar, the code, and a large rounded preview; subject, preheader and checks in the Publish panel. Added after the owner's feedback on options 1–3.
+     - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — one slim bar, a pill of view toggles, a rounded preview canvas, and a Publish panel with the scan result
+     - Mobbin: [Bolt.new — workspace](https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28) — Code and Preview as toggles
+- **Pick:** Option 4, as built.
+- **Reason:** Owner's words: "I like the Lovable layout because it's clean. There's a lot going on the page of all of the design examples." Options 1–3 kept panels, tab strips and per-pane toolbars permanently on screen.
+- **What this settles:**
+  - **Visible by default:** back, the name, history, Code / Preview toggles, one width control, save status, Publish, the code and the preview. Nothing else.
+  - **Publish panel:** subject, preheader, one Checks row with a count badge, then Review checks and Continue. Continue is disabled while any check must be fixed or the draft is unsaved.
+  - **Name menu:** rename, duplicate, Use Tailwind CSS.
+  - **History:** a side sheet from the history button.
+  - **Width:** one dropdown (Pane, Immersive, Tablet, Mobile, Custom) that changes the frame's container width, not a zoom.
+  - **Checks have three levels**, each an icon and a label: Must fix, Worth fixing, Passed.
+  - **Save states:** Saving, Saved, edit conflict (banner offering Compare, Load theirs, Keep mine; nothing is overwritten silently), and can't save (the reason shown above the code).
+- **Known trade-off:** problems are not visible while typing; they appear when Publish is opened. Accepted by the owner with the pick.
+- **Design principle from this pick, for remaining screens:** little on screen at once, the main content dominant, secondary things one click away.
+- **Not wired in the design:** "Go to line" links, Restore and Preview in history, Rename, and live Tailwind compilation (Phase 4).
