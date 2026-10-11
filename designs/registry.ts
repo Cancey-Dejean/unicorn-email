@@ -712,9 +712,92 @@ export const groups: DesignGroup[] = [
 		title: 'Publishers, takedown and audit log',
 		scope: 'Approving and suspending publishers, taking down promotions, reviewing the audit log.',
 		persona: 'admin',
-		status: 'planned',
+		status: 'draft',
 		issue: 24,
-		options: []
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Three plain tables',
+				summary:
+					'Publishers, promotions and the audit log as three bare tables, each row ending in its one action.',
+				mobbin: [
+					{
+						app: 'Clerk',
+						url: 'https://mobbin.com/screens/2e057059-0646-43b4-996c-75766cc0fd85',
+						taken: 'A bare table of avatar-and-name rows with the control for each row at its end.'
+					},
+					{
+						app: 'Docusign',
+						url: 'https://mobbin.com/screens/37a797e3-7d53-4362-9be0-5bc44b245773',
+						taken: 'A status badge column and one action button per row.'
+					},
+					{
+						app: 'PlanetScale',
+						url: 'https://mobbin.com/screens/8af442b9-2a21-43a6-a2b5-5b2ff3fbc79d',
+						taken: 'The audit log as a read-only table of who, a plain sentence, and when.'
+					},
+					{
+						app: 'Lindy',
+						url: 'https://mobbin.com/screens/44734cf5-29c5-4667-b1da-a3a3b70bef93',
+						taken: 'A destructive dialog that says what happens and asks for a reason from a list.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'One publisher at a time',
+				summary:
+					'Publishers down the left, waiting ones first; the chosen one beside it with its action, promotions and history. Audit log in a sheet.',
+				mobbin: [
+					{
+						app: 'Reddit',
+						url: 'https://mobbin.com/screens/ef1ae11f-e221-43cf-84d4-a723ad7ae8c0',
+						taken:
+							'A queue on the left and the chosen item beside it, with Approve at the top of the item.'
+					},
+					{
+						app: 'Stripe',
+						url: 'https://mobbin.com/screens/5423e185-8374-4b6c-a4a0-2d3ae9adc1d0',
+						taken: 'A quiet list of one-line rows under small headings, details on the right.'
+					},
+					{
+						app: 'Reddit',
+						url: 'https://mobbin.com/screens/eea4f845-25fa-4742-a7b8-a17679e18719',
+						taken:
+							'Removal asks for a reason from a list plus a note, and says the reason is logged.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'The log is the page',
+				summary:
+					'One centred column: who is waiting, then the audit log by day. Anything else is found by name in a palette.',
+				mobbin: [
+					{
+						app: 'Toggl Track',
+						url: 'https://mobbin.com/screens/2deef352-1f6b-4757-a4c9-dcce106b0e6a',
+						taken: 'The audit log grouped under day headings: author, event, time.'
+					},
+					{
+						app: '7shifts',
+						url: 'https://mobbin.com/screens/8b845427-b403-4eb7-87c9-aa771a00d378',
+						taken: 'Each event as one sentence with the person first, in a single roomy column.'
+					},
+					{
+						app: 'Vapi',
+						url: 'https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b',
+						taken: 'A command palette with grouped results as the way to reach anything.'
+					},
+					{
+						app: 'Fresha',
+						url: 'https://mobbin.com/screens/849061eb-251c-49f8-99bc-7f4e6dda03d6',
+						taken:
+							'The confirmation lists what will stop, then requires a reason before the button.'
+					}
+				]
+			}
+		]
 	},
 	{
 		slug: '10-auth-onboarding',
