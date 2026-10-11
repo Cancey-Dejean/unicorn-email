@@ -1,6 +1,6 @@
 # ADR-001: Clerk session tokens for one Convex client
 
-- **Status:** Proposed, 2026-10-10. The code type-checks and the app runs; the handshake has **not yet been verified end to end** because no Clerk application is configured. Mark Accepted once `/spike/auth` shows the identity (see "To verify").
+- **Status:** Accepted, 2026-10-10. Verified by the product owner at `/spike/auth` against a Clerk development instance and a Convex dev deployment: after sign-in, Convex accepted the token.
 - **Context:** issue #28; roles and authorization rules in [PLAN.md](../PLAN.md#roles)
 
 ## Context
@@ -47,11 +47,13 @@ The starting worry was that `convex-svelte` had no auth support and the wiring w
 - Server-side Convex calls from SvelteKit `load` functions are not covered here. If they are needed, the server gets its token from `locals.auth().getToken({ template: 'convex' })` and uses a per-request HTTP client; that does not count against "one client" in the browser.
 - **Temporary:** when the Clerk or Convex keys are missing, the root layout and the server hook skip Clerk and Convex and render the page bare, so the design prototype at `/design` keeps working. Issue 33 (guarded route groups) makes the keys required.
 
-## To verify
+## How it was verified
 
 1. Create a Clerk application and turn on its Convex integration, which creates the `convex` JWT template.
 2. Put `PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env.local` (see `.env.example`).
 3. Run `pnpm exec convex dev`, then `pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
 4. Open `/spike/auth`, sign in, and confirm "Identity Convex sees" shows the Clerk user ID as `subject`. Sign out and confirm it disappears.
+
+A wrong `CLERK_JWT_ISSUER_DOMAIN` is the failure to expect: sign-in works, but the page shows "No token" because Convex rejects a token from an issuer it does not trust. The right value is the Clerk Frontend API URL, which is also encoded in the publishable key.
 
 `convex/whoami.ts` and `src/routes/spike/auth/` exist only for this check and are removed with issue 33.
