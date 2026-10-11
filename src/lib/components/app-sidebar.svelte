@@ -7,6 +7,7 @@
 	import PhotoIcon from '@tabler/icons-svelte/icons/photo';
 	import BuildingStoreIcon from '@tabler/icons-svelte/icons/building-store';
 	import CompassIcon from '@tabler/icons-svelte/icons/compass';
+	import HistoryIcon from '@tabler/icons-svelte/icons/history';
 	import HelpIcon from '@tabler/icons-svelte/icons/help';
 	import InboxIcon from '@tabler/icons-svelte/icons/inbox';
 	import MailIcon from '@tabler/icons-svelte/icons/mail';
@@ -61,6 +62,20 @@
 				name,
 				url: '#',
 				icon: FileIcon
+			}))
+		},
+		admin: {
+			navMain: [
+				{ title: 'Publishers', url: '#', icon: BuildingStoreIcon, isActive: true, badge: '2' },
+				{ title: 'Promotions', url: '#', icon: SendIcon },
+				{ title: 'Audit log', url: '#', icon: HistoryIcon }
+			],
+			navSecondary,
+			listLabel: 'Waiting for approval',
+			list: ['Copper Pot Kitchen', 'Paper Lantern Books'].map((name) => ({
+				name,
+				url: '#',
+				icon: BuildingStoreIcon
 			}))
 		}
 	};
