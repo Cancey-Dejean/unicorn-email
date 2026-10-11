@@ -62,7 +62,7 @@
 				</Avatar.Root>
 				<span class="font-medium">{delivery.publisher}</span>
 				{#if delivery.promotion.publisher.verified}
-					<Badge variant="outline" class="gap-1 text-emerald-700">
+					<Badge variant="outline" class="gap-1 text-emerald-700 dark:text-emerald-400">
 						<BadgeCheckIcon class="size-3" /> Verified
 					</Badge>
 				{/if}

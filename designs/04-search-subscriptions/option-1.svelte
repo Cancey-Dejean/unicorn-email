@@ -101,7 +101,7 @@
 						<Button
 							variant="ghost"
 							size="icon-sm"
-							class="size-5"
+							class="size-6"
 							aria-label="Remove publisher filter"
 							onclick={() => (publishers.publisherFilter = null)}
 						>

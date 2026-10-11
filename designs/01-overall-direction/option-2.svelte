@@ -116,7 +116,10 @@
 			{#each publisherNames as publisher (publisher)}
 				<li class="flex items-center justify-between">
 					{publisher}
-					<BadgeCheckIcon class="size-4 text-emerald-700" aria-label="Verified" />
+					<BadgeCheckIcon
+						class="size-4 text-emerald-700 dark:text-emerald-400"
+						aria-label="Verified"
+					/>
 				</li>
 			{/each}
 		</ul>

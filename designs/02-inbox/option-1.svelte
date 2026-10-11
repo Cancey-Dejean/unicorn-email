@@ -154,7 +154,7 @@
 				</ScrollArea>
 			</div>
 		</Resizable.Pane>
-		<Resizable.Handle />
+		<Resizable.Handle aria-label="Resize panels" />
 		<Resizable.Pane defaultSize={50} minSize={30}><Reader {inbox} /></Resizable.Pane>
 	</Resizable.PaneGroup>
 </InboxShell>

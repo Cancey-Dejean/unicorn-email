@@ -38,6 +38,21 @@
 	}
 }
 
+/*
+ * Reduced motion: dialogs, sheets, menus and the sidebar still open and close, without the
+ * slide, zoom or fade. Covers the shadcn-svelte components, which animate by default.
+ */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
 @utility scrollbar-hide {
 	/* For Webkit-based browsers (Chrome, Safari and Opera) */
 	&::-webkit-scrollbar {

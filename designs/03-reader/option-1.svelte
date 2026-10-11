@@ -39,7 +39,10 @@
 			<p class="flex items-center gap-1 text-xs text-muted-foreground">
 				<span class="truncate">{nav.delivery.publisher}</span>
 				{#if nav.delivery.promotion.publisher.verified}
-					<BadgeCheckIcon class="size-3 shrink-0 text-emerald-700" aria-label="Verified" />
+					<BadgeCheckIcon
+						class="size-3 shrink-0 text-emerald-700 dark:text-emerald-400"
+						aria-label="Verified"
+					/>
 				{/if}
 				<span class="shrink-0">· {nav.delivery.date}</span>
 			</p>

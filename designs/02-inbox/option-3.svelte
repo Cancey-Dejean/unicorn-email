@@ -139,7 +139,7 @@
 								</span>
 								{#if delivery.promotion.publisher.verified}
 									<BadgeCheckIcon
-										class="size-3.5 shrink-0 text-emerald-700"
+										class="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"
 										aria-label="Verified"
 									/>
 								{/if}
@@ -167,7 +167,10 @@
 											{delivery.publisher}
 										</span>
 										{#if delivery.promotion.publisher.verified}
-											<BadgeCheckIcon class="size-3 shrink-0 text-emerald-700" aria-hidden="true" />
+											<BadgeCheckIcon
+												class="size-3 shrink-0 text-emerald-700 dark:text-emerald-400"
+												aria-hidden="true"
+											/>
 										{/if}
 										<span class="ml-auto shrink-0">{delivery.date}</span>
 									</span>

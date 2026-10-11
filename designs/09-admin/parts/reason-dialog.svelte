@@ -48,7 +48,7 @@
 			<div class="grid gap-2">
 				<Label for="reason">Reason</Label>
 				<Select.Root type="single" bind:value={reason}>
-					<Select.Trigger id="reason" class="w-full" aria-required="true">
+					<Select.Trigger id="reason" class="w-full">
 						{reason || 'Choose a reason'}
 					</Select.Trigger>
 					<Select.Content>

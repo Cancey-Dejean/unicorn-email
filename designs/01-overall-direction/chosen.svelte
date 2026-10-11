@@ -34,7 +34,7 @@
 			<Resizable.Pane defaultSize={50} minSize={30}>
 				<MessageList showHeader={false} />
 			</Resizable.Pane>
-			<Resizable.Handle />
+			<Resizable.Handle aria-label="Resize panels" />
 			<Resizable.Pane defaultSize={50} minSize={30}><ReadingPane /></Resizable.Pane>
 		</Resizable.PaneGroup>
 	</Sidebar.Inset>

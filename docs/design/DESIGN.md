@@ -17,13 +17,14 @@ Email Mark uses [shadcn-svelte](https://shadcn-svelte.com/) on Tailwind CSS v4 *
 
 ## Rules
 
-1. **Don't add tokens.** If a design seems to need a new color, size or font, use the nearest shadcn-svelte or Tailwind default instead. Changing `theme.css` needs the product owner's say-so.
+1. **Don't add tokens.** If a design seems to need a new color, size or font, use the nearest shadcn-svelte or Tailwind default instead. Changing `theme.css` needs the product owner's say-so. One value differs from stock shadcn: light-mode `--muted-foreground` is `oklch(0.52 0 0)` instead of `0.556`, approved by the owner in the review pass so muted text reaches 4.5:1 on `bg-muted` and `bg-accent`.
 2. **Use semantic color classes** in designs and in the app: `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-sidebar`, `bg-primary`, `bg-accent`, `text-destructive`. These switch with dark mode automatically. Avoid raw `neutral-*` classes for app chrome.
 3. **Accent colors come from Tailwind's default palette**, used sparingly and never as the only signal: `blue-600` for the unread dot, `amber-500` for a favorite star, `emerald-700` for the verified mark. Each is paired with text or an accessible name.
 4. **Start from a shadcn-svelte block, then a component, then hand-built — in that order.** Before designing a screen, check [shadcn-svelte blocks](https://www.shadcn-svelte.com/blocks) for one that fits and build on it. Add blocks and components with `pnpm dlx shadcn-svelte@latest add <name>`.
 5. **Dark mode** uses the `.dark` class already wired in `src/styles/globals.css`.
-6. **Motion** uses Tailwind and `tw-animate-css` defaults. Wrap non-essential animation in `motion-safe:` so it is skipped under `prefers-reduced-motion`.
+6. **Motion** uses Tailwind and `tw-animate-css` defaults. Wrap non-essential animation in `motion-safe:` so it is skipped under `prefers-reduced-motion`. `globals.css` also cuts every animation and transition to near zero under reduced motion, which covers the shadcn-svelte components.
 7. **Promotions are the exception.** Designer-authored content inside the sandboxed frame brings its own colors and type; app chrome around it stays neutral so the promotion carries the color.
+8. **Accent text needs a dark partner.** `text-emerald-700`, `text-amber-700` and `text-blue-700` are always written with `dark:text-…-400`; the 700 shades fail contrast on the dark background.
 
 ## Blocks in use
 

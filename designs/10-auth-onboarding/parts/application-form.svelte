@@ -26,7 +26,7 @@
 		<div class="grid gap-2">
 			<Label for="category">Category</Label>
 			<Select.Root type="single" bind:value={flow.category}>
-				<Select.Trigger id="category" class="w-full" aria-required="true">
+				<Select.Trigger id="category" class="w-full">
 					{flow.category || 'Choose one'}
 				</Select.Trigger>
 				<Select.Content>

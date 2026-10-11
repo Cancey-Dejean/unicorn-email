@@ -40,7 +40,7 @@
 				</Avatar.Fallback>
 			</Avatar.Root>
 			<span class="font-medium">{delivery.publisher}</span>
-			<Badge variant="outline" class="gap-1 text-emerald-700">
+			<Badge variant="outline" class="gap-1 text-emerald-700 dark:text-emerald-400">
 				<BadgeCheckIcon class="size-3" /> Verified
 			</Badge>
 			<span class="ml-auto text-xs text-muted-foreground">Today, {delivery.date}</span>
