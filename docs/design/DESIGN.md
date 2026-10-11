@@ -40,6 +40,7 @@ Option 1 with the icon rail of option 3 — see [`references.md`](references.md#
 - **Layout:** the `dashboard-01` shell (collapsible icon sidebar, header, inset content). The inbox is a full-width table with bulk actions; a promotion opens in a side sheet (see 02 in `references.md`).
 - **Density:** one-line rows at `text-sm`.
 - **Chrome:** neutral and quiet; borders over shadows.
+- **Keep screens sparse.** Show little at once: one slim bar, the main content as the dominant element, and secondary things (settings, checks, history, details) one click away in a popover, menu or sheet rather than in permanent panels. Set by the owner when picking the editor design (07 in `references.md`).
 
 ## Component inventory
 
