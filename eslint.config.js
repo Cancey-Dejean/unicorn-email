@@ -33,7 +33,8 @@ export default defineConfig(
 		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
 		languageOptions: {
 			parserOptions: {
-				projectService: true,
+				// No `projectService`: none of the enabled rules need type information, and building
+				// it made a full lint take minutes instead of seconds. `pnpm check` covers types.
 				extraFileExtensions: ['.svelte'],
 				parser: ts.parser,
 				svelteConfig

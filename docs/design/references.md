@@ -126,3 +126,30 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - Loading uses skeleton rows shaped like the inbox table, and a skeleton shaped like a promotion in the reader.
   - Errors use the same centred layout with `role="alert"`, a primary action and a quieter link.
   - "Promotion removed" is shown when a reader opens a promotion that moderation has taken down.
+
+### 06 — Studio: dashboard, templates and promotions lists
+
+- **Date:** 2026-10-10
+- **Options:** each option covers the Dashboard, Promotions and Templates surfaces.
+  1. [`designs/06-studio-lists/option-1.svelte`](../../designs/06-studio-lists/option-1.svelte) — Stat cards and tables: the dashboard block's stat cards, then tables with status tabs
+     - Mobbin: [HubSpot — marketing email](https://mobbin.com/screens/7fe0cf1e-1fce-4f85-91d2-682df359ca83) — status tabs across the top of the table, search beneath
+     - Mobbin: [Outseta — email broadcasts](https://mobbin.com/screens/804d7517-45f2-4592-b486-b73f3c919817) — plain table with a status badge column
+  2. [`designs/06-studio-lists/option-2.svelte`](../../designs/06-studio-lists/option-2.svelte) — Pipeline board and template gallery: one column per status; templates as a thumbnail grid
+     - Mobbin: [Strut — board](https://mobbin.com/screens/7696b0fd-e7eb-490d-9027-85ea7b6d522f) — one column per stage with a count
+     - Mobbin: [Buffer — ideas board](https://mobbin.com/screens/ce57e680-83b0-4808-9a98-10bf5fc89490) — cards led by a preview
+     - Mobbin: [HoneyBook — my templates](https://mobbin.com/screens/6a7d2011-d1bc-4e81-aecb-42bf77c4d34a) — thumbnail grid with a menu under each
+  3. [`designs/06-studio-lists/option-3.svelte`](../../designs/06-studio-lists/option-3.svelte) — What needs you, then everything else: lists grouped by urgency with the next step on every row
+     - Mobbin: [Customer.io — campaigns](https://mobbin.com/screens/9961305a-c801-43f8-8917-1f2ce43923a2) — each row states its next step
+     - Mobbin: [Eventbrite — email campaigns](https://mobbin.com/screens/34fb18b7-439b-4329-bab0-a7044bc68fa1) — summary strip above rows with thumbnails
+     - Mobbin: [Kit — choose your template](https://mobbin.com/screens/5a10bd07-3ec4-453c-b116-ca44f915d63e) — large preview with two clear buttons
+- **Pick:** a mix — option 3's dashboard, option 1's Promotions table, option 2's Templates gallery. Built as: [`designs/06-studio-lists/chosen.svelte`](../../designs/06-studio-lists/chosen.svelte)
+- **Reason:** Owner's choice. Urgency on the dashboard, density in the promotions list, and looks for templates.
+- **What this settles:**
+  - **Dashboard** has three lists: Needs you (failed, paused), Going out (publishing, scheduled), Pick up where you left off (drafts). Published promotions are not on the dashboard; a link leads to the full list. No stat cards or charts.
+  - **Every status has one primary action**, shown as the row's button: Edit, Reschedule, Pause, View results, Resume, Fix and retry (`primaryAction` in `parts/promotion-actions.svelte`).
+  - **Status is always an icon and a word**, never colour alone (`parts/status-badge.svelte`).
+  - **Promotions** is one table with a tab per status and search.
+  - **Templates** is a gallery; Duplicate lives in each card's menu rather than as a visible button.
+  - **Template thumbnails are live**: the real template rendered through `PromotionFrame` and scaled down.
+  - Numbers shown to the publisher are aggregates only (followers, delivered).
+- **Sidebar:** `AppSidebar` now takes a `persona` (`subscriber` or `designer`); the studio uses Dashboard, Promotions, Templates, Assets and Audience.

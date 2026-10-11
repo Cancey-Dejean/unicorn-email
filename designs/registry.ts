@@ -441,7 +441,7 @@ export const groups: DesignGroup[] = [
 		title: 'Dashboard, templates and promotions lists',
 		scope: 'The designer landing page and the lists of templates and promotions by status.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 21,
 		options: [
 			{
@@ -504,6 +504,35 @@ export const groups: DesignGroup[] = [
 						app: 'Kit',
 						url: 'https://mobbin.com/screens/5a10bd07-3ec4-453c-b116-ca44f915d63e',
 						taken: 'Large template preview with two clear buttons.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Urgency dashboard, promotions table, template gallery',
+				summary:
+					'Option 3’s dashboard, option 1’s Promotions table and option 2’s Templates gallery.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/9961305a-c801-43f8-8917-1f2ce43923a2',
+						taken: 'Dashboard: each row states its next step in words and as a button.'
+					},
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/7fe0cf1e-1fce-4f85-91d2-682df359ca83',
+						taken: 'Promotions: status tabs with counts over the table, search beside them.'
+					},
+					{
+						app: 'Outseta',
+						url: 'https://mobbin.com/screens/804d7517-45f2-4592-b486-b73f3c919817',
+						taken: 'Promotions: plain table with a status badge column and delivery numbers.'
+					},
+					{
+						app: 'HoneyBook',
+						url: 'https://mobbin.com/screens/6a7d2011-d1bc-4e81-aecb-42bf77c4d34a',
+						taken: 'Templates: thumbnail grid with a menu under each.'
 					}
 				]
 			}
