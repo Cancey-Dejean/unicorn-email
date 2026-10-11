@@ -184,3 +184,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Known trade-off:** problems are not visible while typing; they appear when Publish is opened. Accepted by the owner with the pick.
 - **Design principle from this pick, for remaining screens:** little on screen at once, the main content dominant, secondary things one click away.
 - **Not wired in the design:** "Go to line" links, Restore and Preview in history, Rename, and live Tailwind compilation (Phase 4).
+
+### 08 — Studio: audience, schedule, publish confirmation and campaign status
+
+- **Date:** 2026-10-10
+- **Options:** all three share the same steps and wording (`designs/08-studio-publish/parts/`) and differ in where publishing happens. Open any point with `?stage=<setup|confirm|scheduled|publishing|published|paused|failed>`.
+  1. [`designs/08-studio-publish/option-1.svelte`](../../designs/08-studio-publish/option-1.svelte) — One dialog over the editor: when, who, confirm, then status in the same place
+     - Mobbin: [Klaviyo — schedule or send](https://mobbin.com/screens/48b842e4-bad4-4daf-ab38-9262a5cdaa61) — one dialog with the two choices as cards
+     - Mobbin: [Eventbrite — send confirmation](https://mobbin.com/screens/c659ef6e-f76b-4dfc-8f07-34b10072b6e8) — one sentence stating how many people get it
+     - Mobbin: [Posh — sending](https://mobbin.com/screens/d759b037-9cd4-4846-ac37-8c3e5b739297) — progress in the same surface; you may leave
+  2. [`designs/08-studio-publish/option-2.svelte`](../../designs/08-studio-publish/option-2.svelte) — One short page: who gets it, when, one button; then the page becomes the status
+     - Mobbin: [Mailchimp — send time](https://mobbin.com/screens/21b6b0ef-7496-4013-ab72-6d7bfea352b5) — plainly-titled sections with the preview beside
+     - Mobbin: [Customer.io — review](https://mobbin.com/screens/1bf2ba3d-44c9-4580-b59e-ced6656114ba) — review reads top to bottom
+     - Mobbin: [Podia — sending](https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2) — one status card with the count sent
+  3. [`designs/08-studio-publish/option-3.svelte`](../../designs/08-studio-publish/option-3.svelte) — Stay in the editor: the Publish panel carries on through when, confirm and status
+     - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — everything about publishing in the panel under the button
+     - Mobbin: [Wix — campaign queued](https://mobbin.com/screens/b778c7a8-0471-432c-b25e-8cdf0d10576d) — a short plain message once queued
+     - Mobbin: [Podia — sending](https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2) — sent count as x of y beside the status
+- **Pick:** Option 3, as built.
+- **Reason:** Owner's choice. It continues the Publish panel picked for the editor (07), so a promotion goes from draft to delivered without leaving the screen.
+- **What this settles:**
+  - **The Publish panel has three states after the editor's own:** when (Now or Later, date and time only for Later; the audience line; a test-send link), confirm, and status.
+  - **Audience is one total**, with a note that it is counted again when the promotion goes out. No names or lists anywhere.
+  - **Confirmation states what cannot be undone:** delivered copies cannot be changed or taken back; the rest can be paused. The button's label is the action ("Publish now" or "Schedule").
+  - **Status** covers scheduled, publishing (with progress), published, paused and failed, each with one primary action taken from `primaryAction` (06). Failed is announced as an alert and says nothing was delivered and why.
+  - **With the panel closed**, a single line under the bar shows the status and delivered count.
+- **Joining it to the editor (07) in the app:** the editor panel's Continue button leads to the "when" state of the same panel.

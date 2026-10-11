@@ -632,7 +632,7 @@ export const groups: DesignGroup[] = [
 		title: 'Audience, schedule, publish and campaign status',
 		scope: 'From a validated draft to a published campaign and its progress.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 23,
 		options: [
 			{
@@ -684,6 +684,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-3',
 				title: 'Stay in the editor',
+				chosen: true,
 				summary:
 					'The Publish panel from the editor carries on: when, confirm and status all happen in it.',
 				mobbin: [

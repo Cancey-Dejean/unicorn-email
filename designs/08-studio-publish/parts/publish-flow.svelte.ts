@@ -1,3 +1,4 @@
+import { page } from '$app/state';
 import { promotions } from '$designs/mock/data';
 import { formatCount, studioPublisher, type PublicationStatus } from '$designs/mock/studio';
 
@@ -24,7 +25,10 @@ export class PublishFlow {
 	/** Followers eligible right now. Publishers only ever see this as a total. */
 	audience = studioPublisher.followers;
 
-	stage = $state<Stage>('setup');
+	// ?stage=<value> opens the flow at that point, so each state can be linked to.
+	stage = $state<Stage>(
+		stages.find((s) => s.value === page.url.searchParams.get('stage'))?.value ?? 'setup'
+	);
 	when = $state<'now' | 'later'>('now');
 	date = $state('2026-10-14');
 	time = $state('09:30');
