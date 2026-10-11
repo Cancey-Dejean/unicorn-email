@@ -210,3 +210,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Status** covers scheduled, publishing (with progress), published, paused and failed, each with one primary action taken from `primaryAction` (06). Failed is announced as an alert and says nothing was delivered and why.
   - **With the panel closed**, a single line under the bar shows the status and delivered count.
 - **Joining it to the editor (07) in the app:** the editor panel's Continue button leads to the "when" state of the same panel.
+
+### 09 — Admin: publishers, takedown and audit log
+
+- **Date:** 2026-10-10
+- **Options:** all three share the same behaviour (`designs/09-admin/parts/`) and differ in how the admin gets around. Open the confirmation directly with `?confirm=<suspend|remove>`.
+  1. [`designs/09-admin/option-1.svelte`](../../designs/09-admin/option-1.svelte) — Three plain tables: publishers, promotions and the audit log, each row ending in its one action
+     - Mobbin: [Clerk — organization members](https://mobbin.com/screens/2e057059-0646-43b4-996c-75766cc0fd85) — a bare table of avatar-and-name rows with the control at the end of each
+     - Mobbin: [Docusign — users](https://mobbin.com/screens/37a797e3-7d53-4362-9be0-5bc44b245773) — status badge column and one action button per row
+     - Mobbin: [PlanetScale — audit log](https://mobbin.com/screens/8af442b9-2a21-43a6-a2b5-5b2ff3fbc79d) — read-only table of who, a plain sentence, and when
+     - Mobbin: [Lindy — delete account](https://mobbin.com/screens/44734cf5-29c5-4667-b1da-a3a3b70bef93) — destructive dialog that says what happens and asks for a reason from a list
+  2. [`designs/09-admin/option-2.svelte`](../../designs/09-admin/option-2.svelte) — One publisher at a time: publishers down the left, waiting ones first; the chosen one beside it with its action, promotions and history
+     - Mobbin: [Reddit — mod queue](https://mobbin.com/screens/ef1ae11f-e221-43cf-84d4-a723ad7ae8c0) — queue on the left, the chosen item beside it with Approve at its top
+     - Mobbin: [Stripe — events](https://mobbin.com/screens/5423e185-8374-4b6c-a4a0-2d3ae9adc1d0) — quiet one-line rows under small headings, details on the right
+     - Mobbin: [Reddit — removal reason](https://mobbin.com/screens/eea4f845-25fa-4742-a7b8-a17679e18719) — removal asks for a reason from a list plus a note, and says it is logged
+  3. [`designs/09-admin/option-3.svelte`](../../designs/09-admin/option-3.svelte) — The log is the page: who is waiting, then the audit log by day; anything else found by name in a palette
+     - Mobbin: [Toggl Track — audit log](https://mobbin.com/screens/2deef352-1f6b-4757-a4c9-dcce106b0e6a) — log grouped under day headings
+     - Mobbin: [7shifts — activity log](https://mobbin.com/screens/8b845427-b403-4eb7-87c9-aa771a00d378) — each event as one sentence, person first
+     - Mobbin: [Vapi — command palette](https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b) — palette with grouped results
+     - Mobbin: [Fresha — disable confirmation](https://mobbin.com/screens/849061eb-251c-49f8-99bc-7f4e6dda03d6) — lists what will stop, then requires a reason
+- **Pick:** Option 2, as built.
+- **Reason:** Owner's choice.
+- **What this settles:**
+  - **Publishers is the admin's home.** The list is grouped into Waiting for approval and Everyone else; a suspended publisher carries an icon. On phones the list and the publisher take turns.
+  - **Each status has one action:** Approve (waiting), Suspend (approved), Reinstate (suspended); Take down or Restore on each promotion (`parts/subject-action.svelte`).
+  - **Suspend and Take down need a reason.** One dialog states what happens, and its button stays disabled until a reason is chosen; "Other" also needs a note (`parts/reason-dialog.svelte`). Approve, Reinstate and Restore happen at once.
+  - **Promotions are reached through their publisher.** A promotion opens in a side sheet, rendered through `PromotionFrame` as subscribers see it, with its action beside it.
+  - **The audit log is read-only** and one click away in a sheet; each publisher also shows its own history. Every action writes a line with who, what, the reason and when.
+  - Status is always an icon and a word (`parts/admin-badge.svelte`).
+- **Sidebar:** `AppSidebar` takes `persona="admin"` with Publishers, Promotions and Audit log. With this pick there is no separate Promotions page; whether the sidebar keeps that link is decided when the admin is built (Phase 6).
+- **Not in the issue, shown in the mock:** report counts on promotions, anticipating the subscriber report action in Phase 6.

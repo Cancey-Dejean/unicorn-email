@@ -712,7 +712,7 @@ export const groups: DesignGroup[] = [
 		title: 'Publishers, takedown and audit log',
 		scope: 'Approving and suspending publishers, taking down promotions, reviewing the audit log.',
 		persona: 'admin',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 24,
 		options: [
 			{
@@ -746,6 +746,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'One publisher at a time',
+				chosen: true,
 				summary:
 					'Publishers down the left, waiting ones first; the chosen one beside it with its action, promotions and history. Audit log in a sheet.',
 				mobbin: [
