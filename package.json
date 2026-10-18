@@ -48,7 +48,7 @@
 		"@tanstack/svelte-table": "^9.2.8",
 		"@types/d3-scale": "^4.0.9",
 		"@types/d3-shape": "^3.2.0",
-		"@types/node": "^24.9.0",
+		"@types/node": "^26.6.5",
 		"@whitespace/storybook-addon-html": "^9.0.0",
 		"bits-ui": "^2.19.5",
 		"clsx": "^2.1.1",
