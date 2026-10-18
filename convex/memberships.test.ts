@@ -1,5 +1,5 @@
 import { convexTest } from 'convex-test';
-import { expect, test } from 'vitest';
+import { expect, test } from 'vite-plus/test';
 import { internal } from './_generated/api';
 import schema from './schema';
 import { modules } from './test.setup';
