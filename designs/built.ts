@@ -4,7 +4,10 @@ export const builtDesigns = [
 	'01-overall-direction/option-1',
 	'01-overall-direction/option-2',
 	'01-overall-direction/option-3',
-	'01-overall-direction/chosen'
+	'01-overall-direction/chosen',
+	'02-inbox/option-1',
+	'02-inbox/option-2',
+	'02-inbox/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>
