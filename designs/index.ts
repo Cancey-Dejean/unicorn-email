@@ -31,6 +31,9 @@ import CleanCanvas from './07-studio-editor/option-4';
 import OneDialog from './08-studio-publish/option-1';
 import OneShortPage from './08-studio-publish/option-2';
 import StayInTheEditor from './08-studio-publish/option-3';
+import ThreePlainTables from './09-admin/option-1';
+import OnePublisherAtATime from './09-admin/option-2';
+import TheLogIsThePage from './09-admin/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -61,5 +64,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'07-studio-editor/option-4': CleanCanvas,
 	'08-studio-publish/option-1': OneDialog,
 	'08-studio-publish/option-2': OneShortPage,
-	'08-studio-publish/option-3': StayInTheEditor
+	'08-studio-publish/option-3': StayInTheEditor,
+	'09-admin/option-1': ThreePlainTables,
+	'09-admin/option-2': OnePublisherAtATime,
+	'09-admin/option-3': TheLogIsThePage
 };

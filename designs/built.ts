@@ -28,7 +28,10 @@ export const builtDesigns = [
 	'07-studio-editor/option-4',
 	'08-studio-publish/option-1',
 	'08-studio-publish/option-2',
-	'08-studio-publish/option-3'
+	'08-studio-publish/option-3',
+	'09-admin/option-1',
+	'09-admin/option-2',
+	'09-admin/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>
