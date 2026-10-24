@@ -9,7 +9,8 @@ export function SiteHeader({ title, children }: { title: string; children?: Reac
 				<SidebarTrigger className="-ms-1" />
 				<Separator orientation="vertical" className="mx-2 h-4 data-vertical:self-auto" />
 				<h1 className="text-base font-medium">{title}</h1>
-				<div className="ms-auto flex items-center gap-2">{children}</div>
+				{/* min-w-0 lets wide actions shrink (and scroll) instead of pushing past the edge. */}
+				<div className="ms-auto flex min-w-0 items-center gap-2">{children}</div>
 			</div>
 		</header>
 	);

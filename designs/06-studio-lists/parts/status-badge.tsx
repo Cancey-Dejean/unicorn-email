@@ -1,0 +1,58 @@
+// One treatment per publication status: an icon and a word, never colour alone.
+import {
+	CalendarClockIcon,
+	CircleAlertIcon,
+	CircleCheckIcon,
+	CirclePauseIcon,
+	FilePenIcon,
+	LoaderCircleIcon,
+	type LucideIcon
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import type { PublicationStatus } from '@/designs/mock/studio';
+
+export const statusInfo: Record<
+	PublicationStatus,
+	{ label: string; icon: LucideIcon; className: string; iconClassName?: string }
+> = {
+	draft: { label: 'Draft', icon: FilePenIcon, className: 'text-muted-foreground' },
+	scheduled: {
+		label: 'Scheduled',
+		icon: CalendarClockIcon,
+		className: 'text-blue-700 dark:text-blue-400'
+	},
+	publishing: {
+		label: 'Publishing',
+		icon: LoaderCircleIcon,
+		className: 'text-blue-700 dark:text-blue-400',
+		iconClassName: 'motion-safe:animate-spin'
+	},
+	published: {
+		label: 'Published',
+		icon: CircleCheckIcon,
+		className: 'text-emerald-700 dark:text-emerald-400'
+	},
+	paused: {
+		label: 'Paused',
+		icon: CirclePauseIcon,
+		className: 'text-amber-700 dark:text-amber-400'
+	},
+	failed: { label: 'Failed', icon: CircleAlertIcon, className: 'text-destructive' }
+};
+
+export function StatusBadge({
+	status,
+	className
+}: {
+	status: PublicationStatus;
+	className?: string;
+}) {
+	const info = statusInfo[status];
+	return (
+		<Badge variant="outline" className={cn('gap-1', info.className, className)}>
+			<info.icon className={info.iconClassName} />
+			{info.label}
+		</Badge>
+	);
+}

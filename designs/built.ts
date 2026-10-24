@@ -17,7 +17,11 @@ export const builtDesigns = [
 	'05-inbox-states/option-1',
 	'05-inbox-states/option-2',
 	'05-inbox-states/option-3',
-	'05-inbox-states/chosen'
+	'05-inbox-states/chosen',
+	'06-studio-lists/option-1',
+	'06-studio-lists/option-2',
+	'06-studio-lists/option-3',
+	'06-studio-lists/chosen'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

@@ -20,6 +20,10 @@ import ChosenStates from './05-inbox-states/chosen';
 import OneLineOneAction from './05-inbox-states/option-1';
 import SuggestNextStep from './05-inbox-states/option-2';
 import StayInPlace from './05-inbox-states/option-3';
+import ChosenStudioLists from './06-studio-lists/chosen';
+import StatCardsAndTables from './06-studio-lists/option-1';
+import PipelineBoard from './06-studio-lists/option-2';
+import WhatNeedsYou from './06-studio-lists/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -39,5 +43,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'05-inbox-states/option-1': OneLineOneAction,
 	'05-inbox-states/option-2': SuggestNextStep,
 	'05-inbox-states/option-3': StayInPlace,
-	'05-inbox-states/chosen': ChosenStates
+	'05-inbox-states/chosen': ChosenStates,
+	'06-studio-lists/option-1': StatCardsAndTables,
+	'06-studio-lists/option-2': PipelineBoard,
+	'06-studio-lists/option-3': WhatNeedsYou,
+	'06-studio-lists/chosen': ChosenStudioLists
 };
