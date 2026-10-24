@@ -1,5 +1,6 @@
 import { v } from 'convex/values';
-import { internalMutation, mutation, query } from './_generated/server';
+import type { Id } from './_generated/dataModel';
+import { internalMutation, type MutationCtx, mutation, query } from './_generated/server';
 import { getUser, requireIdentity } from './lib/auth';
 import { tokenIdentifierFor } from './lib/clerk';
 
@@ -21,27 +22,38 @@ const profile = {
 export const upsertFromClerk = internalMutation({
 	args: { clerkId: v.string(), ...profile },
 	returns: v.id('users'),
-	handler: async (ctx, { clerkId, email, name, imageUrl }) => {
-		// Listed one by one: a missing argument arrives as an absent key, and only an explicit
-		// `undefined` makes `patch` remove the field.
-		const fields = { email, name, imageUrl };
-		const existing = await ctx.db
-			.query('users')
-			.withIndex('by_clerk_id', (q) => q.eq('clerkId', clerkId))
-			.unique();
-		if (existing) {
-			await ctx.db.patch(existing._id, fields);
-			return existing._id;
-		}
-		const issuer = process.env.CLERK_JWT_ISSUER_DOMAIN;
-		if (!issuer) throw new Error('CLERK_JWT_ISSUER_DOMAIN is not set on this Convex deployment');
-		return await ctx.db.insert('users', {
-			tokenIdentifier: tokenIdentifierFor(clerkId, issuer),
-			clerkId,
-			...fields
-		});
-	}
+	handler: (ctx, args) => upsertClerkUser(ctx, args)
 });
+
+/** `upsertFromClerk`'s logic, for other mutations (the seed) to share. */
+export async function upsertClerkUser(
+	ctx: MutationCtx,
+	{
+		clerkId,
+		email,
+		name,
+		imageUrl
+	}: { clerkId: string; email?: string; name?: string; imageUrl?: string }
+): Promise<Id<'users'>> {
+	// Listed one by one: a missing argument arrives as an absent key, and only an explicit
+	// `undefined` makes `patch` remove the field.
+	const fields = { email, name, imageUrl };
+	const existing = await ctx.db
+		.query('users')
+		.withIndex('by_clerk_id', (q) => q.eq('clerkId', clerkId))
+		.unique();
+	if (existing) {
+		await ctx.db.patch(existing._id, fields);
+		return existing._id;
+	}
+	const issuer = process.env.CLERK_JWT_ISSUER_DOMAIN;
+	if (!issuer) throw new Error('CLERK_JWT_ISSUER_DOMAIN is not set on this Convex deployment');
+	return await ctx.db.insert('users', {
+		tokenIdentifier: tokenIdentifierFor(clerkId, issuer),
+		clerkId,
+		...fields
+	});
+}
 
 /**
  * The caller's `users` row, created from their Clerk token if the webhook hasn't arrived yet.

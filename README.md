@@ -33,6 +33,18 @@ The app needs the Clerk and Convex keys to start.
 3. Run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
 4. In the Clerk dashboard, add a webhook endpoint at `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribed to `user.created` and `user.updated`. Then run `bunx convex env set CLERK_WEBHOOK_SECRET <its signing secret>`. This keeps the Convex `users` table in step with Clerk; without it, a user's row is still created the first time they sign in.
 
+To get one person per persona, run `vp run seed`. It creates five users in your Clerk development instance (it refuses a live key) and writes them, two approved publishers and their roles to the Convex dev deployment. Running it again changes nothing.
+
+| Sign in as                      | Persona                    |
+| ------------------------------- | -------------------------- |
+| `morgan+clerk_test@example.com` | SuperAdmin                 |
+| `sam+clerk_test@example.com`    | Designer, Alder & Oak      |
+| `priya+clerk_test@example.com`  | Designer, Northwind Coffee |
+| `jordan+clerk_test@example.com` | Subscriber                 |
+| `riley+clerk_test@example.com`  | Subscriber                 |
+
+Clerk accepts the verification code `424242` for these addresses. Who and what gets seeded is in `convex/lib/seedData.ts`.
+
 Sign in at `/sign-in`; `/` then sends you to your area: `/admin` for a SuperAdmin, `/studio` for a publisher member, `/inbox` for everyone else. How the two services are joined is in [ADR-001](docs/adr/001-clerk-convex-auth.md).
 
 ## Checks

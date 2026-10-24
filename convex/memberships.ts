@@ -1,5 +1,6 @@
 import { v } from 'convex/values';
-import { internalMutation } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { internalMutation, type MutationCtx } from './_generated/server';
 import { membershipRole } from './schema';
 
 /**
@@ -13,15 +14,21 @@ import { membershipRole } from './schema';
 export const add = internalMutation({
 	args: { publisherId: v.id('publishers'), userId: v.id('users'), role: membershipRole },
 	returns: v.id('publisherMemberships'),
-	handler: async (ctx, { publisherId, userId, role }) => {
-		const existing = await ctx.db
-			.query('publisherMemberships')
-			.withIndex('by_publisher_user', (q) => q.eq('publisherId', publisherId).eq('userId', userId))
-			.unique();
-		if (existing) {
-			if (existing.role !== role) await ctx.db.patch(existing._id, { role });
-			return existing._id;
-		}
-		return await ctx.db.insert('publisherMemberships', { publisherId, userId, role });
-	}
+	handler: (ctx, args) => addMembership(ctx, args)
 });
+
+/** `add`'s logic, for other mutations (the seed) to share. */
+export async function addMembership(
+	ctx: MutationCtx,
+	{ publisherId, userId, role }: Omit<Doc<'publisherMemberships'>, '_id' | '_creationTime'>
+): Promise<Id<'publisherMemberships'>> {
+	const existing = await ctx.db
+		.query('publisherMemberships')
+		.withIndex('by_publisher_user', (q) => q.eq('publisherId', publisherId).eq('userId', userId))
+		.unique();
+	if (existing) {
+		if (existing.role !== role) await ctx.db.patch(existing._id, { role });
+		return existing._id;
+	}
+	return await ctx.db.insert('publisherMemberships', { publisherId, userId, role });
+}
