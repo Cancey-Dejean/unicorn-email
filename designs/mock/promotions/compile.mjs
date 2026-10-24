@@ -1,6 +1,6 @@
 // Compiles the Tailwind sample promotions to plain CSS, the way the publish pipeline will in
 // Phase 4. A promotion without a sibling .css file is treated as Tailwind-authored: its class
-// names are collected and compiled to `<name>.compiled.css`. Run with `pnpm compile:promotions`
+// names are collected and compiled to `<name>.compiled.css`. Run with `vp run compile:promotions`
 // after editing a Tailwind sample.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';

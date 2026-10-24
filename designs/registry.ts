@@ -4,7 +4,7 @@
 export type MobbinRef = { app: string; url: string; taken: string };
 
 export type DesignOption = {
-	/** File name without extension, e.g. `option-1` → `designs/<group>/option-1.svelte`. */
+	/** File name without extension, e.g. `option-1` → `designs/<group>/option-1`. */
 	slug: string;
 	title: string;
 	summary: string;
@@ -118,8 +118,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'chosen',
 				title: 'Option 1 with the icon sidebar of option 3',
-				summary:
-					'Workhorse inbox on the shadcn-svelte dashboard-01 shell, sidebar collapsed to icons.',
+				summary: 'Workhorse inbox on the shadcn dashboard-01 shell, sidebar collapsed to icons.',
 				chosen: true,
 				mobbin: [notionMail, superhuman, { ...givingli, taken: 'Narrow icon navigation.' }]
 			}

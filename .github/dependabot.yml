@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
@@ -9,28 +9,34 @@ updates:
     commit-message:
       prefix: deps
     groups:
-      storybook:
+      next-react:
         patterns:
-          - '@storybook/*'
-          - '@chromatic-com/*'
-          - 'storybook'
-          - 'storybook-*'
-          - '@whitespace/storybook-addon-html'
-      svelte:
+          - 'next'
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+      clerk-convex:
         patterns:
-          - 'svelte'
-          - 'svelte-*'
-          - '@sveltejs/*'
+          - '@clerk/*'
+          - 'convex'
+          - 'convex-test'
+      ui:
+        patterns:
+          - 'shadcn'
+          - '@base-ui/*'
+          - 'lucide-react'
+          - 'class-variance-authority'
+          - 'next-themes'
+          - 'tw-animate-css'
       tailwind:
         patterns:
           - 'tailwind*'
           - '@tailwindcss/*'
-          - 'tw-animate-css'
-      lint-and-format:
+      toolchain:
         patterns:
-          - 'eslint*'
-          - '@eslint/*'
-          - 'typescript*'
-          - 'typescript-eslint'
-          - 'prettier*'
-          - 'globals'
+          - 'vite-plus'
+          - 'vite'
+          - 'typescript'
+          - '@types/node'
+          - 'babel-plugin-react-compiler'
