@@ -34,6 +34,9 @@ import StayInTheEditor from './08-studio-publish/option-3';
 import ThreePlainTables from './09-admin/option-1';
 import OnePublisherAtATime from './09-admin/option-2';
 import TheLogIsThePage from './09-admin/option-3';
+import CentredAndBare from './10-auth-onboarding/option-1';
+import SplitWithPromotion from './10-auth-onboarding/option-2';
+import OneCardOnQuietCanvas from './10-auth-onboarding/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -67,5 +70,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'08-studio-publish/option-3': StayInTheEditor,
 	'09-admin/option-1': ThreePlainTables,
 	'09-admin/option-2': OnePublisherAtATime,
-	'09-admin/option-3': TheLogIsThePage
+	'09-admin/option-3': TheLogIsThePage,
+	'10-auth-onboarding/option-1': CentredAndBare,
+	'10-auth-onboarding/option-2': SplitWithPromotion,
+	'10-auth-onboarding/option-3': OneCardOnQuietCanvas
 };
