@@ -112,7 +112,7 @@ components/
 app/design/     # viewer only: index at /design, each design at /design/<group>/<option>
 ```
 
-Reuse what exists: `components.json` (shadcn/ui registry, `@/components/ui`), `app/globals.css` for tokens, `lib/utils.ts`, `class-variance-authority`, `lucide-react`, and Storybook (a11y + themes addons, re-added for Next.js in issue 99) for component-level review.
+Reuse what exists: `components.json` (shadcn/ui registry, `@/components/ui`), `app/globals.css` for tokens, `lib/utils.ts`, `class-variance-authority`, `lucide-react`, and Storybook (`@storybook/nextjs-vite` with the a11y and themes addons, `vp run storybook`) for component-level review.
 
 Every task from 5 to 8 passes the design gate above per screen group before anything is built.
 

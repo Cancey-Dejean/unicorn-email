@@ -77,7 +77,8 @@ export function CodeEditor({
 				basicSetup,
 				language === 'html' ? html() : css(),
 				EditorView.lineWrapping,
-				EditorView.contentAttributes.of({ 'aria-label': label }),
+				// An explicit tabindex, so checkers see the scroller has focusable content.
+				EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
 				EditorView.updateListener.of((update) => {
 					if (update.docChanged) onChangeRef.current(update.state.doc.toString());
 				}),
