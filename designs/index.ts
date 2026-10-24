@@ -16,6 +16,10 @@ import StageReader from './03-reader/option-3';
 import ChipsTogglesCards from './04-search-subscriptions/option-1';
 import PaletteTableBanners from './04-search-subscriptions/option-2';
 import PublishersHub from './04-search-subscriptions/option-3';
+import ChosenStates from './05-inbox-states/chosen';
+import OneLineOneAction from './05-inbox-states/option-1';
+import SuggestNextStep from './05-inbox-states/option-2';
+import StayInPlace from './05-inbox-states/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -31,5 +35,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'03-reader/option-3': StageReader,
 	'04-search-subscriptions/option-1': ChipsTogglesCards,
 	'04-search-subscriptions/option-2': PaletteTableBanners,
-	'04-search-subscriptions/option-3': PublishersHub
+	'04-search-subscriptions/option-3': PublishersHub,
+	'05-inbox-states/option-1': OneLineOneAction,
+	'05-inbox-states/option-2': SuggestNextStep,
+	'05-inbox-states/option-3': StayInPlace,
+	'05-inbox-states/chosen': ChosenStates
 };
