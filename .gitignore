@@ -32,3 +32,8 @@ yarn-error.log*
 
 # Convex local backend state
 .convex
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

@@ -9,6 +9,7 @@
 		"lint": "vp lint",
 		"compile:promotions": "node designs/mock/promotions/compile.mjs",
 		"seed": "bun scripts/seed.ts",
+		"test:e2e": "playwright test",
 		"postinstall": "next typegen"
 	},
 	"dependencies": {
@@ -38,7 +39,9 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@clerk/testing": "^2.2.45",
 		"@edge-runtime/vm": "^5.0.0",
+		"@playwright/test": "^1.64.0",
 		"@tailwindcss/turbopack": "^4",
 		"@types/node": "^20",
 		"@types/react": "^19",
