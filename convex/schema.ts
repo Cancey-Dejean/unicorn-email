@@ -194,8 +194,8 @@ export default defineSchema({
 		.index('by_subscriber_archived', ['subscriberId', 'hidden', 'archived', 'receivedAt'])
 		.index('by_subscriber_unread', ['subscriberId', 'hidden', 'archived', 'read', 'receivedAt'])
 		.index('by_subscriber_favorite', ['subscriberId', 'hidden', 'favorite', 'receivedAt'])
-		// Publisher filter on Inbox and Archive; Unread and Favorites filter `read` and `favorite`
-		// within this one subscriber's deliveries from one publisher.
+		// Publisher filter on Inbox and Archive; Unread filters `read` within it. Favorites with a
+		// publisher filter `by_subscriber_favorite` instead, as they span Inbox and Archive.
 		.index('by_subscriber_publisher', [
 			'subscriberId',
 			'publisherId',
