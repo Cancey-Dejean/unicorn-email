@@ -1,0 +1,77 @@
+// The design files rebuilt so far, by `<group>/<option>`. Add a group's files here and in
+// `built.ts` as they are rebuilt (issue 112, step 2); the registry lists every group and option,
+// built or not. Imported statically: the page that renders them is a Server Component, so the
+// browser only downloads the client components of the one design on screen.
+import type { ComponentType } from 'react';
+import ChosenDirection from './01-overall-direction/chosen';
+import WorkhorseInbox from './01-overall-direction/option-1';
+import EditorialFeed from './01-overall-direction/option-2';
+import ShowcaseInbox from './01-overall-direction/option-3';
+import CompactRows from './02-inbox/option-1';
+import TwoLineCards from './02-inbox/option-2';
+import TableWithSheet from './02-inbox/option-3';
+import TopBarReader from './03-reader/option-1';
+import EdgeToEdgeReader from './03-reader/option-2';
+import StageReader from './03-reader/option-3';
+import ChipsTogglesCards from './04-search-subscriptions/option-1';
+import PaletteTableBanners from './04-search-subscriptions/option-2';
+import PublishersHub from './04-search-subscriptions/option-3';
+import ChosenStates from './05-inbox-states/chosen';
+import OneLineOneAction from './05-inbox-states/option-1';
+import SuggestNextStep from './05-inbox-states/option-2';
+import StayInPlace from './05-inbox-states/option-3';
+import ChosenStudioLists from './06-studio-lists/chosen';
+import StatCardsAndTables from './06-studio-lists/option-1';
+import PipelineBoard from './06-studio-lists/option-2';
+import WhatNeedsYou from './06-studio-lists/option-3';
+import BottomPanelEditor from './07-studio-editor/option-1';
+import InspectorEditor from './07-studio-editor/option-2';
+import OneThingAtATime from './07-studio-editor/option-3';
+import CleanCanvas from './07-studio-editor/option-4';
+import OneDialog from './08-studio-publish/option-1';
+import OneShortPage from './08-studio-publish/option-2';
+import StayInTheEditor from './08-studio-publish/option-3';
+import ThreePlainTables from './09-admin/option-1';
+import OnePublisherAtATime from './09-admin/option-2';
+import TheLogIsThePage from './09-admin/option-3';
+import CentredAndBare from './10-auth-onboarding/option-1';
+import SplitWithPromotion from './10-auth-onboarding/option-2';
+import OneCardOnQuietCanvas from './10-auth-onboarding/option-3';
+import type { builtDesigns } from './built';
+
+export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
+	'01-overall-direction/option-1': WorkhorseInbox,
+	'01-overall-direction/option-2': EditorialFeed,
+	'01-overall-direction/option-3': ShowcaseInbox,
+	'01-overall-direction/chosen': ChosenDirection,
+	'02-inbox/option-1': CompactRows,
+	'02-inbox/option-2': TwoLineCards,
+	'02-inbox/option-3': TableWithSheet,
+	'03-reader/option-1': TopBarReader,
+	'03-reader/option-2': EdgeToEdgeReader,
+	'03-reader/option-3': StageReader,
+	'04-search-subscriptions/option-1': ChipsTogglesCards,
+	'04-search-subscriptions/option-2': PaletteTableBanners,
+	'04-search-subscriptions/option-3': PublishersHub,
+	'05-inbox-states/option-1': OneLineOneAction,
+	'05-inbox-states/option-2': SuggestNextStep,
+	'05-inbox-states/option-3': StayInPlace,
+	'05-inbox-states/chosen': ChosenStates,
+	'06-studio-lists/option-1': StatCardsAndTables,
+	'06-studio-lists/option-2': PipelineBoard,
+	'06-studio-lists/option-3': WhatNeedsYou,
+	'06-studio-lists/chosen': ChosenStudioLists,
+	'07-studio-editor/option-1': BottomPanelEditor,
+	'07-studio-editor/option-2': InspectorEditor,
+	'07-studio-editor/option-3': OneThingAtATime,
+	'07-studio-editor/option-4': CleanCanvas,
+	'08-studio-publish/option-1': OneDialog,
+	'08-studio-publish/option-2': OneShortPage,
+	'08-studio-publish/option-3': StayInTheEditor,
+	'09-admin/option-1': ThreePlainTables,
+	'09-admin/option-2': OnePublisherAtATime,
+	'09-admin/option-3': TheLogIsThePage,
+	'10-auth-onboarding/option-1': CentredAndBare,
+	'10-auth-onboarding/option-2': SplitWithPromotion,
+	'10-auth-onboarding/option-3': OneCardOnQuietCanvas
+};

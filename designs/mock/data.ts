@@ -1,17 +1,6 @@
 // Mock content for design work. Not used by the app.
 import type { PromotionSource } from '@/lib/promotion-document';
-import autumnTableCss from './promotions/autumn-table.compiled.css?raw';
-import autumnTableHtml from './promotions/autumn-table.html?raw';
-import coastTrailCss from './promotions/coast-trail.css?raw';
-import coastTrailHtml from './promotions/coast-trail.html?raw';
-import gujiCss from './promotions/guji.css?raw';
-import gujiHtml from './promotions/guji.html?raw';
-import readingListCss from './promotions/reading-list.css?raw';
-import readingListHtml from './promotions/reading-list.html?raw';
-import secondsSaleCss from './promotions/seconds-sale.compiled.css?raw';
-import secondsSaleHtml from './promotions/seconds-sale.html?raw';
-import stride4Css from './promotions/stride-4.compiled.css?raw';
-import stride4Html from './promotions/stride-4.html?raw';
+import { sources } from './promotions/sources.generated';
 
 export type Publisher = {
 	slug: string;
@@ -184,8 +173,7 @@ export const promotions = {
 		title: 'The Autumn Table: 20% off solid oak dining',
 		preheader: 'Six new pieces, made to order and delivered before the holidays.',
 		authoredWith: 'tailwind',
-		html: autumnTableHtml,
-		css: autumnTableCss
+		...sources['autumn-table']
 	},
 	guji: {
 		slug: 'guji',
@@ -193,8 +181,7 @@ export const promotions = {
 		title: 'New harvest: Ethiopia Guji is back',
 		preheader: 'Bright, floral and limited to 400 bags. Subscribers get first pour.',
 		authoredWith: 'css',
-		html: gujiHtml,
-		css: gujiCss
+		...sources['guji']
 	},
 	stride4: {
 		slug: 'stride-4',
@@ -202,8 +189,7 @@ export const promotions = {
 		title: 'Meet the Stride 4',
 		preheader: 'Lighter foam, wider toe box, same 30-day road test.',
 		authoredWith: 'tailwind',
-		html: stride4Html,
-		css: stride4Css
+		...sources['stride-4']
 	},
 	// Long content: scrolls well past one screen in both the pane and the immersive view.
 	readingList: {
@@ -212,8 +198,7 @@ export const promotions = {
 		title: 'Winter reading list, chosen by our editors',
 		preheader: 'Twelve books for long evenings, plus free shipping this week.',
 		authoredWith: 'css',
-		html: readingListHtml,
-		css: readingListCss
+		...sources['reading-list']
 	},
 	secondsSale: {
 		slug: 'seconds-sale',
@@ -221,8 +206,7 @@ export const promotions = {
 		title: 'Studio seconds sale opens Friday',
 		preheader: 'Small flaws, big savings. Mugs, bowls and planters from $12.',
 		authoredWith: 'tailwind',
-		html: secondsSaleHtml,
-		css: secondsSaleCss
+		...sources['seconds-sale']
 	},
 	coastTrail: {
 		slug: 'coast-trail',
@@ -230,8 +214,7 @@ export const promotions = {
 		title: 'Pack list: three days on the coast trail',
 		preheader: 'What our guides carry, and what they leave at home.',
 		authoredWith: 'css',
-		html: coastTrailHtml,
-		css: coastTrailCss
+		...sources['coast-trail']
 	}
 } satisfies Record<string, Promotion>;
 

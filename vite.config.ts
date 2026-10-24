@@ -10,7 +10,15 @@ export default defineConfig({
 		sortTailwindcss: {
 			stylesheet: './app/globals.css'
 		},
-		ignorePatterns: ['bun.lock', '*.compiled.css', '/convex/_generated/', '/.convex/', '/.next/']
+		ignorePatterns: [
+			'bun.lock',
+			'*.compiled.css',
+			'*.generated.ts',
+			'/convex/_generated/',
+			'/.convex/',
+			'/.next/',
+			'next-env.d.ts'
+		]
 	},
 	// Only the Convex functions have unit tests. They run in an edge-like runtime, as in Convex.
 	test: {
@@ -25,7 +33,16 @@ export default defineConfig({
 		env: {
 			builtin: true
 		},
-		ignorePatterns: ['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'convex/_generated/**'],
+		ignorePatterns: [
+			'.next/**',
+			'out/**',
+			'build/**',
+			'next-env.d.ts',
+			'convex/_generated/**',
+			'**/*.generated.ts',
+			// shadcn/ui primitives, added and updated by `shadcn add`
+			'components/ui/**'
+		],
 		rules: {
 			'no-array-constructor': 'error',
 			'no-unused-expressions': 'error',
