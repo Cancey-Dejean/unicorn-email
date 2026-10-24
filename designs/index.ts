@@ -1,0 +1,17 @@
+// The design files rebuilt so far, by `<group>/<option>`. Add a group's files here and in
+// `built.ts` as they are rebuilt (issue 112, step 2); the registry lists every group and option,
+// built or not. Imported statically: the page that renders them is a Server Component, so the
+// browser only downloads the client components of the one design on screen.
+import type { ComponentType } from 'react';
+import ChosenDirection from './01-overall-direction/chosen';
+import WorkhorseInbox from './01-overall-direction/option-1';
+import EditorialFeed from './01-overall-direction/option-2';
+import ShowcaseInbox from './01-overall-direction/option-3';
+import type { builtDesigns } from './built';
+
+export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
+	'01-overall-direction/option-1': WorkhorseInbox,
+	'01-overall-direction/option-2': EditorialFeed,
+	'01-overall-direction/option-3': ShowcaseInbox,
+	'01-overall-direction/chosen': ChosenDirection
+};
