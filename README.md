@@ -54,6 +54,7 @@ vp check          # format (oxfmt), lint and type check (oxlint)
 vp test           # Convex unit tests (Vitest + convex-test)
 vp run build      # production build (next build)
 vp run test:e2e   # Playwright smoke tests against a production build
+vp run storybook  # Storybook on port 6006: composite components, a11y panel, light/dark toolbar
 ```
 
 The smoke tests sign in as the seeded people, so run `vp run seed` once first and keep Organizations switched off in the Clerk instance: with them on, a new user has to pick an organization before Clerk counts them as signed in. Run `bunx playwright install chromium` once for the browser. In CI the smoke job needs `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL` (a seeded dev deployment) as repository secrets; without them it is skipped.
