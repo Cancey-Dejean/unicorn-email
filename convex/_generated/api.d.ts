@@ -13,7 +13,6 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerk from "../lib/clerk.js";
 import type * as memberships from "../memberships.js";
 import type * as users from "../users.js";
-import type * as whoami from "../whoami.js";
 
 import type {
   ApiFromModules,
@@ -27,7 +26,6 @@ declare const fullApi: ApiFromModules<{
   "lib/clerk": typeof lib_clerk;
   memberships: typeof memberships;
   users: typeof users;
-  whoami: typeof whoami;
 }>;
 
 /**

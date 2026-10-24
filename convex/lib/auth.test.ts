@@ -188,6 +188,6 @@ test('every public function calls an authorization helper', () => {
 });
 
 test('the public-function check sees the files it should', () => {
-	expect(Object.keys(sources)).toContain('../whoami.ts');
+	expect(Object.keys(sources)).toContain('../users.ts');
 	expect(Object.keys(sources)).not.toContain('../lib/auth.test.ts');
 });

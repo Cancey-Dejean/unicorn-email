@@ -1,7 +1,5 @@
 import { SignIn } from '@clerk/nextjs';
 import type { Metadata } from 'next';
-import { authConfigured } from '@/lib/config';
-import { NotConfigured } from '../../not-configured';
 
 export const metadata: Metadata = { title: 'Sign in · Email Mark' };
 
@@ -10,5 +8,5 @@ export const metadata: Metadata = { title: 'Sign in · Email Mark' };
 export const instant = false;
 
 export default function SignInPage() {
-	return authConfigured ? <SignIn /> : <NotConfigured />;
+	return <SignIn />;
 }

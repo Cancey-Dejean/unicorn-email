@@ -100,8 +100,16 @@ export type Persona = keyof typeof personas;
 /** The icon sidebar from the `dashboard-01` block, with navigation for one persona. */
 export function AppSidebar({
 	persona = 'subscriber',
+	navMain,
+	footer,
 	...props
-}: React.ComponentProps<typeof Sidebar> & { persona?: Persona }) {
+}: React.ComponentProps<typeof Sidebar> & {
+	persona?: Persona;
+	/** Real navigation for the app. Replaces the persona's mock lists, which only /design shows. */
+	navMain?: NavItem[];
+	/** Replaces the placeholder user menu. */
+	footer?: React.ReactNode;
+}) {
 	const data = personas[persona];
 	return (
 		<Sidebar collapsible="icon" {...props}>
@@ -118,13 +126,17 @@ export function AppSidebar({
 				</SidebarMenu>
 			</SidebarHeader>
 			<SidebarContent>
-				<NavMain items={data.navMain} />
-				<NavDocuments label={data.listLabel} items={data.list} />
-				<NavSecondary items={data.navSecondary} className="mt-auto" />
+				{navMain ? (
+					<NavMain items={navMain} />
+				) : (
+					<>
+						<NavMain items={data.navMain} />
+						<NavDocuments label={data.listLabel} items={data.list} />
+						<NavSecondary items={data.navSecondary} className="mt-auto" />
+					</>
+				)}
 			</SidebarContent>
-			<SidebarFooter>
-				<NavUser user={user} />
-			</SidebarFooter>
+			<SidebarFooter>{footer ?? <NavUser user={user} />}</SidebarFooter>
 		</Sidebar>
 	);
 }

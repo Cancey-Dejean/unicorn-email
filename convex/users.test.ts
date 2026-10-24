@@ -211,3 +211,49 @@ describe('ensureUser', () => {
 		expect((error as ConvexError<{ code: string }>).data.code).toBe('UNAUTHENTICATED');
 	});
 });
+
+describe('access', () => {
+	async function withRoles() {
+		const { t, as } = setup();
+		await t.run(async (ctx) => {
+			const user = (clerkId: string) =>
+				ctx.db.insert('users', { tokenIdentifier: `${issuer}|${clerkId}`, clerkId });
+			const admin = await user('admin');
+			const designer = await user('designer');
+			await user('subscriber');
+			const publisherId = await ctx.db.insert('publishers', {
+				name: 'Alder & Oak',
+				slug: 'alder-oak',
+				status: 'approved',
+				category: 'Home',
+				description: 'Solid wood furniture.',
+				createdBy: designer
+			});
+			await ctx.db.insert('publisherMemberships', { publisherId, userId: designer, role: 'owner' });
+			await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+		});
+		return { t, as };
+	}
+
+	test.each([
+		['admin', { superAdmin: true, publisherMember: false }],
+		['designer', { superAdmin: false, publisherMember: true }],
+		['subscriber', { superAdmin: false, publisherMember: false }],
+		['not-synced-yet', { superAdmin: false, publisherMember: false }]
+	])('%s', async (clerkId, expected) => {
+		const { as } = await withRoles();
+		expect(await as(clerkId).query(api.users.access, {})).toEqual(expected);
+	});
+
+	test('ignores a role claimed in the token', async () => {
+		const { as } = await withRoles();
+		const result = await as('subscriber', { role: 'superadmin' }).query(api.users.access, {});
+		expect(result.superAdmin).toBe(false);
+	});
+
+	test('rejects a request without a token', async () => {
+		const { t } = await withRoles();
+		const error = await t.query(api.users.access, {}).catch((e: unknown) => e);
+		expect((error as ConvexError<{ code: string }>).data.code).toBe('UNAUTHENTICATED');
+	});
+});

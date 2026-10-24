@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
 	SidebarGroup,
 	SidebarGroupContent,
@@ -25,7 +26,12 @@ export function NavMain({ items }: { items: NavItem[] }) {
 				<SidebarMenu>
 					{items.map((item) => (
 						<SidebarMenuItem key={item.title}>
-							<SidebarMenuButton isActive={item.isActive} tooltip={item.title}>
+							<SidebarMenuButton
+								isActive={item.isActive}
+								tooltip={item.title}
+								// The /design prototype uses '#' placeholders; real routes render as links.
+								render={item.url === '#' ? undefined : <Link href={item.url} />}
+							>
 								{item.icon}
 								<span>{item.title}</span>
 							</SidebarMenuButton>

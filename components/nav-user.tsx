@@ -19,13 +19,15 @@ import {
 import { EllipsisVerticalIcon, CircleUserRoundIcon, BellIcon, LogOutIcon } from 'lucide-react';
 
 export function NavUser({
-	user
+	user,
+	onLogOut
 }: {
 	user: {
 		name: string;
 		email: string;
 		avatar: string;
 	};
+	onLogOut?: () => void;
 }) {
 	const { isMobile } = useSidebar();
 	const initials = user.name
@@ -81,7 +83,7 @@ export function NavUser({
 							</DropdownMenuItem>
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem>
+						<DropdownMenuItem onClick={onLogOut}>
 							<LogOutIcon />
 							Log out
 						</DropdownMenuItem>

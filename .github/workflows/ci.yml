@@ -34,6 +34,11 @@ jobs:
       - name: Convex tests
         run: vp test
 
-      # Runs without Clerk or Convex keys: the app falls back to "Sign-in is not configured yet".
+      # The keys are required, but the build never calls Clerk or Convex, so placeholders do.
+      # The publishable key is `pk_test_` plus base64 of a made-up Frontend API host.
       - name: Build
         run: vp run build
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_cGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
+          CLERK_SECRET_KEY: sk_test_placeholder
+          NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
