@@ -2,7 +2,7 @@
 
 Log of the design gate described in [PLAN.md](../PLAN.md#design-gate-applies-to-all-ui-work). One entry per screen group, added before that group is built in the app.
 
-For each screen group the agent researches Mobbin through the Mobbin MCP, builds three options in Svelte and shadcn-svelte under [`designs/`](../../designs/) (viewed at `/design` with `pnpm dev`), and the product owner picks one or a mix.
+For each screen group the agent researches Mobbin through the Mobbin MCP, builds three options in React and shadcn/ui under [`designs/`](../../designs/) (viewed at `/design` with `vp run dev`), and the product owner picks one or a mix.
 
 ## Entry template
 
@@ -10,11 +10,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:**
 - **Options:**
-  1. [`designs/<nn-screen-group>/option-1.svelte`](../../designs/) — one-line description
+  1. [`designs/<nn-screen-group>/option-1.tsx`](../../designs/) — one-line description
      - Mobbin: [App — screen](mobbin-url) — what was taken from it
-  2. [`designs/<nn-screen-group>/option-2.svelte`](../../designs/) — …
+  2. [`designs/<nn-screen-group>/option-2.tsx`](../../designs/) — …
      - Mobbin: [App — screen](mobbin-url) — …
-  3. [`designs/<nn-screen-group>/option-3.svelte`](../../designs/) — …
+  3. [`designs/<nn-screen-group>/option-3.tsx`](../../designs/) — …
      - Mobbin: [App — screen](mobbin-url) — …
 - **Pick:** (one option, or a mix such as "layout of 1, list rows of 2")
 - **Reason:**
@@ -25,30 +25,30 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:**
-  1. [`designs/01-overall-direction/option-1.svelte`](../../designs/01-overall-direction/option-1.svelte) — Workhorse inbox: neutral, dense, folder sidebar, one-line rows grouped by date, reading pane on the right
+  1. [`designs/01-overall-direction/option-1.tsx`](../../designs/01-overall-direction/option-1.tsx) — Workhorse inbox: neutral, dense, folder sidebar, one-line rows grouped by date, reading pane on the right
      - Mobbin: [Notion Mail — inbox with reading pane](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf) — three-region layout, single-line rows, slide-in reading pane
      - Mobbin: [Superhuman Mail — inbox](https://mobbin.com/screens/e0c1b181-0384-4e82-b424-397a5b7a10f2) — date-grouped list, sender column ahead of subject, low chrome
-  2. [`designs/01-overall-direction/option-2.svelte`](../../designs/01-overall-direction/option-2.svelte) — Editorial feed: warm paper tone, serif headlines, one centred column of roomy rows with thumbnails
+  2. [`designs/01-overall-direction/option-2.tsx`](../../designs/01-overall-direction/option-2.tsx) — Editorial feed: warm paper tone, serif headlines, one centred column of roomy rows with thumbnails
      - Mobbin: [Substack — subscriptions](https://mobbin.com/screens/a73e691c-0ab5-4bfd-b0b6-7e4323728b03) — slim sidebar, publication-first rows, thumbnail, unread dot, filter tabs
      - Mobbin: [Hashnode — reading history](https://mobbin.com/screens/5bb91bec-6f5a-40ab-a791-353c0c742fe3) — avatar line above the headline, bookmark on the row
-  3. [`designs/01-overall-direction/option-3.svelte`](../../designs/01-overall-direction/option-3.svelte) — Showcase inbox: dark canvas, image-led cards, opened promotion on a large rounded stage
+  3. [`designs/01-overall-direction/option-3.tsx`](../../designs/01-overall-direction/option-3.tsx) — Showcase inbox: dark canvas, image-led cards, opened promotion on a large rounded stage
      - Mobbin: [Givingli — inbox](https://mobbin.com/screens/17d1e6c9-66db-464a-bb1f-19b076c63b76) — icon-and-label rail, edge-to-edge pane, floating pill controls
      - Mobbin: [Matter — home](https://mobbin.com/screens/2214f7f4-9b62-422f-af70-66977abd72ea) — image-forward cards with overlaid titles
-- **Pick:** Option 1, with the icon sidebar of option 3. Built as: [`designs/01-overall-direction/chosen.svelte`](../../designs/01-overall-direction/chosen.svelte)
+- **Pick:** Option 1, with the icon sidebar of option 3. Built as: [`designs/01-overall-direction/chosen.tsx`](../../designs/01-overall-direction/chosen.tsx)
 - **Reason:** Owner's choice — the familiar, dense inbox of option 1, with option 3's narrow icon rail replacing the full text sidebar.
-- **Consequences of the mix:** built on the shadcn-svelte `dashboard-01` block, with its sidebar collapsed to icons by default. Collapsed, it shows icons with tooltips for Inbox, Unread, Favorites, Archive and Discover, with Subscriptions, Settings, Help and the account menu at the bottom; search and filters sit in the header. It can expand to the full sidebar, which brings back labels, counts and the publisher list.
+- **Consequences of the mix:** built on the shadcn/ui `dashboard-01` block, with its sidebar collapsed to icons by default. Collapsed, it shows icons with tooltips for Inbox, Unread, Favorites, Archive and Discover, with Subscriptions, Settings, Help and the account menu at the bottom; search and filters sit in the header. It can expand to the full sidebar, which brings back labels, counts and the publisher list.
 
 ### 02 — Inbox with folders, list and reading pane
 
 - **Date:** 2026-10-10
 - **Options:**
-  1. [`designs/02-inbox/option-1.svelte`](../../designs/02-inbox/option-1.svelte) — Compact rows with hover actions: one-line rows, star on every row, quick actions on hover, resizable reading pane
+  1. [`designs/02-inbox/option-1.tsx`](../../designs/02-inbox/option-1.tsx) — Compact rows with hover actions: one-line rows, star on every row, quick actions on hover, resizable reading pane
      - Mobbin: [Superhuman Mail — starred list](https://mobbin.com/screens/8df679bd-12c9-4357-ae31-9782d80ac83f) — one-line rows grouped by date; quick actions replace the date on hover
      - Mobbin: [Proton — inbox](https://mobbin.com/screens/a6838f9e-79d2-427c-bb4a-35e7e932d55c) — star toggle at the start of every row; filter chips above the list
-  2. [`designs/02-inbox/option-2.svelte`](../../designs/02-inbox/option-2.svelte) — Two-line cards with folder tabs: narrow column of avatar-led cards, most width to the promotion
+  2. [`designs/02-inbox/option-2.tsx`](../../designs/02-inbox/option-2.tsx) — Two-line cards with folder tabs: narrow column of avatar-led cards, most width to the promotion
      - Mobbin: [Front — inbox](https://mobbin.com/screens/a25fd5f3-a74a-4abc-b5f5-11b38cb684fa) — narrow column of two-line cards with tabs above, wide open message
      - Mobbin: [Cloaked — inbox](https://mobbin.com/screens/081f50d8-6969-47f6-9483-e94a95c3d3ef) — avatar-led cards grouped by day
-  3. [`designs/02-inbox/option-3.svelte`](../../designs/02-inbox/option-3.svelte) — Table with bulk actions, message in a sheet: full-width table with checkboxes; a promotion opens in a side sheet
+  3. [`designs/02-inbox/option-3.tsx`](../../designs/02-inbox/option-3.tsx) — Table with bulk actions, message in a sheet: full-width table with checkboxes; a promotion opens in a side sheet
      - Mobbin: [Pipedrive — mail](https://mobbin.com/screens/ef1079dc-0645-4bab-a9f4-eb26868e75b5) — full-width mail table with checkboxes and a bulk toolbar with a selected count
      - Mobbin: [Skiff — inbox](https://mobbin.com/screens/1c56a7f4-a30a-4398-9376-73f9b76cff43) — avatar and verified mark beside the sender, unread dot before the subject
 - **Pick:** Option 3, as built.
@@ -59,14 +59,14 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:**
-  1. [`designs/03-reader/option-1.svelte`](../../designs/03-reader/option-1.svelte) — Top bar reader: slim bar with back, publisher, actions and paging; promotion fills the rest; on phones the actions move to a bottom bar
+  1. [`designs/03-reader/option-1.tsx`](../../designs/03-reader/option-1.tsx) — Top bar reader: slim bar with back, publisher, actions and paging; promotion fills the rest; on phones the actions move to a bottom bar
      - Mobbin: [Substack — web reader](https://mobbin.com/screens/748e369a-1f0e-444f-a010-dd66dafd23bb) — slim bar with the way out on the left, publication, actions and previous / next
      - Mobbin: [Microsoft Outlook (iOS) — message](https://mobbin.com/screens/3502aa8b-f0ab-4d42-806a-b4aa94adfee7) — back at the top, message actions in a bottom bar
-  2. [`designs/03-reader/option-2.svelte`](../../designs/03-reader/option-2.svelte) — Edge to edge with floating controls: promotion owns the whole screen; back, actions and paging float above it
+  2. [`designs/03-reader/option-2.tsx`](../../designs/03-reader/option-2.tsx) — Edge to edge with floating controls: promotion owns the whole screen; back, actions and paging float above it
      - Mobbin: [Obvious — presentation](https://mobbin.com/screens/96f27d01-4ea9-47f4-bc24-559c3ae4e4da) — floating pill for previous, position and next
      - Mobbin: [Notion Mail (iOS) — message](https://mobbin.com/screens/59484aa7-87e2-4e90-bf30-306960344463) — circular floating back button, floating action pills
      - Mobbin: [Apple Mail (iOS) — message](https://mobbin.com/screens/523cc9d8-8627-4ca4-9fc0-8010e11dbfd1) — floating previous / next pair
-  3. [`designs/03-reader/option-3.svelte`](../../designs/03-reader/option-3.svelte) — Stage with a side rail: promotion as a centred page on a quiet canvas, actions in a rail beside it
+  3. [`designs/03-reader/option-3.tsx`](../../designs/03-reader/option-3.tsx) — Stage with a side rail: promotion as a centred page on a quiet canvas, actions in a rail beside it
      - Mobbin: [Mistral AI — document](https://mobbin.com/screens/bcb01f7b-a499-4958-8b20-db03ff2062c1) — centred page, close and title top left, tool rail at the right
      - Mobbin: [Matter — reader](https://mobbin.com/screens/93dc0dbd-a31c-4720-ae35-43112a852628) — icon-only actions in the margin
 - **Pick:** Option 1, as built.
@@ -76,21 +76,21 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Phones (below `md`):** a tap on a row skips the sheet and opens this reader directly.
   - **Same promotion everywhere:** sheet and reader render the same promotion through `PromotionFrame`.
   - **Back keeps the filter:** the open promotion and the current folder travel in the URL (`?id=`, `?folder=`), so Back to Inbox returns to the folder the reader came from and previous / next page within it.
-- **Left for the app build (Phase 3):** restoring the list's scroll position and returning keyboard focus to the originating row on Back. Both need real routes (`/inbox/[deliveryId]` and `/expand`) and SvelteKit snapshots; the designs here are separate pages with local state.
+- **Left for the app build (Phase 3):** restoring the list's scroll position and returning keyboard focus to the originating row on Back. Both need real routes (`/inbox/[deliveryId]` and `/expand`) and saved scroll state (Next.js App Router); the designs here are separate pages with local state.
 
 ### 04 — Search, filters, subscriptions and discover
 
 - **Date:** 2026-10-10
 - **Options:** each option covers all three surfaces (inbox search and filters, Subscriptions, Discover).
-  1. [`designs/04-search-subscriptions/option-1.svelte`](../../designs/04-search-subscriptions/option-1.svelte) — Filter chips, toggle list, card grid: search with removable filter chips; subscriptions as switches; discover as cards with a confirmation dialog
+  1. [`designs/04-search-subscriptions/option-1.tsx`](../../designs/04-search-subscriptions/option-1.tsx) — Filter chips, toggle list, card grid: search with removable filter chips; subscriptions as switches; discover as cards with a confirmation dialog
      - Mobbin: [Notion Mail — filtered inbox](https://mobbin.com/screens/6a74e906-9ac9-49ca-bc5b-a9f614532f3a) — active filters as removable chips above the list
      - Mobbin: [Amazon — email subscriptions](https://mobbin.com/screens/8039c073-9a1d-467f-87d7-2dfeee9a4754) — rows with frequency and an on / off switch
      - Mobbin: [Kit — discover creators](https://mobbin.com/screens/87858c1b-f700-4c71-b9d3-967410d553a3) — grid of cards with avatar, name and description
-  2. [`designs/04-search-subscriptions/option-2.svelte`](../../designs/04-search-subscriptions/option-2.svelte) — Command palette, table, featured banners: search in a ⌘K palette; subscriptions as a table with Unfollow; discover as artwork-led cards with consent inline
+  2. [`designs/04-search-subscriptions/option-2.tsx`](../../designs/04-search-subscriptions/option-2.tsx) — Command palette, table, featured banners: search in a ⌘K palette; subscriptions as a table with Unfollow; discover as artwork-led cards with consent inline
      - Mobbin: [Vapi — command palette](https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b) — palette with grouped results
      - Mobbin: [Proton — email subscriptions](https://mobbin.com/screens/cc534947-6feb-48d4-8128-bd982d353602) — one dense list with how often each sends
      - Mobbin: [Ghost — explore](https://mobbin.com/screens/4fec3d09-bcaf-430e-8a46-fe488ed2eb51) — large featured cards led by artwork
-  3. [`designs/04-search-subscriptions/option-3.svelte`](../../designs/04-search-subscriptions/option-3.svelte) — One publishers hub with profiles: one search field with a Promotions / Publishers toggle; following and suggested in one list with a profile beside it
+  3. [`designs/04-search-subscriptions/option-3.tsx`](../../designs/04-search-subscriptions/option-3.tsx) — One publishers hub with profiles: one search field with a Promotions / Publishers toggle; following and suggested in one list with a profile beside it
      - Mobbin: [Contra — discover](https://mobbin.com/screens/6f8b6384-bc09-46b6-b106-797bc7d433a0) — one wide search field with a scope toggle
      - Mobbin: [Front — search](https://mobbin.com/screens/c6ee2604-e9d3-4109-ab3f-3c1cfbc95a17) — list on the left, detail beside it
      - Mobbin: [Maze — email preferences](https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9) — preferences grouped under headings with explanations
@@ -99,7 +99,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **What this settles:**
   - **Search and filters** live above the inbox table: a search field, dashed filter buttons (Publisher, Unread), active filters as removable chips, Clear all, and a live result count. Search covers archived promotions too and labels them.
   - **Subscriptions** is a list of switches. Switching a publisher off unfollows immediately with no dialog; the row stays so it can be switched back on. The explanation of what unfollowing does sits above the list.
-  - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.svelte.ts`).
+  - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.ts`).
   - The Search / Subscriptions / Discover tabs in the design's header only stand in for the sidebar's Inbox, Subscriptions and Discover links.
 - **Consent wording to confirm before launch:** the follow text promises that nothing is sent to the subscriber's email address and that publishers never see who their followers are. Both follow from the plan (receive-only, aggregate-only audience) but are product promises and should be reviewed with the privacy policy in Phase 6.
 
@@ -108,18 +108,18 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Date:** 2026-10-10
 - **States covered:** empty inbox, empty folder, no search results, inbox loading, inbox error, reader loading, reader error, promotion removed. Wording is shared by every option (`designs/05-inbox-states/parts/states.ts`); the options differ only in presentation. Open a state directly with `?state=<key>`.
 - **Options:**
-  1. [`designs/05-inbox-states/option-1.svelte`](../../designs/05-inbox-states/option-1.svelte) — Icon, one line, one action: every state is a centred icon, title, one line of help and a single button
+  1. [`designs/05-inbox-states/option-1.tsx`](../../designs/05-inbox-states/option-1.tsx) — Icon, one line, one action: every state is a centred icon, title, one line of help and a single button
      - Mobbin: [Instagram — messages empty](https://mobbin.com/screens/a0e4ba1d-595a-4943-81d4-0e857fb4fa6e) — centred icon, short title, one line, one button
      - Mobbin: [Skiff — unable to load](https://mobbin.com/screens/f7e56d77-8f37-4741-8f7b-9fa1b2c0ddf4) — errors in the same layout with a quieter second action
-  2. [`designs/05-inbox-states/option-2.svelte`](../../designs/05-inbox-states/option-2.svelte) — Suggest the next step: each state puts its fix on screen
+  2. [`designs/05-inbox-states/option-2.tsx`](../../designs/05-inbox-states/option-2.tsx) — Suggest the next step: each state puts its fix on screen
      - Mobbin: [GoFundMe — no notifications](https://mobbin.com/screens/90bfbd85-1a4a-44a4-99f3-c3b32ea814d0) — empty state followed by a suggested list with Follow buttons
      - Mobbin: [Curater — not following anyone](https://mobbin.com/screens/c35ff1b5-2d0c-4504-ae84-1f954dbae662) — icon, title and explanation above suggestions
      - Mobbin: [PayPal — something went wrong](https://mobbin.com/screens/71044211-2f4a-4b72-a66f-867a5ea94b35) — error with a reference to quote
-  3. [`designs/05-inbox-states/option-3.svelte`](../../designs/05-inbox-states/option-3.svelte) — Stay in place: tabs and column headings stay; messages sit where rows would start; errors are a banner
+  3. [`designs/05-inbox-states/option-3.tsx`](../../designs/05-inbox-states/option-3.tsx) — Stay in place: tabs and column headings stay; messages sit where rows would start; errors are a banner
      - Mobbin: [Pin — no conversations](https://mobbin.com/screens/98cd8c88-3c85-4adc-9135-decb672479c9) — message top left where content starts
      - Mobbin: [Front — empty inbox](https://mobbin.com/screens/3d94bfd1-8132-4d90-94dc-7b3b05be77bb) — surrounding structure stays visible
      - Mobbin: [Typeform — something went wrong](https://mobbin.com/screens/5794c9e8-ca65-40a4-b2d3-8ed618245921) — left-aligned error with two ways forward
-- **Pick:** Option 1 as the base, with option 2's treatment for the empty inbox only. Built as: [`designs/05-inbox-states/chosen.svelte`](../../designs/05-inbox-states/chosen.svelte)
+- **Pick:** Option 1 as the base, with option 2's treatment for the empty inbox only. Built as: [`designs/05-inbox-states/chosen.tsx`](../../designs/05-inbox-states/chosen.tsx)
 - **Reason:** Owner's choice. The empty inbox is what every new subscriber sees first, so it gets the suggestions; the other states stay calm.
 - **Details of the mix:**
   - The empty inbox lists up to four suggested publishers with Follow buttons and a link to Discover. Follow opens the same confirmation dialog as Discover (04), so consent is stated here too. A followed publisher leaves the list.
@@ -131,23 +131,23 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:** each option covers the Dashboard, Promotions and Templates surfaces.
-  1. [`designs/06-studio-lists/option-1.svelte`](../../designs/06-studio-lists/option-1.svelte) — Stat cards and tables: the dashboard block's stat cards, then tables with status tabs
+  1. [`designs/06-studio-lists/option-1.tsx`](../../designs/06-studio-lists/option-1.tsx) — Stat cards and tables: the dashboard block's stat cards, then tables with status tabs
      - Mobbin: [HubSpot — marketing email](https://mobbin.com/screens/7fe0cf1e-1fce-4f85-91d2-682df359ca83) — status tabs across the top of the table, search beneath
      - Mobbin: [Outseta — email broadcasts](https://mobbin.com/screens/804d7517-45f2-4592-b486-b73f3c919817) — plain table with a status badge column
-  2. [`designs/06-studio-lists/option-2.svelte`](../../designs/06-studio-lists/option-2.svelte) — Pipeline board and template gallery: one column per status; templates as a thumbnail grid
+  2. [`designs/06-studio-lists/option-2.tsx`](../../designs/06-studio-lists/option-2.tsx) — Pipeline board and template gallery: one column per status; templates as a thumbnail grid
      - Mobbin: [Strut — board](https://mobbin.com/screens/7696b0fd-e7eb-490d-9027-85ea7b6d522f) — one column per stage with a count
      - Mobbin: [Buffer — ideas board](https://mobbin.com/screens/ce57e680-83b0-4808-9a98-10bf5fc89490) — cards led by a preview
      - Mobbin: [HoneyBook — my templates](https://mobbin.com/screens/6a7d2011-d1bc-4e81-aecb-42bf77c4d34a) — thumbnail grid with a menu under each
-  3. [`designs/06-studio-lists/option-3.svelte`](../../designs/06-studio-lists/option-3.svelte) — What needs you, then everything else: lists grouped by urgency with the next step on every row
+  3. [`designs/06-studio-lists/option-3.tsx`](../../designs/06-studio-lists/option-3.tsx) — What needs you, then everything else: lists grouped by urgency with the next step on every row
      - Mobbin: [Customer.io — campaigns](https://mobbin.com/screens/9961305a-c801-43f8-8917-1f2ce43923a2) — each row states its next step
      - Mobbin: [Eventbrite — email campaigns](https://mobbin.com/screens/34fb18b7-439b-4329-bab0-a7044bc68fa1) — summary strip above rows with thumbnails
      - Mobbin: [Kit — choose your template](https://mobbin.com/screens/5a10bd07-3ec4-453c-b116-ca44f915d63e) — large preview with two clear buttons
-- **Pick:** a mix — option 3's dashboard, option 1's Promotions table, option 2's Templates gallery. Built as: [`designs/06-studio-lists/chosen.svelte`](../../designs/06-studio-lists/chosen.svelte)
+- **Pick:** a mix — option 3's dashboard, option 1's Promotions table, option 2's Templates gallery. Built as: [`designs/06-studio-lists/chosen.tsx`](../../designs/06-studio-lists/chosen.tsx)
 - **Reason:** Owner's choice. Urgency on the dashboard, density in the promotions list, and looks for templates.
 - **What this settles:**
   - **Dashboard** has three lists: Needs you (failed, paused), Going out (publishing, scheduled), Pick up where you left off (drafts). Published promotions are not on the dashboard; a link leads to the full list. No stat cards or charts.
-  - **Every status has one primary action**, shown as the row's button: Edit, Reschedule, Pause, View results, Resume, Fix and retry (`primaryAction` in `parts/promotion-actions.svelte`).
-  - **Status is always an icon and a word**, never colour alone (`parts/status-badge.svelte`).
+  - **Every status has one primary action**, shown as the row's button: Edit, Reschedule, Pause, View results, Resume, Fix and retry (`primaryAction` in `parts/promotion-actions.tsx`).
+  - **Status is always an icon and a word**, never colour alone (`parts/status-badge.tsx`).
   - **Promotions** is one table with a tab per status and search.
   - **Templates** is a gallery; Duplicate lives in each card's menu rather than as a visible button.
   - **Template thumbnails are live**: the real template rendered through `PromotionFrame` and scaled down.
@@ -158,17 +158,17 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:** all four share one set of working parts (a CodeMirror editor, live preview through `PromotionFrame`, checks computed from the draft, details, revision history, autosave status, edit-conflict banner) and differ in layout.
-  1. [`designs/07-studio-editor/option-1.svelte`](../../designs/07-studio-editor/option-1.svelte) — Side by side, checks in a bottom panel
+  1. [`designs/07-studio-editor/option-1.tsx`](../../designs/07-studio-editor/option-1.tsx) — Side by side, checks in a bottom panel
      - Mobbin: [Codecademy — workspace](https://mobbin.com/screens/e2b573e0-cea5-439f-9c34-33a811e05340) — file tabs above the code, rendered page on the right
      - Mobbin: [Customer.io — message editor](https://mobbin.com/screens/3dee539c-7dd1-454f-a48a-01b54af3ef03) — last saved beside the name; a control in the bar opens the problems
-  2. [`designs/07-studio-editor/option-2.svelte`](../../designs/07-studio-editor/option-2.svelte) — Code, preview and an inspector
+  2. [`designs/07-studio-editor/option-2.tsx`](../../designs/07-studio-editor/option-2.tsx) — Code, preview and an inspector
      - Mobbin: [AutoSend — template editor](https://mobbin.com/screens/d2d09f6f-8c93-4ee3-a969-a77f8733ec50) — properties column down the right edge
      - Mobbin: [Base44 — code and preview](https://mobbin.com/screens/d632edff-b5fd-4be3-ab76-0d5f61721f5b) — two titled panes with their own toolbars
-  3. [`designs/07-studio-editor/option-3.svelte`](../../designs/07-studio-editor/option-3.svelte) — One thing at a time, checks at publish
+  3. [`designs/07-studio-editor/option-3.tsx`](../../designs/07-studio-editor/option-3.tsx) — One thing at a time, checks at publish
      - Mobbin: [Bolt.new — workspace](https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28) — Code / Preview switch
      - Mobbin: [Klaviyo — template editor](https://mobbin.com/screens/f7e23172-ac84-4f27-9370-c0631b683457) — device toggle centred above the preview
      - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — Publish opens a panel with the scan result
-  4. [`designs/07-studio-editor/option-4.svelte`](../../designs/07-studio-editor/option-4.svelte) — Clean canvas: one slim bar, the code, and a large rounded preview; subject, preheader and checks in the Publish panel. Added after the owner's feedback on options 1–3.
+  4. [`designs/07-studio-editor/option-4.tsx`](../../designs/07-studio-editor/option-4.tsx) — Clean canvas: one slim bar, the code, and a large rounded preview; subject, preheader and checks in the Publish panel. Added after the owner's feedback on options 1–3.
      - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — one slim bar, a pill of view toggles, a rounded preview canvas, and a Publish panel with the scan result
      - Mobbin: [Bolt.new — workspace](https://mobbin.com/screens/c69383d1-1eab-438b-b9aa-a36dff219c28) — Code and Preview as toggles
 - **Pick:** Option 4, as built.
@@ -189,15 +189,15 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:** all three share the same steps and wording (`designs/08-studio-publish/parts/`) and differ in where publishing happens. Open any point with `?stage=<setup|confirm|scheduled|publishing|published|paused|failed>`.
-  1. [`designs/08-studio-publish/option-1.svelte`](../../designs/08-studio-publish/option-1.svelte) — One dialog over the editor: when, who, confirm, then status in the same place
+  1. [`designs/08-studio-publish/option-1.tsx`](../../designs/08-studio-publish/option-1.tsx) — One dialog over the editor: when, who, confirm, then status in the same place
      - Mobbin: [Klaviyo — schedule or send](https://mobbin.com/screens/48b842e4-bad4-4daf-ab38-9262a5cdaa61) — one dialog with the two choices as cards
      - Mobbin: [Eventbrite — send confirmation](https://mobbin.com/screens/c659ef6e-f76b-4dfc-8f07-34b10072b6e8) — one sentence stating how many people get it
      - Mobbin: [Posh — sending](https://mobbin.com/screens/d759b037-9cd4-4846-ac37-8c3e5b739297) — progress in the same surface; you may leave
-  2. [`designs/08-studio-publish/option-2.svelte`](../../designs/08-studio-publish/option-2.svelte) — One short page: who gets it, when, one button; then the page becomes the status
+  2. [`designs/08-studio-publish/option-2.tsx`](../../designs/08-studio-publish/option-2.tsx) — One short page: who gets it, when, one button; then the page becomes the status
      - Mobbin: [Mailchimp — send time](https://mobbin.com/screens/21b6b0ef-7496-4013-ab72-6d7bfea352b5) — plainly-titled sections with the preview beside
      - Mobbin: [Customer.io — review](https://mobbin.com/screens/1bf2ba3d-44c9-4580-b59e-ced6656114ba) — review reads top to bottom
      - Mobbin: [Podia — sending](https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2) — one status card with the count sent
-  3. [`designs/08-studio-publish/option-3.svelte`](../../designs/08-studio-publish/option-3.svelte) — Stay in the editor: the Publish panel carries on through when, confirm and status
+  3. [`designs/08-studio-publish/option-3.tsx`](../../designs/08-studio-publish/option-3.tsx) — Stay in the editor: the Publish panel carries on through when, confirm and status
      - Mobbin: [Lovable — publish panel](https://mobbin.com/screens/ffab5d4d-65c1-420f-befc-05fd2e9bb2de) — everything about publishing in the panel under the button
      - Mobbin: [Wix — campaign queued](https://mobbin.com/screens/b778c7a8-0471-432c-b25e-8cdf0d10576d) — a short plain message once queued
      - Mobbin: [Podia — sending](https://mobbin.com/screens/6549a154-7e9b-415f-a86f-caedaa9cb0b2) — sent count as x of y beside the status
@@ -215,16 +215,16 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 
 - **Date:** 2026-10-10
 - **Options:** all three share the same behaviour (`designs/09-admin/parts/`) and differ in how the admin gets around. Open the confirmation directly with `?confirm=<suspend|remove>`.
-  1. [`designs/09-admin/option-1.svelte`](../../designs/09-admin/option-1.svelte) — Three plain tables: publishers, promotions and the audit log, each row ending in its one action
+  1. [`designs/09-admin/option-1.tsx`](../../designs/09-admin/option-1.tsx) — Three plain tables: publishers, promotions and the audit log, each row ending in its one action
      - Mobbin: [Clerk — organization members](https://mobbin.com/screens/2e057059-0646-43b4-996c-75766cc0fd85) — a bare table of avatar-and-name rows with the control at the end of each
      - Mobbin: [Docusign — users](https://mobbin.com/screens/37a797e3-7d53-4362-9be0-5bc44b245773) — status badge column and one action button per row
      - Mobbin: [PlanetScale — audit log](https://mobbin.com/screens/8af442b9-2a21-43a6-a2b5-5b2ff3fbc79d) — read-only table of who, a plain sentence, and when
      - Mobbin: [Lindy — delete account](https://mobbin.com/screens/44734cf5-29c5-4667-b1da-a3a3b70bef93) — destructive dialog that says what happens and asks for a reason from a list
-  2. [`designs/09-admin/option-2.svelte`](../../designs/09-admin/option-2.svelte) — One publisher at a time: publishers down the left, waiting ones first; the chosen one beside it with its action, promotions and history
+  2. [`designs/09-admin/option-2.tsx`](../../designs/09-admin/option-2.tsx) — One publisher at a time: publishers down the left, waiting ones first; the chosen one beside it with its action, promotions and history
      - Mobbin: [Reddit — mod queue](https://mobbin.com/screens/ef1ae11f-e221-43cf-84d4-a723ad7ae8c0) — queue on the left, the chosen item beside it with Approve at its top
      - Mobbin: [Stripe — events](https://mobbin.com/screens/5423e185-8374-4b6c-a4a0-2d3ae9adc1d0) — quiet one-line rows under small headings, details on the right
      - Mobbin: [Reddit — removal reason](https://mobbin.com/screens/eea4f845-25fa-4742-a7b8-a17679e18719) — removal asks for a reason from a list plus a note, and says it is logged
-  3. [`designs/09-admin/option-3.svelte`](../../designs/09-admin/option-3.svelte) — The log is the page: who is waiting, then the audit log by day; anything else found by name in a palette
+  3. [`designs/09-admin/option-3.tsx`](../../designs/09-admin/option-3.tsx) — The log is the page: who is waiting, then the audit log by day; anything else found by name in a palette
      - Mobbin: [Toggl Track — audit log](https://mobbin.com/screens/2deef352-1f6b-4757-a4c9-dcce106b0e6a) — log grouped under day headings
      - Mobbin: [7shifts — activity log](https://mobbin.com/screens/8b845427-b403-4eb7-87c9-aa771a00d378) — each event as one sentence, person first
      - Mobbin: [Vapi — command palette](https://mobbin.com/screens/593d7acd-2e16-4365-bcd6-02ce52f48f3b) — palette with grouped results
@@ -233,11 +233,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Reason:** Owner's choice.
 - **What this settles:**
   - **Publishers is the admin's home.** The list is grouped into Waiting for approval and Everyone else; a suspended publisher carries an icon. On phones the list and the publisher take turns.
-  - **Each status has one action:** Approve (waiting), Suspend (approved), Reinstate (suspended); Take down or Restore on each promotion (`parts/subject-action.svelte`).
-  - **Suspend and Take down need a reason.** One dialog states what happens, and its button stays disabled until a reason is chosen; "Other" also needs a note (`parts/reason-dialog.svelte`). Approve, Reinstate and Restore happen at once.
+  - **Each status has one action:** Approve (waiting), Suspend (approved), Reinstate (suspended); Take down or Restore on each promotion (`parts/subject-action.tsx`).
+  - **Suspend and Take down need a reason.** One dialog states what happens, and its button stays disabled until a reason is chosen; "Other" also needs a note (`parts/reason-dialog.tsx`). Approve, Reinstate and Restore happen at once.
   - **Promotions are reached through their publisher.** A promotion opens in a side sheet, rendered through `PromotionFrame` as subscribers see it, with its action beside it.
   - **The audit log is read-only** and one click away in a sheet; each publisher also shows its own history. Every action writes a line with who, what, the reason and when.
-  - Status is always an icon and a word (`parts/admin-badge.svelte`).
+  - Status is always an icon and a word (`parts/admin-badge.tsx`).
 - **Sidebar:** `AppSidebar` takes `persona="admin"` with Publishers, Promotions and Audit log. With this pick there is no separate Promotions page; whether the sidebar keeps that link is decided when the admin is built (Phase 6).
 - **Not in the issue, shown in the mock:** report counts on promotions, anticipating the subscriber report action in Phase 6.
 
@@ -246,23 +246,23 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Date:** 2026-10-10
 - **Screens covered:** sign in, sign up, persona choice, publisher application, application sent. All three options share the same parts and wording (`designs/10-auth-onboarding/parts/`) and differ in the page around them. Open a screen directly with `?stage=<sign-in|sign-up|persona|apply|submitted>`.
 - **Options:**
-  1. [`designs/10-auth-onboarding/option-1.svelte`](../../designs/10-auth-onboarding/option-1.svelte) — Centred and bare: one narrow centred column on a plain page
+  1. [`designs/10-auth-onboarding/option-1.tsx`](../../designs/10-auth-onboarding/option-1.tsx) — Centred and bare: one narrow centred column on a plain page
      - Mobbin: [ElevenLabs — sign in](https://mobbin.com/screens/454f212d-aaac-4307-b45e-df8ca4eb6248) — the name at the top of an empty page, the form alone in the middle
      - Mobbin: [Perplexity — how do you want to use it](https://mobbin.com/screens/be77de08-7011-42a4-914f-00a1368ec9c5) — the usage question as stacked rows
      - Mobbin: [Cake Equity — company details](https://mobbin.com/screens/e204e355-3374-4e66-92dc-cb3fc99af132) — a short single-column form under a plain centred heading
-  2. [`designs/10-auth-onboarding/option-2.svelte`](../../designs/10-auth-onboarding/option-2.svelte) — Split, with a promotion beside it: the form in the left half, a real promotion in the right
+  2. [`designs/10-auth-onboarding/option-2.tsx`](../../designs/10-auth-onboarding/option-2.tsx) — Split, with a promotion beside it: the form in the left half, a real promotion in the right
      - Mobbin: [Clay — sign up](https://mobbin.com/screens/c8a7c270-676e-4cbd-9fb8-3e96a01022f5) — form in the left half, the product itself in the right
      - Mobbin: [fal — welcome](https://mobbin.com/screens/6b2cc39b-b142-4589-b277-1583b445f8f1) — the split carries on into the usage question, as two cards
      - Mobbin: [Wix — contact info](https://mobbin.com/screens/36826f7f-bb98-4373-a099-255e01825973) — a numbered "how it works" beside the form
-  3. [`designs/10-auth-onboarding/option-3.svelte`](../../designs/10-auth-onboarding/option-3.svelte) — One card on a quiet canvas: a muted page, the name above, one card in the middle
+  3. [`designs/10-auth-onboarding/option-3.tsx`](../../designs/10-auth-onboarding/option-3.tsx) — One card on a quiet canvas: a muted page, the name above, one card in the middle
      - Mobbin: [Visual Electric — log in](https://mobbin.com/screens/0dec82db-ab7f-4b50-b93e-ad24079f09ff) — a tinted page with the name above a single card
      - Mobbin: [Descript — what are you using it for](https://mobbin.com/screens/e36ff833-6f54-4fe6-8bb7-079993327eae) — choices as cards side by side, icon above the title
      - Mobbin: [Grammarly — about yourself](https://mobbin.com/screens/965e4e5e-731a-4408-9e18-9ff0df5ae986) — "Step 1 of 2" with a small bar
 - **Pick:** Option 3, as built.
 - **Reason:** Owner's choice.
 - **What this settles:**
-  - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Email Mark name above one centred card. It starts from the layout of the shadcn-svelte `login-03` block, built by hand.
-  - **Clerk's component sits straight on the canvas**, not inside another card, since it brings its own. The design uses a stand-in (`parts/clerk-stand-in.svelte`) sized like Clerk's card: 25rem at most and shrinking with its container. Every screen fits a 320px-wide phone without horizontal scrolling.
+  - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Email Mark name above one centred card. It starts from the layout of the shadcn/ui `login-03` block, built by hand.
+  - **Clerk's component sits straight on the canvas**, not inside another card, since it brings its own. The design uses a stand-in (`parts/clerk-stand-in.tsx`) sized like Clerk's card: 25rem at most and shrinking with its container. Every screen fits a 320px-wide phone without horizontal scrolling.
   - **Persona choice comes after the first sign-in:** Read promotions or Publish promotions, as two toggle buttons. Choosing to read ends onboarding; choosing to publish goes on to the application. Publishers get an inbox too, and applying later stays possible.
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).

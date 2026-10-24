@@ -1,5 +1,5 @@
 // Mock content for design work. Not used by the app.
-import type { PromotionSource } from '$lib/promotion-document.js';
+import type { PromotionSource } from '@/lib/promotion-document';
 import autumnTableCss from './promotions/autumn-table.compiled.css?raw';
 import autumnTableHtml from './promotions/autumn-table.html?raw';
 import coastTrailCss from './promotions/coast-trail.css?raw';
