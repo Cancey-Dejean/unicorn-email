@@ -7,6 +7,7 @@ import { query } from './_generated/server';
 export const get = query({
 	args: {},
 	handler: async (ctx) => {
+		// auth: public — reports what Convex sees, including no identity at all.
 		const identity = await ctx.auth.getUserIdentity();
 		if (identity === null) return null;
 		return {
