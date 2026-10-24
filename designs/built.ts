@@ -10,7 +10,10 @@ export const builtDesigns = [
 	'02-inbox/option-3',
 	'03-reader/option-1',
 	'03-reader/option-2',
-	'03-reader/option-3'
+	'03-reader/option-3',
+	'04-search-subscriptions/option-1',
+	'04-search-subscriptions/option-2',
+	'04-search-subscriptions/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>
