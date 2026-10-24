@@ -19,7 +19,10 @@ export const seedPeople = {
 
 export type SeedPerson = keyof typeof seedPeople;
 
-/** Two approved publishers from the design mock data, each with one designer as owner. */
+/**
+ * The approved publishers from the design mock data. Two have a designer as owner; the rest
+ * have no members (the admin applied for them), so the designer personas stay unrelated.
+ */
 export const seedPublishers = [
 	{
 		slug: 'alder-oak',
@@ -36,5 +39,136 @@ export const seedPublishers = [
 		description: 'Single-origin coffee roasted weekly, with first access for followers.',
 		cadence: 'Weekly',
 		owner: 'northwindDesigner'
+	},
+	{
+		slug: 'lumen-running',
+		name: 'Lumen Running',
+		category: 'Sport',
+		description: 'Road and trail running shoes with a 30-day road test.',
+		cadence: 'A few times a month'
+	},
+	{
+		slug: 'field-notes-press',
+		name: 'Field Notes Press',
+		category: 'Books',
+		description: 'An independent press publishing essays, nature writing and fiction.',
+		cadence: 'Monthly'
+	},
+	{
+		slug: 'kiln-ceramics',
+		name: 'Kiln Ceramics',
+		category: 'Home',
+		description: 'Hand-thrown tableware from a four-person studio.',
+		cadence: 'Occasionally'
+	},
+	{
+		slug: 'tidewater-outdoors',
+		name: 'Tidewater Outdoors',
+		category: 'Outdoors',
+		description: 'Guided coastal walks and the kit our guides actually carry.',
+		cadence: 'Twice a month'
 	}
-] as const satisfies ReadonlyArray<{ owner: SeedPerson } & Record<string, string>>;
+] as const satisfies ReadonlyArray<{ owner?: SeedPerson } & Record<string, string>>;
+
+type SeedPublisher = (typeof seedPublishers)[number]['slug'];
+
+/**
+ * One promotion per publisher, as in the design mock data. `source` names the reviewed HTML
+ * and CSS in `designs/mock/promotions/sources.generated.ts` (issue 40).
+ */
+export const seedPromotions = [
+	{
+		source: 'autumn-table',
+		publisher: 'alder-oak',
+		title: 'The Autumn Table: 20% off solid oak dining',
+		preheader: 'Six new pieces, made to order and delivered before the holidays.'
+	},
+	{
+		source: 'guji',
+		publisher: 'northwind-coffee',
+		title: 'New harvest: Ethiopia Guji is back',
+		preheader: 'Bright, floral and limited to 400 bags. Subscribers get first pour.'
+	},
+	{
+		source: 'stride-4',
+		publisher: 'lumen-running',
+		title: 'Meet the Stride 4',
+		preheader: 'Lighter foam, wider toe box, same 30-day road test.'
+	},
+	{
+		source: 'reading-list',
+		publisher: 'field-notes-press',
+		title: 'Winter reading list, chosen by our editors',
+		preheader: 'Twelve books for long evenings, plus free shipping this week.'
+	},
+	{
+		source: 'seconds-sale',
+		publisher: 'kiln-ceramics',
+		title: 'Studio seconds sale opens Friday',
+		preheader: 'Small flaws, big savings. Mugs, bowls and planters from $12.'
+	},
+	{
+		source: 'coast-trail',
+		publisher: 'tidewater-outdoors',
+		title: 'Pack list: three days on the coast trail',
+		preheader: 'What our guides carry, and what they leave at home.'
+	}
+] as const satisfies ReadonlyArray<{ publisher: SeedPublisher } & Record<string, string>>;
+
+type SeedSubscriber = 'subscriberOne' | 'subscriberTwo';
+
+/**
+ * Who follows whom. `unfollowed` subscriptions are revoked after the sends below, so the
+ * subscriber keeps what they received before unfollowing.
+ */
+export const seedSubscriptions: Record<
+	SeedSubscriber,
+	ReadonlyArray<{ publisher: SeedPublisher; unfollowed?: true }>
+> = {
+	subscriberOne: seedPublishers.map((p) => ({ publisher: p.slug })),
+	subscriberTwo: [
+		{ publisher: 'alder-oak' },
+		{ publisher: 'northwind-coffee' },
+		{ publisher: 'tidewater-outdoors', unfollowed: true }
+	]
+};
+
+type DeliveryState = { read?: true; favorite?: true; archived?: true };
+
+/**
+ * Each send is one campaign of a promotion, `hoursAgo` before the seed runs, with each
+ * recipient's state. Subscriber one's inbox matches the design mock data, across every folder.
+ */
+export const seedSends: ReadonlyArray<{
+	promotion: (typeof seedPromotions)[number]['source'];
+	hoursAgo: number;
+	to: Partial<Record<SeedSubscriber, DeliveryState>>;
+}> = [
+	{ promotion: 'autumn-table', hoursAgo: 2, to: { subscriberOne: {}, subscriberTwo: {} } },
+	{ promotion: 'guji', hoursAgo: 4, to: { subscriberOne: { favorite: true } } },
+	{ promotion: 'stride-4', hoursAgo: 26, to: { subscriberOne: { read: true } } },
+	{ promotion: 'reading-list', hoursAgo: 30, to: { subscriberOne: {} } },
+	{
+		promotion: 'seconds-sale',
+		hoursAgo: 4 * 24,
+		to: { subscriberOne: { read: true, favorite: true } }
+	},
+	{
+		promotion: 'coast-trail',
+		hoursAgo: 5 * 24,
+		to: { subscriberOne: { read: true }, subscriberTwo: { read: true, favorite: true } }
+	},
+	{
+		promotion: 'guji',
+		hoursAgo: 42 * 24,
+		to: {
+			subscriberOne: { read: true, favorite: true, archived: true },
+			subscriberTwo: { read: true, archived: true }
+		}
+	},
+	{
+		promotion: 'seconds-sale',
+		hoursAgo: 51 * 24,
+		to: { subscriberOne: { read: true, archived: true } }
+	}
+];

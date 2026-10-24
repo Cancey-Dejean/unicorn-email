@@ -20,7 +20,13 @@ function setup() {
 			users: (await ctx.db.query('users').collect()).length,
 			publishers: (await ctx.db.query('publishers').collect()).length,
 			memberships: (await ctx.db.query('publisherMemberships').collect()).length,
-			platformRoles: (await ctx.db.query('platformRoles').collect()).length
+			platformRoles: (await ctx.db.query('platformRoles').collect()).length,
+			subscriptions: (await ctx.db.query('subscriptions').collect()).length,
+			promotions: (await ctx.db.query('promotions').collect()).length,
+			revisions: (await ctx.db.query('publicationRevisions').collect()).length,
+			artifacts: (await ctx.db.query('renderArtifacts').collect()).length,
+			campaigns: (await ctx.db.query('campaigns').collect()).length,
+			deliveries: (await ctx.db.query('inboxDeliveries').collect()).length
 		}));
 	/** `t` signed in as this seed person. */
 	const as = (key: SeedPerson) =>
@@ -32,12 +38,23 @@ function setup() {
 	return { t, counts, as };
 }
 
-test('seeds one admin, two publishers with a designer each, and two subscribers', async () => {
+test('seeds one admin, six publishers, two with a designer each, and two subscribers', async () => {
 	const { t, counts, as } = setup();
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
-	expect(await counts()).toEqual({ users: 5, publishers: 2, memberships: 2, platformRoles: 1 });
+	expect(await counts()).toEqual({
+		users: 5,
+		publishers: 6,
+		memberships: 2,
+		platformRoles: 1,
+		subscriptions: 9,
+		promotions: 6,
+		revisions: 6,
+		artifacts: 6,
+		campaigns: 8,
+		deliveries: 11
+	});
 	expect(await as('admin').query(api.users.access, {})).toEqual({
 		superAdmin: true,
 		publisherMember: false
@@ -73,4 +90,100 @@ test('keeps a user the Clerk webhook already created', async () => {
 	await t.mutation(internal.seed.run, { clerkIds });
 
 	expect((await counts()).users).toBe(5);
+});
+
+/** Titles in one of the caller's folders, newest first. */
+async function folder(
+	client: ReturnType<ReturnType<typeof setup>['as']>,
+	name: 'inbox' | 'unread' | 'favorites' | 'archive'
+) {
+	const { page } = await client.query(api.inbox.list, {
+		folder: name,
+		paginationOpts: { numItems: 50, cursor: null }
+	});
+	return page.map((d) => d.title);
+}
+
+test('subscriber one has the design mock inbox, with something in every folder', async () => {
+	const { t, as } = setup();
+	await t.mutation(internal.seed.run, { clerkIds });
+	const subscriber = as('subscriberOne');
+
+	expect(await folder(subscriber, 'inbox')).toEqual([
+		'The Autumn Table: 20% off solid oak dining',
+		'New harvest: Ethiopia Guji is back',
+		'Meet the Stride 4',
+		'Winter reading list, chosen by our editors',
+		'Studio seconds sale opens Friday',
+		'Pack list: three days on the coast trail'
+	]);
+	expect(await folder(subscriber, 'unread')).toEqual([
+		'The Autumn Table: 20% off solid oak dining',
+		'New harvest: Ethiopia Guji is back',
+		'Winter reading list, chosen by our editors'
+	]);
+	expect(await folder(subscriber, 'favorites')).toEqual([
+		'New harvest: Ethiopia Guji is back',
+		'Studio seconds sale opens Friday',
+		'New harvest: Ethiopia Guji is back'
+	]);
+	expect(await folder(subscriber, 'archive')).toEqual([
+		'New harvest: Ethiopia Guji is back',
+		'Studio seconds sale opens Friday'
+	]);
+});
+
+test('every seeded delivery opens with its reviewed content', async () => {
+	const { t, as } = setup();
+	await t.mutation(internal.seed.run, { clerkIds });
+	const subscriber = as('subscriberOne');
+	const { page } = await subscriber.query(api.inbox.list, {
+		folder: 'inbox',
+		paginationOpts: { numItems: 50, cursor: null }
+	});
+
+	for (const { _id } of page) {
+		const reader = await subscriber.query(api.inbox.get, { deliveryId: _id });
+		expect(reader?.html).toMatch(/<main|<article|<div/);
+		expect(reader?.css.length).toBeGreaterThan(0);
+	}
+});
+
+test('subscriber two keeps what an unfollowed publisher sent before', async () => {
+	const { t, as } = setup();
+	await t.mutation(internal.seed.run, { clerkIds });
+
+	expect(await folder(as('subscriberTwo'), 'favorites')).toEqual([
+		'Pack list: three days on the coast trail'
+	]);
+	const tidewater = await t.run(async (ctx) => {
+		const publisher = await ctx.db
+			.query('publishers')
+			.withIndex('by_slug', (q) => q.eq('slug', 'tidewater-outdoors'))
+			.unique();
+		return await ctx.db
+			.query('subscriptions')
+			.withIndex('by_publisher_revoked', (q) => q.eq('publisherId', publisher!._id))
+			.collect();
+	});
+	// Subscriber one still follows; subscriber two's follow is revoked.
+	expect(tidewater.filter((s) => s.revokedAt === undefined)).toHaveLength(1);
+	expect(tidewater.filter((s) => s.revokedAt !== undefined)).toHaveLength(1);
+});
+
+test('seeding again keeps what a tester changed in the inbox', async () => {
+	const { t, as } = setup();
+	await t.mutation(internal.seed.run, { clerkIds });
+	const subscriber = as('subscriberOne');
+	const [first] = (
+		await subscriber.query(api.inbox.list, {
+			folder: 'unread',
+			paginationOpts: { numItems: 1, cursor: null }
+		})
+	).page;
+	await subscriber.mutation(api.inbox.update, { deliveryIds: [first._id], read: true });
+
+	await t.mutation(internal.seed.run, { clerkIds });
+
+	expect(await folder(subscriber, 'unread')).not.toContain(first.title);
 });

@@ -1,8 +1,19 @@
 import { v } from 'convex/values';
+import { sources } from '../designs/mock/promotions/sources.generated';
 import type { Id } from './_generated/dataModel';
-import { internalMutation } from './_generated/server';
-import { seedPeople, seedPublishers, type SeedPerson } from './lib/seedData';
+import { internalMutation, type MutationCtx } from './_generated/server';
+import { deliver } from './deliveries';
+import {
+	seedPeople,
+	seedPromotions,
+	seedPublishers,
+	seedSends,
+	seedSubscriptions,
+	type SeedPerson
+} from './lib/seedData';
 import { addMembership } from './memberships';
+import { publishRevision, storeArtifact } from './promotions';
+import { recordConsent } from './subscriptions';
 import { upsertClerkUser } from './users';
 
 /** The Clerk user ID of each seed person. */
@@ -15,7 +26,8 @@ const clerkIds = v.object({
 } satisfies Record<SeedPerson, unknown>);
 
 /**
- * Writes the seed people, publishers, memberships and the SuperAdmin role (issue 34). Run it
+ * Writes the seed people, publishers, memberships and the SuperAdmin role (issue 34), and the
+ * subscribers' follows, promotions and inbox deliveries (issue 40). Run it
  * through `vp run seed`, which creates the people in Clerk first and passes their Clerk IDs.
  * Everything is looked up before it is inserted, so running it again changes nothing.
  * Internal, so only the CLI with deploy access can call it.
@@ -36,7 +48,9 @@ export const run = internalMutation({
 			});
 		}
 
-		for (const { owner, ...fields } of seedPublishers) {
+		const publisherIds = {} as Record<(typeof seedPublishers)[number]['slug'], Id<'publishers'>>;
+		for (const publisher of seedPublishers) {
+			const { owner, ...fields } = 'owner' in publisher ? publisher : { ...publisher, owner: null };
 			const existing = await ctx.db
 				.query('publishers')
 				.withIndex('by_slug', (q) => q.eq('slug', fields.slug))
@@ -46,9 +60,10 @@ export const run = internalMutation({
 				(await ctx.db.insert('publishers', {
 					...fields,
 					status: 'approved',
-					createdBy: ids[owner]
+					createdBy: ids[owner ?? 'admin']
 				}));
-			await addMembership(ctx, { publisherId, userId: ids[owner], role: 'owner' });
+			if (owner) await addMembership(ctx, { publisherId, userId: ids[owner], role: 'owner' });
+			publisherIds[fields.slug] = publisherId;
 		}
 
 		const adminRole = await ctx.db
@@ -58,6 +73,121 @@ export const run = internalMutation({
 		if (adminRole === null) {
 			await ctx.db.insert('platformRoles', { userId: ids.admin, role: 'superadmin' });
 		}
+
+		await seedInbox(ctx, ids, publisherIds);
 		return null;
 	}
 });
+
+/**
+ * Follows, the six reviewed mock promotions and the sends in `seedSends`. Deliveries get their
+ * seeded state only when first inserted, so running the seed again keeps what a tester changed.
+ */
+async function seedInbox(
+	ctx: MutationCtx,
+	ids: Record<SeedPerson, Id<'users'>>,
+	publisherIds: Record<(typeof seedPublishers)[number]['slug'], Id<'publishers'>>
+) {
+	// Only subscriptions this run creates are revoked, after the sends, so unfollowing keeps
+	// the deliveries received before it.
+	const toRevoke: Id<'subscriptions'>[] = [];
+	for (const [subscriber, follows] of Object.entries(seedSubscriptions) as [
+		keyof typeof seedSubscriptions,
+		(typeof seedSubscriptions)[keyof typeof seedSubscriptions]
+	][]) {
+		for (const { publisher, unfollowed } of follows) {
+			const subscriberId = ids[subscriber];
+			const publisherId = publisherIds[publisher];
+			const any = await ctx.db
+				.query('subscriptions')
+				.withIndex('by_subscriber_publisher', (q) =>
+					q.eq('subscriberId', subscriberId).eq('publisherId', publisherId)
+				)
+				.first();
+			if (any) continue;
+			const id = await recordConsent(ctx, { subscriberId, publisherId, source: 'seed' });
+			if (unfollowed) toRevoke.push(id);
+		}
+	}
+
+	const promotions = {} as Record<
+		(typeof seedPromotions)[number]['source'],
+		{ promotionId: Id<'promotions'>; revisionId: Id<'publicationRevisions'> }
+	>;
+	for (const { source, publisher, title, preheader } of seedPromotions) {
+		const publisherId = publisherIds[publisher];
+		const createdBy = (await ctx.db.get(publisherId))!.createdBy;
+		const existing = (
+			await ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		).find((p) => p.title === title && p.currentRevisionId !== undefined);
+		if (existing) {
+			promotions[source] = {
+				promotionId: existing._id,
+				revisionId: existing.currentRevisionId!
+			};
+			continue;
+		}
+		const promotionId = await ctx.db.insert('promotions', {
+			publisherId,
+			title,
+			createdBy,
+			status: 'active'
+		});
+		// Reviewed in Phase 1 and rendered by `PromotionFrame` there; the sanitizer is Phase 4.
+		const artifactId = await storeArtifact(ctx, { publisherId, ...sources[source] });
+		const revisionId = await publishRevision(ctx, {
+			promotionId,
+			artifactId,
+			title,
+			preheader,
+			publishedBy: createdBy
+		});
+		promotions[source] = { promotionId, revisionId };
+	}
+
+	// The nth send of a promotion is its nth campaign, oldest campaign first.
+	const sendCounts: Partial<Record<string, number>> = {};
+	const now = Date.now();
+	for (const { promotion, hoursAgo, to } of seedSends) {
+		const { promotionId, revisionId } = promotions[promotion];
+		const publisherId = (await ctx.db.get(promotionId))!.publisherId;
+		const nth = sendCounts[promotion] ?? 0;
+		sendCounts[promotion] = nth + 1;
+		const campaigns = (
+			await ctx.db
+				.query('campaigns')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		).filter((c) => c.promotionId === promotionId);
+		const campaignId =
+			campaigns[nth]?._id ??
+			(await ctx.db.insert('campaigns', {
+				publisherId,
+				promotionId,
+				revisionId,
+				createdBy: (await ctx.db.get(promotionId))!.createdBy
+			}));
+
+		for (const [subscriber, state] of Object.entries(to) as [
+			keyof typeof to,
+			NonNullable<(typeof to)[keyof typeof to]>
+		][]) {
+			const subscriberId = ids[subscriber];
+			const already = await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_campaign_subscriber', (q) =>
+					q.eq('campaignId', campaignId).eq('subscriberId', subscriberId)
+				)
+				.unique();
+			if (already) continue;
+			const deliveryId = await deliver(ctx, { campaignId, subscriberId });
+			if (deliveryId === null) continue;
+			await ctx.db.patch(deliveryId, { receivedAt: now - hoursAgo * 3_600_000, ...state });
+		}
+	}
+
+	for (const id of toRevoke) await ctx.db.patch(id, { revokedAt: now });
+}

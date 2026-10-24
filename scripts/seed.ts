@@ -1,6 +1,6 @@
 // `vp run seed` (issue 34): creates the seed people in the Clerk development instance, or finds
-// them if they exist, then writes them, two publishers and their roles to the Convex dev
-// deployment. Safe to run again. Reads CLERK_SECRET_KEY and CONVEX_DEPLOYMENT from .env.local,
+// them if they exist, then writes them, the publishers, their roles and the subscribers' inboxes
+// to the Convex dev deployment. Safe to run again. Reads CLERK_SECRET_KEY and CONVEX_DEPLOYMENT from .env.local,
 // which bun loads.
 import { execFileSync } from 'node:child_process';
 import { seedPeople, type SeedPerson } from '../convex/lib/seedData';
