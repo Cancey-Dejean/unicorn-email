@@ -169,7 +169,7 @@ const sources = import.meta.glob<string>(
 	{ query: '?raw', import: 'default', eager: true }
 );
 const publicFunction = /^export const (\w+) = (query|mutation|action|httpAction)\(/gm;
-const helperCall = /\brequire(User|PublisherMember|SuperAdmin)\(/;
+const helperCall = /\brequire(Identity|User|PublisherMember|SuperAdmin)\(/;
 /** A function meant for anonymous callers says so, with the reason, in its body. */
 const publicMarker = /\/\/ auth: public\b/;
 

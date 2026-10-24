@@ -31,6 +31,7 @@ The app runs without any keys, but sign-in and Convex stay off until they are se
 1. Copy `.env.example` to `.env.local` and add the two Clerk keys from a Clerk application with the Convex integration switched on.
 2. Run `bunx convex dev` and keep it running; it links a Convex project and writes its URLs to `.env.local`.
 3. Run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
+4. In the Clerk dashboard, add a webhook endpoint at `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribed to `user.created` and `user.updated`. Then run `bunx convex env set CLERK_WEBHOOK_SECRET <its signing secret>`. This keeps the Convex `users` table in step with Clerk; without it, a user's row is still created the first time they sign in.
 
 Sign in at `/sign-in`. How the two services are joined is in [ADR-001](docs/adr/001-clerk-convex-auth.md).
 
