@@ -28,6 +28,9 @@ import BottomPanelEditor from './07-studio-editor/option-1';
 import InspectorEditor from './07-studio-editor/option-2';
 import OneThingAtATime from './07-studio-editor/option-3';
 import CleanCanvas from './07-studio-editor/option-4';
+import OneDialog from './08-studio-publish/option-1';
+import OneShortPage from './08-studio-publish/option-2';
+import StayInTheEditor from './08-studio-publish/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -55,5 +58,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'07-studio-editor/option-1': BottomPanelEditor,
 	'07-studio-editor/option-2': InspectorEditor,
 	'07-studio-editor/option-3': OneThingAtATime,
-	'07-studio-editor/option-4': CleanCanvas
+	'07-studio-editor/option-4': CleanCanvas,
+	'08-studio-publish/option-1': OneDialog,
+	'08-studio-publish/option-2': OneShortPage,
+	'08-studio-publish/option-3': StayInTheEditor
 };
