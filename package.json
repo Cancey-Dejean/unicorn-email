@@ -8,6 +8,7 @@
 		"start": "next start",
 		"lint": "vp lint",
 		"compile:promotions": "node designs/mock/promotions/compile.mjs",
+		"seed": "bun scripts/seed.ts",
 		"postinstall": "next typegen"
 	},
 	"dependencies": {
