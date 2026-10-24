@@ -17,6 +17,17 @@ export const auditAction = v.union(
 	v.literal('promotion.restored')
 );
 
+/** Where a subscriber gave consent to follow a publisher (PLAN.md, "Consent and privacy"). */
+export const consentSource = v.union(
+	v.literal('publisher_page'),
+	v.literal('search'),
+	v.literal('onboarding'),
+	v.literal('seed')
+);
+
+/** `removed` is a SuperAdmin takedown (Phase 6); it is audited and can be restored. */
+export const promotionStatus = v.union(v.literal('active'), v.literal('removed'));
+
 // Clerk establishes identity; these tables establish permissions (PLAN.md, "Roles").
 export default defineSchema({
 	/** One row per Clerk user, created by the Clerk webhook or on the first authenticated call. */
@@ -71,9 +82,129 @@ export default defineSchema({
 		action: auditAction,
 		/** The publisher acted on, or the publisher of the promotion acted on. */
 		publisherId: v.id('publishers'),
-		/** The promotion, for promotion actions. A string until the promotions table exists (Phase 3). */
-		promotionId: v.optional(v.string()),
+		/** The promotion, for promotion actions. */
+		promotionId: v.optional(v.id('promotions')),
 		reason: v.optional(v.string()),
 		note: v.optional(v.string())
-	}).index('by_publisher', ['publisherId'])
+	}).index('by_publisher', ['publisherId']),
+
+	/**
+	 * A subscriber's consent to receive a publisher's promotions. Each follow inserts a row and
+	 * unfollow sets `revokedAt`, so the consent history is kept. At most one row per (subscriber,
+	 * publisher) is unrevoked: see `subscriptions.recordConsent`.
+	 */
+	subscriptions: defineTable({
+		subscriberId: v.id('users'),
+		publisherId: v.id('publishers'),
+		consentedAt: v.number(),
+		source: consentSource,
+		revokedAt: v.optional(v.number())
+	})
+		// `revokedAt` last, so `eq('revokedAt', undefined)` finds the active row.
+		.index('by_subscriber_publisher', ['subscriberId', 'publisherId', 'revokedAt'])
+		// The subscriber's follows, and a publisher's active followers for fan-out.
+		.index('by_subscriber_revoked', ['subscriberId', 'revokedAt'])
+		.index('by_publisher_revoked', ['publisherId', 'revokedAt']),
+
+	/** A publisher's promotion. Its content lives in immutable `publicationRevisions`. */
+	promotions: defineTable({
+		publisherId: v.id('publishers'),
+		/** Working title, for the studio. Subscribers see the revision's title. */
+		title: v.string(),
+		createdBy: v.id('users'),
+		status: promotionStatus,
+		/** The latest published revision, once there is one. */
+		currentRevisionId: v.optional(v.id('publicationRevisions')),
+		/** Why, when removed. */
+		statusReason: v.optional(v.string()),
+		statusChangedAt: v.optional(v.number())
+	}).index('by_publisher', ['publisherId']),
+
+	/**
+	 * A published version of a promotion. Inserted once and never patched or deleted: edits
+	 * publish a new revision, and deliveries keep pointing at the one they were sent.
+	 */
+	publicationRevisions: defineTable({
+		promotionId: v.id('promotions'),
+		/** Copied from the promotion, so tenant checks need no extra read. */
+		publisherId: v.id('publishers'),
+		/** 1, 2, 3… per promotion: see `promotions.publishRevision`. */
+		number: v.number(),
+		title: v.string(),
+		preheader: v.string(),
+		artifactId: v.id('renderArtifacts'),
+		publishedBy: v.id('users'),
+		publishedAt: v.number()
+	}).index('by_promotion_number', ['promotionId', 'number']),
+
+	/**
+	 * Sanitized, compiled promotion content, rendered as-is by `PromotionFrame`. Identical for
+	 * every recipient, so it never holds subscriber data. Immutable, like revisions.
+	 */
+	renderArtifacts: defineTable({
+		publisherId: v.id('publishers'),
+		/** Sanitized body markup (`PromotionSource.html`). */
+		html: v.string(),
+		/** Sanitized, compiled CSS (`PromotionSource.css`). */
+		css: v.string(),
+		/** SHA-256 of `html` and `css`, hex, so a publisher's identical artifacts can be shared. */
+		contentHash: v.string(),
+		/** UTF-8 bytes of `html` plus `css`. */
+		byteSize: v.number()
+	}).index('by_publisher_hash', ['publisherId', 'contentHash']),
+
+	/**
+	 * One send of a revision to a publisher's followers. Minimal until Phase 5 adds status,
+	 * schedule and idempotency key.
+	 */
+	campaigns: defineTable({
+		publisherId: v.id('publishers'),
+		promotionId: v.id('promotions'),
+		revisionId: v.id('publicationRevisions'),
+		createdBy: v.id('users')
+	}).index('by_publisher', ['publisherId']),
+
+	/**
+	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown
+	 * is always this row's `revisionId`, never one the client supplies. Title, preheader and
+	 * publisher name are copied in at delivery, for list rows and search.
+	 */
+	inboxDeliveries: defineTable({
+		subscriberId: v.id('users'),
+		publisherId: v.id('publishers'),
+		campaignId: v.id('campaigns'),
+		promotionId: v.id('promotions'),
+		revisionId: v.id('publicationRevisions'),
+		receivedAt: v.number(),
+		title: v.string(),
+		preheader: v.string(),
+		publisherName: v.string(),
+		/** `title` and `publisherName`, for the search index, which takes one field. */
+		searchText: v.string(),
+		read: v.boolean(),
+		favorite: v.boolean(),
+		archived: v.boolean(),
+		/** Hidden by the subscriber: in no folder, but the record stays. */
+		hidden: v.boolean()
+	})
+		.index('by_subscriber_received', ['subscriberId', 'receivedAt'])
+		// One delivery per campaign and subscriber: see `deliveries.deliver`.
+		.index('by_campaign_subscriber', ['campaignId', 'subscriberId'])
+		// Folders, newest first. Inbox and Archive: `archived` false or true.
+		.index('by_subscriber_archived', ['subscriberId', 'hidden', 'archived', 'receivedAt'])
+		.index('by_subscriber_unread', ['subscriberId', 'hidden', 'archived', 'read', 'receivedAt'])
+		.index('by_subscriber_favorite', ['subscriberId', 'hidden', 'favorite', 'receivedAt'])
+		// Publisher filter on Inbox and Archive; Unread and Favorites filter `read` and `favorite`
+		// within this one subscriber's deliveries from one publisher.
+		.index('by_subscriber_publisher', [
+			'subscriberId',
+			'publisherId',
+			'hidden',
+			'archived',
+			'receivedAt'
+		])
+		.searchIndex('search_title_publisher', {
+			searchField: 'searchText',
+			filterFields: ['subscriberId', 'publisherId', 'hidden', 'archived', 'read', 'favorite']
+		})
 });
