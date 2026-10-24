@@ -24,6 +24,10 @@ import ChosenStudioLists from './06-studio-lists/chosen';
 import StatCardsAndTables from './06-studio-lists/option-1';
 import PipelineBoard from './06-studio-lists/option-2';
 import WhatNeedsYou from './06-studio-lists/option-3';
+import BottomPanelEditor from './07-studio-editor/option-1';
+import InspectorEditor from './07-studio-editor/option-2';
+import OneThingAtATime from './07-studio-editor/option-3';
+import CleanCanvas from './07-studio-editor/option-4';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -47,5 +51,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'06-studio-lists/option-1': StatCardsAndTables,
 	'06-studio-lists/option-2': PipelineBoard,
 	'06-studio-lists/option-3': WhatNeedsYou,
-	'06-studio-lists/chosen': ChosenStudioLists
+	'06-studio-lists/chosen': ChosenStudioLists,
+	'07-studio-editor/option-1': BottomPanelEditor,
+	'07-studio-editor/option-2': InspectorEditor,
+	'07-studio-editor/option-3': OneThingAtATime,
+	'07-studio-editor/option-4': CleanCanvas
 };
