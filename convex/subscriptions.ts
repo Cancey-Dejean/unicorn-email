@@ -1,6 +1,7 @@
-import type { Infer } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import type { MutationCtx, QueryCtx } from './_generated/server';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { requireUser } from './lib/auth';
 import type { consentSource } from './schema';
 
 /** The subscriber's unrevoked subscription to the publisher, or null when they don't follow it. */
@@ -45,3 +46,87 @@ export async function recordConsent(
 		consentedAt: Date.now()
 	});
 }
+
+/** Where a follow button may say the consent came from. `seed` is for the seed only. */
+const followSource = v.union(
+	v.literal('publisher_page'),
+	v.literal('search'),
+	v.literal('onboarding')
+);
+
+/**
+ * The caller follows an approved publisher, recording when and where they consented (issue 39).
+ * Following again while subscribed changes nothing. Throws `NOT_FOUND` for a publisher that
+ * doesn't exist or isn't approved.
+ */
+export const follow = mutation({
+	args: { publisherId: v.id('publishers'), source: followSource },
+	returns: v.null(),
+	handler: async (ctx, { publisherId, source }) => {
+		const user = await requireUser(ctx);
+		const publisher = await ctx.db.get(publisherId);
+		if (publisher === null || publisher.status !== 'approved') {
+			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		await recordConsent(ctx, { subscriberId: user._id, publisherId, source });
+		return null;
+	}
+});
+
+/**
+ * The caller unfollows a publisher: their consent is revoked, so future sends skip them. What
+ * they already received stays in their inbox. Unfollowing a publisher they don't follow
+ * changes nothing.
+ */
+export const unfollow = mutation({
+	args: { publisherId: v.id('publishers') },
+	returns: v.null(),
+	handler: async (ctx, { publisherId }) => {
+		const user = await requireUser(ctx);
+		const subscription = await activeSubscription(ctx, user._id, publisherId);
+		if (subscription) await ctx.db.patch(subscription._id, { revokedAt: Date.now() });
+		return null;
+	}
+});
+
+/** The publishers the caller follows, by name, for the publisher filter and the follows list. */
+export const following = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			_id: v.id('publishers'),
+			name: v.string(),
+			slug: v.string(),
+			category: v.string(),
+			description: v.string(),
+			cadence: v.optional(v.string()),
+			followedAt: v.number()
+		})
+	),
+	handler: async (ctx) => {
+		const user = await requireUser(ctx);
+		const subscriptions = await ctx.db
+			.query('subscriptions')
+			.withIndex('by_subscriber_revoked', (q) =>
+				q.eq('subscriberId', user._id).eq('revokedAt', undefined)
+			)
+			.collect();
+		const publishers = await Promise.all(
+			subscriptions.map(async (subscription) => {
+				const publisher = await ctx.db.get(subscription.publisherId);
+				return (
+					publisher && {
+						_id: publisher._id,
+						name: publisher.name,
+						slug: publisher.slug,
+						category: publisher.category,
+						description: publisher.description,
+						cadence: publisher.cadence,
+						followedAt: subscription.consentedAt
+					}
+				);
+			})
+		);
+		return publishers.filter((p) => p !== null).sort((a, b) => a.name.localeCompare(b.name));
+	}
+});
