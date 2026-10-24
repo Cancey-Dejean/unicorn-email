@@ -8,6 +8,13 @@ updates:
     open-pull-requests-limit: 10
     commit-message:
       prefix: deps
+    ignore:
+      # Node's types follow the runtime in .node-version (24); move both together.
+      - dependency-name: '@types/node'
+        versions: ['>=25']
+      # TypeScript 7 (the native compiler) is a deliberate upgrade, not a routine bump.
+      - dependency-name: 'typescript'
+        versions: ['>=6']
     groups:
       next-react:
         patterns:
