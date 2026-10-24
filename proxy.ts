@@ -1,9 +1,25 @@
-import { clerkMiddleware } from '@clerk/nextjs/server';
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
+import { accessFor, landingPath } from '@/lib/access';
 
-// Every route is public for now; issue 33 adds the guarded route groups. Without Clerk keys
-// (see .env.example) requests pass straight through, so the app still runs.
-export default process.env.CLERK_SECRET_KEY ? clerkMiddleware() : () => NextResponse.next();
+// The three private areas. Signed-out requests go to sign-in and come back afterwards; which
+// persona may open which area is checked by each route group's layout (`AppShell`), and again by
+// every Convex function behind it (PLAN.md, "Authorization rules").
+const isPrivate = createRouteMatcher(['/inbox(.*)', '/studio(.*)', '/admin(.*)']);
+
+export default clerkMiddleware(async (auth, request) => {
+	if (isPrivate(request)) {
+		await auth.protect();
+		return;
+	}
+	// Persona landing: a signed-in visitor to `/` goes straight to their area.
+	if (request.nextUrl.pathname === '/') {
+		const { userId, getToken } = await auth();
+		if (!userId) return;
+		const access = await accessFor(await getToken({ template: 'convex' }));
+		return NextResponse.redirect(new URL(landingPath(access), request.url));
+	}
+});
 
 export const config = {
 	matcher: [

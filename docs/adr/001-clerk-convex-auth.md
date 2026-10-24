@@ -30,8 +30,8 @@ Clerk establishes identity; Convex holds data and permissions. Convex has to kno
 
 - Identity reaches Convex only as a validated token. Roles and memberships are never read from it; they come from Convex tables (issues 30 and 31).
 - `ConvexClerk` must render inside `ClerkProvider`, because it reads Clerk's context.
-- Server-side Convex calls (Server Components, Server Actions, Route Handlers) are not covered here. If they are needed, the server gets its token from `(await auth()).getToken({ template: 'convex' })` and passes it to `fetchQuery`/`fetchMutation` from `convex/nextjs`; that does not count against "one client" in the browser.
-- **Temporary:** when the Clerk or Convex keys are missing, the root layout skips the providers, `proxy.ts` passes requests through, and the auth pages say sign-in is not configured, so the app still runs. Issue 33 makes the keys required.
+- Server-side Convex calls get their token from `getToken({ template: 'convex' })` on Clerk's auth object and pass it to `fetchQuery` from `convex/nextjs` (`lib/access.ts`, used by `proxy.ts` and the route-group layouts). That does not count against "one client" in the browser.
+- The Clerk and Convex keys are required (issue 33): without them the app does not start. CI builds with placeholder keys.
 
 ## How it was verified
 
@@ -40,6 +40,6 @@ Clerk establishes identity; Convex holds data and permissions. Convex has to kno
 3. Run `bunx convex dev`, then `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
 4. Open `/spike/auth`, sign in, and confirm "Identity Convex sees" shows the Clerk user ID as `subject`. Sign out and confirm it disappears.
 
-A wrong `CLERK_JWT_ISSUER_DOMAIN` is the failure to expect: sign-in works, but the page shows "No token" because Convex rejects a token from an issuer it does not trust. The right value is the Clerk Frontend API URL, which is also encoded in the publishable key.
+A wrong `CLERK_JWT_ISSUER_DOMAIN` is the failure to expect: sign-in works, but the page showed "No token" because Convex rejects a token from an issuer it does not trust. The right value is the Clerk Frontend API URL, which is also encoded in the publishable key.
 
-`convex/whoami.ts` and `app/spike/auth/` exist only for this check and are removed with issue 33.
+`convex/whoami.ts` and `app/spike/auth/` existed only for this check and were removed with issue 33 (they are in git history). The same handshake now shows up in the app: after sign-in, `/` redirects to your area and `/inbox` renders; with a wrong issuer, `users.access` rejects the server's token and the page errors.

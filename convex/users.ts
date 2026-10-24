@@ -1,6 +1,6 @@
 import { v } from 'convex/values';
-import { internalMutation, mutation } from './_generated/server';
-import { requireIdentity } from './lib/auth';
+import { internalMutation, mutation, query } from './_generated/server';
+import { getUser, requireIdentity } from './lib/auth';
 import { tokenIdentifierFor } from './lib/clerk';
 
 // A Clerk user gets a `users` row from whichever arrives first: the Clerk webhook
@@ -84,5 +84,29 @@ export const ensureUser = mutation({
 			clerkId: identity.subject,
 			...fromToken
 		});
+	}
+});
+
+/**
+ * Which parts of the app the caller may open, for the persona landing and the route-group
+ * guards (issue 33). Advisory: the functions behind each area check again. A signed-in user with
+ * no `users` row yet has no roles, which is right for someone who has just signed up.
+ */
+export const access = query({
+	args: {},
+	returns: v.object({ superAdmin: v.boolean(), publisherMember: v.boolean() }),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		const user = await getUser(ctx);
+		if (user === null) return { superAdmin: false, publisherMember: false };
+		const role = await ctx.db
+			.query('platformRoles')
+			.withIndex('by_user', (q) => q.eq('userId', user._id))
+			.first();
+		const membership = await ctx.db
+			.query('publisherMemberships')
+			.withIndex('by_user', (q) => q.eq('userId', user._id))
+			.first();
+		return { superAdmin: role?.role === 'superadmin', publisherMember: membership !== null };
 	}
 });
