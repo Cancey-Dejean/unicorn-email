@@ -1,3 +1,4 @@
+import type { UserIdentity } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
@@ -19,8 +20,19 @@ export class AuthError extends ConvexError<{ code: AuthErrorCode }> {
 }
 
 /**
+ * The Clerk identity Convex validated for this request. Throws `UNAUTHENTICATED` when there is
+ * none. Only for code that runs before the caller has a `users` row (`users.ensureUser`);
+ * everything else uses `requireUser`.
+ */
+export async function requireIdentity(ctx: Ctx): Promise<UserIdentity> {
+	const identity = await ctx.auth.getUserIdentity();
+	if (identity === null) throw new AuthError('UNAUTHENTICATED');
+	return identity;
+}
+
+/**
  * The caller's `users` row, or null when the request has no valid token or the user has not
- * been synced from Clerk yet (issue 32).
+ * been synced from Clerk yet (`users.ensureUser`, issue 32).
  */
 export async function getUser(ctx: Ctx): Promise<Doc<'users'> | null> {
 	const identity = await ctx.auth.getUserIdentity();

@@ -8,8 +8,11 @@
  * @module
  */
 
+import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_clerk from "../lib/clerk.js";
 import type * as memberships from "../memberships.js";
+import type * as users from "../users.js";
 import type * as whoami from "../whoami.js";
 
 import type {
@@ -19,8 +22,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  http: typeof http;
   "lib/auth": typeof lib_auth;
+  "lib/clerk": typeof lib_clerk;
   memberships: typeof memberships;
+  users: typeof users;
   whoami: typeof whoami;
 }>;
 
