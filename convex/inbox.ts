@@ -1,0 +1,204 @@
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
+import { ConvexError, v, type Infer } from 'convex/values';
+import type { Doc, Id } from './_generated/dataModel';
+import { mutation, query, type QueryCtx } from './_generated/server';
+import { requireUser } from './lib/auth';
+
+// The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
+// a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
+// delivery shows is always resolved from the delivery row; no function takes a revision or
+// artifact ID (PLAN.md, "Authorization rules" 4).
+
+export const folder = v.union(
+	v.literal('inbox'),
+	v.literal('unread'),
+	v.literal('favorites'),
+	v.literal('archive')
+);
+/** A delivery as a list row shows it. */
+const row = v.object({
+	_id: v.id('inboxDeliveries'),
+	publisherId: v.id('publishers'),
+	publisherName: v.string(),
+	title: v.string(),
+	preheader: v.string(),
+	receivedAt: v.number(),
+	read: v.boolean(),
+	favorite: v.boolean(),
+	archived: v.boolean()
+});
+
+function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
+	return {
+		_id: d._id,
+		publisherId: d.publisherId,
+		publisherName: d.publisherName,
+		title: d.title,
+		preheader: d.preheader,
+		receivedAt: d.receivedAt,
+		read: d.read,
+		favorite: d.favorite,
+		archived: d.archived
+	};
+}
+
+/** The caller's delivery, or null when it is someone else's, hidden or doesn't exist. */
+async function ownDelivery(
+	ctx: QueryCtx,
+	subscriberId: Id<'users'>,
+	deliveryId: Id<'inboxDeliveries'>
+): Promise<Doc<'inboxDeliveries'> | null> {
+	const delivery = await ctx.db.get(deliveryId);
+	if (delivery === null || delivery.subscriberId !== subscriberId || delivery.hidden) return null;
+	return delivery;
+}
+
+/**
+ * One page of a folder, newest first, optionally from one publisher only. Each folder reads
+ * its own index. With a publisher, Inbox and Archive read the publisher index, Unread filters
+ * within it, and Favorites filters the caller's favorites by publisher.
+ */
+export const list = query({
+	args: {
+		folder,
+		publisherId: v.optional(v.id('publishers')),
+		paginationOpts: paginationOptsValidator
+	},
+	returns: paginationResultValidator(row),
+	handler: async (ctx, { folder, publisherId, paginationOpts }) => {
+		const user = await requireUser(ctx);
+		const deliveries = ctx.db.query('inboxDeliveries');
+		const archived = folder === 'archive';
+
+		let ordered;
+		if (folder === 'favorites') {
+			// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
+			// favorites to keep them newest first.
+			ordered = deliveries
+				.withIndex('by_subscriber_favorite', (q) =>
+					q.eq('subscriberId', user._id).eq('hidden', false).eq('favorite', true)
+				)
+				.order('desc');
+			if (publisherId !== undefined) {
+				ordered = ordered.filter((q) => q.eq(q.field('publisherId'), publisherId));
+			}
+		} else if (publisherId !== undefined) {
+			ordered = deliveries
+				.withIndex('by_subscriber_publisher', (q) =>
+					q
+						.eq('subscriberId', user._id)
+						.eq('publisherId', publisherId)
+						.eq('hidden', false)
+						.eq('archived', archived)
+				)
+				.order('desc');
+			if (folder === 'unread') ordered = ordered.filter((q) => q.eq(q.field('read'), false));
+		} else if (folder === 'unread') {
+			ordered = deliveries
+				.withIndex('by_subscriber_unread', (q) =>
+					q.eq('subscriberId', user._id).eq('hidden', false).eq('archived', false).eq('read', false)
+				)
+				.order('desc');
+		} else {
+			ordered = deliveries
+				.withIndex('by_subscriber_archived', (q) =>
+					q.eq('subscriberId', user._id).eq('hidden', false).eq('archived', archived)
+				)
+				.order('desc');
+		}
+
+		const page = await ordered.paginate(paginationOpts);
+		return { ...page, page: page.page.map(toRow) };
+	}
+});
+
+/** One page of the caller's deliveries in `folder` matching `text` in title or publisher. */
+export const search = query({
+	args: {
+		text: v.string(),
+		folder,
+		publisherId: v.optional(v.id('publishers')),
+		paginationOpts: paginationOptsValidator
+	},
+	returns: paginationResultValidator(row),
+	handler: async (ctx, { text, folder, publisherId, paginationOpts }) => {
+		const user = await requireUser(ctx);
+		const page = await ctx.db
+			.query('inboxDeliveries')
+			.withSearchIndex('search_title_publisher', (q) => {
+				let s = q.search('searchText', text).eq('subscriberId', user._id).eq('hidden', false);
+				if (publisherId !== undefined) s = s.eq('publisherId', publisherId);
+				if (folder === 'favorites') return s.eq('favorite', true);
+				s = s.eq('archived', folder === 'archive');
+				return folder === 'unread' ? s.eq('read', false) : s;
+			})
+			.paginate(paginationOpts);
+		return { ...page, page: page.page.map(toRow) };
+	}
+});
+
+/**
+ * A delivery and the content to render, for the reader. The revision and artifact are the
+ * ones the delivery was sent with. Null when the delivery isn't the caller's to read.
+ */
+export const get = query({
+	args: { deliveryId: v.id('inboxDeliveries') },
+	returns: v.union(
+		v.null(),
+		v.object({
+			delivery: row,
+			revisionNumber: v.number(),
+			publishedAt: v.number(),
+			html: v.string(),
+			css: v.string()
+		})
+	),
+	handler: async (ctx, { deliveryId }) => {
+		const user = await requireUser(ctx);
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null) return null;
+		const revision = await ctx.db.get(delivery.revisionId);
+		const artifact = revision && (await ctx.db.get(revision.artifactId));
+		if (revision === null || artifact === null) return null;
+		return {
+			delivery: toRow(delivery),
+			revisionNumber: revision.number,
+			publishedAt: revision.publishedAt,
+			html: artifact.html,
+			css: artifact.css
+		};
+	}
+});
+
+/** Most deliveries one `update` call may change, so a bulk action stays one small transaction. */
+export const maxUpdate = 100;
+
+/**
+ * Sets read, favorite, archived or hidden on some of the caller's deliveries, for the reader
+ * and the list's bulk actions. Throws `NOT_FOUND`, changing nothing, if any ID isn't the
+ * caller's. Hiding takes a delivery out of every folder; the record stays.
+ */
+export const update = mutation({
+	args: {
+		deliveryIds: v.array(v.id('inboxDeliveries')),
+		read: v.optional(v.boolean()),
+		favorite: v.optional(v.boolean()),
+		archived: v.optional(v.boolean()),
+		hidden: v.optional(v.literal(true))
+	},
+	returns: v.null(),
+	handler: async (ctx, { deliveryIds, ...change }) => {
+		const user = await requireUser(ctx);
+		if (deliveryIds.length > maxUpdate) throw new ConvexError({ code: 'TOO_MANY' });
+		const deliveries = await Promise.all(deliveryIds.map((id) => ownDelivery(ctx, user._id, id)));
+		if (deliveries.includes(null)) throw new ConvexError({ code: 'NOT_FOUND' });
+		// Only the flags passed, so an omitted one is left as it is.
+		const patch = Object.fromEntries(
+			Object.entries(change).filter(([, value]) => value !== undefined)
+		);
+		for (const delivery of deliveries as Doc<'inboxDeliveries'>[]) {
+			await ctx.db.patch(delivery._id, patch);
+		}
+		return null;
+	}
+});

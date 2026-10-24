@@ -10,6 +10,7 @@
 
 import type * as deliveries from "../deliveries.js";
 import type * as http from "../http.js";
+import type * as inbox from "../inbox.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_seedData from "../lib/seedData.js";
@@ -28,6 +29,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   deliveries: typeof deliveries;
   http: typeof http;
+  inbox: typeof inbox;
   "lib/auth": typeof lib_auth;
   "lib/clerk": typeof lib_clerk;
   "lib/seedData": typeof lib_seedData;
