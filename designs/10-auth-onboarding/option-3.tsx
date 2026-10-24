@@ -14,7 +14,7 @@
 // - Grammarly — https://mobbin.com/screens/965e4e5e-731a-4408-9e18-9ff0df5ae986
 //   Taken: "Step 1 of 2" with a small bar, so the publisher path is known to be short.
 import { Brand } from '@/components/brand';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { ApplicationForm } from './parts/application-form';
 import { ApplicationSent } from './parts/application-sent';
@@ -44,12 +44,10 @@ export default function OneCardOnQuietCanvas() {
 						<CardHeader>
 							{flow.stage !== 'submitted' ? (
 								<>
-									<div
-										className="flex items-center gap-2 pb-2 text-xs text-muted-foreground"
-										aria-label={`Step ${flow.step} of 2`}
-									>
-										<span className="h-1 w-8 rounded-full bg-primary" />
+									<div className="flex items-center gap-2 pb-2 text-xs text-muted-foreground">
+										<span aria-hidden="true" className="h-1 w-8 rounded-full bg-primary" />
 										<span
+											aria-hidden="true"
 											className={cn(
 												'h-1 w-8 rounded-full',
 												flow.step === 2 ? 'bg-primary' : 'bg-border'
@@ -57,9 +55,15 @@ export default function OneCardOnQuietCanvas() {
 										/>
 										Step {flow.step} of 2
 									</div>
-									<CardTitle {...stepHeading} className="text-xl outline-none">
+									{/* CardTitle is a <div>; the step title is the page's heading, so it is an <h1>
+									    with CardTitle's look. Focus lands here on each step change (#100). */}
+									<h1
+										{...stepHeading}
+										data-slot="card-title"
+										className="font-heading text-xl leading-normal font-medium outline-none"
+									>
 										{flow.stage === 'persona' ? 'How will you use Email Mark?' : 'Apply to publish'}
-									</CardTitle>
+									</h1>
 									<CardDescription>
 										{flow.stage === 'persona'
 											? 'Pick one to start with.'
