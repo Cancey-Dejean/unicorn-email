@@ -10,6 +10,9 @@ import ShowcaseInbox from './01-overall-direction/option-3';
 import CompactRows from './02-inbox/option-1';
 import TwoLineCards from './02-inbox/option-2';
 import TableWithSheet from './02-inbox/option-3';
+import TopBarReader from './03-reader/option-1';
+import EdgeToEdgeReader from './03-reader/option-2';
+import StageReader from './03-reader/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -19,5 +22,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'01-overall-direction/chosen': ChosenDirection,
 	'02-inbox/option-1': CompactRows,
 	'02-inbox/option-2': TwoLineCards,
-	'02-inbox/option-3': TableWithSheet
+	'02-inbox/option-3': TableWithSheet,
+	'03-reader/option-1': TopBarReader,
+	'03-reader/option-2': EdgeToEdgeReader,
+	'03-reader/option-3': StageReader
 };

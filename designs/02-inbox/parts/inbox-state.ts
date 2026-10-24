@@ -11,9 +11,11 @@ export type Folder = (typeof folders)[number]['value'];
 
 export const isFolder = (value: unknown): value is Folder => folders.some((f) => f.value === value);
 
-const inFolder: Record<Folder, (d: Delivery) => boolean> = {
+// The open message stays in Unread after opening marks it read, so it keeps its place in the
+// list (and its position in the reader) until another message is opened.
+const inFolder: Record<Folder, (d: Delivery, openId: number | null) => boolean> = {
 	inbox: (d) => !d.archived,
-	unread: (d) => !d.archived && d.unread,
+	unread: (d, openId) => !d.archived && (d.unread || d.id === openId),
 	favorites: (d) => d.favorite,
 	archive: (d) => d.archived
 };
@@ -49,9 +51,9 @@ export function useInbox({
 		openId,
 		checked,
 		setChecked,
-		visible: items.filter(inFolder[folder]),
+		visible: items.filter((d) => inFolder[folder](d, openId)),
 		opened: items.find((d) => d.id === openId) ?? null,
-		count: (f: Folder) => items.filter(inFolder[f]).length,
+		count: (f: Folder) => items.filter((d) => inFolder[f](d, openId)).length,
 		update,
 		open(id: number) {
 			setOpenId(id);
