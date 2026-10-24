@@ -11,7 +11,7 @@ Building the frame showed a problem with a completely empty sandbox. Links still
 
 ## Decision
 
-`PromotionFrame` (`src/lib/components/promotion-frame.svelte`) uses:
+`PromotionFrame` (`components/promotion-frame.tsx`) uses:
 
 ```html
 <iframe
