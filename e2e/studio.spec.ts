@@ -282,7 +282,7 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 	try {
 		await publish.click();
 		await expect(checksRow).toContainText('All passed');
-		await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
 		await page.keyboard.press('Escape');
 
 		// A script must be fixed.
@@ -320,6 +320,48 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 			await page.keyboard.press('Escape');
 		}
 	}
+});
+
+test('Continue leads on to when and confirm; closing the panel goes back to the start', async ({
+	page
+}) => {
+	// Stops before Publish now: the seeded draft is shared and stays unpublished.
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	const publish = page.getByRole('button', { name: 'Publish', exact: true });
+	const subject = page.getByRole('textbox', { name: 'Subject' });
+	const continueButton = page.getByRole('button', { name: 'Continue' });
+
+	await publish.click();
+	await expect(subject).toHaveValue(walnut);
+	await expect(page.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
+
+	// The subject is required.
+	await subject.fill('  ');
+	await expect(continueButton).toBeDisabled();
+	await expect(page.getByText('Add a subject to continue.')).toBeVisible();
+	await subject.fill('The walnut side table');
+	await page.getByRole('textbox', { name: 'Preheader' }).fill('Made to order in six weeks');
+
+	await continueButton.click();
+	await expect(page.getByRole('heading', { name: 'When should it go out?' })).toBeVisible();
+	await expect(page.getByRole('radio', { name: /^Now/ })).toBeChecked();
+	await expect(page.getByRole('radio', { name: /^Later/ })).toBeDisabled();
+	await expect(page.getByText(/followers? of Alder & Oak will receive it\./)).toBeVisible();
+
+	await continueButton.click();
+	await expect(page.getByRole('heading', { name: 'Publish now?' })).toBeVisible();
+	await expect(page.getByText('This starts delivering straight away to')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Publish now' })).toBeEnabled();
+	await page.getByRole('button', { name: 'Back' }).click();
+	await expect(page.getByRole('heading', { name: 'When should it go out?' })).toBeVisible();
+
+	// Closing goes back to the start, keeping what was typed.
+	await page.keyboard.press('Escape');
+	await publish.click();
+	await expect(page.getByRole('heading', { name: 'Publish this promotion' })).toBeVisible();
+	await expect(subject).toHaveValue('The walnut side table');
+	await page.keyboard.press('Escape');
 });
 
 // A 1×1 PNG.

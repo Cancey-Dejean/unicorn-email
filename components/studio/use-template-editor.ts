@@ -147,6 +147,8 @@ export function useTemplateEditor(templateId: string) {
 	return {
 		template: server,
 		draft,
+		/** The server version the draft on screen started from: what it is, once saved. */
+		version: base,
 		status,
 		setHtml: (html: string) => setDraft((d) => (d ? { ...d, html } : d)),
 		setCss: (css: string) => setDraft((d) => (d ? { ...d, css } : d)),

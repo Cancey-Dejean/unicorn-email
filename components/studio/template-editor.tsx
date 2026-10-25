@@ -4,8 +4,8 @@
 // `/studio/templates/[templateId]`: one slim bar, the code and a large rounded preview.
 //
 // Issue 42 builds the bar's left and the save state, Code / Preview, and the code panel; issue
-// 45 the width control and the debounced live preview; issue 43 Tailwind in the preview. The
-// Publish panel with its checks (47, Phase 5) joins the bar later.
+// 45 the width control and the debounced live preview; issue 43 Tailwind in the preview; issue
+// 47 the Publish panel's checks, and 48 publishing from it, with a status line under the bar.
 import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -31,6 +31,7 @@ import { CodePanel, type CodeControls } from './code-panel';
 import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { ImagesSheet } from './images-sheet';
+import { PublishStatusLine } from './publish-flow';
 import { PublishPanel } from './publish-panel';
 import { NameMenu } from './name-menu';
 import { SaveStatus } from './save-status';
@@ -249,6 +250,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 					<PublishPanel
 						editor={editor}
 						tailwind={preview.tailwind}
+						templateId={editor.template._id}
 						publisherId={editor.template.publisherId}
 						onGoTo={(place) => {
 							if (place.from === null || place.to === null) return;
@@ -264,6 +266,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 				</div>
 			</header>
 
+			<PublishStatusLine templateId={editor.template._id} />
 			<ConflictBanner editor={editor} />
 
 			<main className="min-h-0 flex-1">

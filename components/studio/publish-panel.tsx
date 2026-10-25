@@ -1,10 +1,12 @@
 'use client';
 
 // The Publish panel from the chosen editor design (07, option 4) with its prepublish checks
-// (issue 47): one Checks row with a count, opened by Review checks, and Continue, which stays
-// disabled while anything must be fixed or the draft isn't saved. Subject, preheader and what
-// Continue leads to (audience, schedule) come with publishing in Phase 5 (design 08).
-import { useQuery } from 'convex/react';
+// (issue 47): subject, preheader, one Checks row with a count, opened by Review checks, and
+// Continue, which stays disabled while anything must be fixed or the draft isn't saved.
+// Continue carries on in the same panel through when, confirm and status (design 08, option 3;
+// issue 48). Publishing runs the checks again on the server, from the saved draft.
+import { useAction, useQuery } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import {
 	ChevronRightIcon,
 	CircleCheckIcon,
@@ -15,6 +17,8 @@ import {
 import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -26,9 +30,11 @@ import {
 	type CheckPlace
 } from '@/convex/lib/checks';
 import { usesTailwind } from '@/convex/lib/tailwind';
+import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimits';
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
+import { AudienceLine, CampaignStatus, ConfirmText, WhenChoice } from './publish-flow';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 
@@ -46,6 +52,15 @@ const levelInfo: Record<CheckLevel, { label: string; icon: LucideIcon; className
 	}
 };
 const levelOrder: CheckLevel[] = ['blocking', 'warning', 'pass'];
+
+/** What a refused publish means, by error code. */
+const refusals: Record<string, string> = {
+	CHANGED: 'The draft changed while you were reviewing it. Go back and check it again.',
+	CHECKS_FAILED: 'Something must be fixed first. Go back and review the checks.',
+	ALREADY_PUBLISHING: 'This promotion is already going out.',
+	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
+	INVALID: 'Check the subject and preheader, then try again.'
+};
 
 /** How many places to list under one check before "and n more". */
 const shownPlaces = 5;
@@ -109,20 +124,35 @@ function ChecksList({ checks, onGoTo }: { checks: Check[]; onGoTo: (place: Check
 export function PublishPanel({
 	editor,
 	tailwind,
+	templateId,
 	publisherId,
 	onGoTo
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
+	templateId: Id<'templates'>;
 	publisherId: Id<'publishers'>;
 	/** Selects a check's place in the code. */
 	onGoTo: (place: CheckPlace) => void;
 }) {
 	const [open, setOpen] = useState(false);
 	const [checksOpen, setChecksOpen] = useState(false);
+	const [stage, setStage] = useState<'review' | 'when' | 'confirm'>('review');
+	/** The designer chose Publish changes, so the panel starts over instead of showing status. */
+	const [again, setAgain] = useState(false);
+	// Null until edited: the panel starts from the last published subject and preheader.
+	const [subject, setSubject] = useState<string | null>(null);
+	const [preheader, setPreheader] = useState<string | null>(null);
+	const [publishing, setPublishing] = useState(false);
+	const [refusal, setRefusal] = useState<string | null>(null);
+	// One key per Publish request, kept until it is answered, so retrying after a lost
+	// connection can't publish twice.
+	const idempotencyKey = useRef<string | null>(null);
 	// A Go to waits for the panel to finish closing, so the code can take focus.
 	const goingTo = useRef<CheckPlace | null>(null);
 	const assets = useQuery(api.assets.list, open ? { publisherId } : 'skip');
+	const info = useQuery(api.campaigns.forDraft, { templateId });
+	const publish = useAction(api.campaigns.publish);
 	const draft = editor.draft;
 
 	// Checks need the publisher's images, and Tailwind's result for the CSS as it is now.
@@ -139,6 +169,11 @@ export function PublishPanel({
 			: null;
 	const count = checks ? countChecks(checks) : null;
 	const saved = editor.status.kind === 'saved';
+	const subjectText = subject ?? info?.subject ?? '';
+	const preheaderText = preheader ?? info?.preheader ?? '';
+
+	const latest = info?.latest ?? null;
+	const showStatus = latest !== null && (latest.status === 'publishing' || !again);
 
 	const badge = !count
 		? { text: 'Checking…', variant: 'secondary' as const }
@@ -151,25 +186,64 @@ export function PublishPanel({
 					}
 				: { text: 'All passed', variant: 'secondary' as const };
 
-	const why = !count
-		? 'Checking…'
-		: count.blocking
-			? 'Fix what’s marked Must fix to continue.'
-			: !saved
-				? 'Continue once your changes are saved.'
-				: 'Choosing who gets it and when comes with publishing, next.';
+	const why =
+		info === null
+			? 'Start a promotion from this template to publish it.'
+			: !count || info === undefined
+				? 'Checking…'
+				: count.blocking
+					? 'Fix what’s marked Must fix to continue.'
+					: !saved
+						? 'Continue once your changes are saved.'
+						: !subjectText.trim()
+							? 'Add a subject to continue.'
+							: null;
+
+	const confirm = async () => {
+		idempotencyKey.current ??= crypto.randomUUID();
+		setPublishing(true);
+		setRefusal(null);
+		try {
+			await publish({
+				templateId,
+				version: editor.version,
+				subject: subjectText,
+				preheader: preheaderText,
+				idempotencyKey: idempotencyKey.current
+			});
+			idempotencyKey.current = null;
+			setAgain(false);
+			setStage('review');
+		} catch (error) {
+			const code = error instanceof ConvexError ? (error.data as { code?: string }).code : null;
+			// A refusal made nothing, so the next try is a new request.
+			if (code) idempotencyKey.current = null;
+			setRefusal((code && refusals[code]) ?? 'Couldn’t publish. Try again.');
+		} finally {
+			setPublishing(false);
+		}
+	};
 
 	return (
 		<Popover
 			open={open}
-			onOpenChange={setOpen}
+			onOpenChange={(next) => {
+				setOpen(next);
+				if (next || publishing) return;
+				// Closing goes back to the start, which is also the way back from when and confirm.
+				setStage('review');
+				setAgain(false);
+				setRefusal(null);
+			}}
 			onOpenChangeComplete={(isOpen) => {
 				if (isOpen || !goingTo.current) return;
 				onGoTo(goingTo.current);
 				goingTo.current = null;
 			}}
 		>
-			<PopoverTrigger render={<Button size="sm" />}>Publish</PopoverTrigger>
+			<PopoverTrigger render={<Button size="sm" />}>
+				{showStatus ? 'Status' : 'Publish'}
+			</PopoverTrigger>
 			<PopoverContent
 				align="end"
 				sideOffset={8}
@@ -177,52 +251,129 @@ export function PublishPanel({
 				// After a Go to, focus goes to the code rather than back to Publish.
 				finalFocus={() => goingTo.current === null}
 			>
-				<div className="p-4">
-					<h2 className="text-base font-semibold">Publish this promotion</h2>
-				</div>
-				<div className="border-t">
-					<button
-						type="button"
-						className="flex w-full items-center gap-2 px-4 py-3 text-start text-sm font-medium outline-none hover:bg-accent/60 focus-visible:bg-accent/60"
-						aria-expanded={checksOpen}
-						onClick={() => setChecksOpen(!checksOpen)}
-					>
-						Checks
-						<Badge variant={badge.variant} className="ms-auto">
-							{badge.text}
-						</Badge>
-						<ChevronRightIcon
-							className={cn(
-								'size-4 text-muted-foreground motion-safe:transition-transform rtl:rotate-180',
-								checksOpen && 'rotate-90 rtl:rotate-90'
-							)}
+				{showStatus ? (
+					<div className="p-4">
+						<CampaignStatus
+							campaign={latest}
+							onPublishChanges={() => {
+								setAgain(true);
+								setStage('review');
+							}}
 						/>
-					</button>
-					{checksOpen && checks ? (
-						<div className="max-h-72 overflow-y-auto border-t px-4 py-3">
-							<ChecksList
-								checks={checks}
-								onGoTo={(place) => {
-									goingTo.current = place;
-									setOpen(false);
-								}}
-							/>
-						</div>
-					) : null}
-				</div>
-				<div className="grid gap-2 border-t p-4">
-					<div className="grid grid-cols-2 gap-2">
-						<Button variant="secondary" onClick={() => setChecksOpen(true)}>
-							Review checks
-						</Button>
-						<Button disabled aria-describedby="publish-why">
-							Continue
-						</Button>
 					</div>
-					<p id="publish-why" className="text-xs text-muted-foreground">
-						{why}
-					</p>
-				</div>
+				) : stage === 'when' && info ? (
+					<div className="grid gap-4 p-4">
+						<h2 className="text-base font-semibold">When should it go out?</h2>
+						<WhenChoice />
+						<AudienceLine followers={info.followers} publisher={info.publisher} />
+						<div className="flex justify-end">
+							<Button onClick={() => setStage('confirm')}>Continue</Button>
+						</div>
+					</div>
+				) : stage === 'confirm' && info ? (
+					<div className="grid gap-4 p-4">
+						<h2 className="text-base font-semibold">Publish now?</h2>
+						<ConfirmText followers={info.followers} />
+						{refusal ? (
+							<p role="alert" className="text-sm text-destructive">
+								{refusal}
+							</p>
+						) : null}
+						<div className="grid grid-cols-2 gap-2">
+							<Button
+								variant="secondary"
+								disabled={publishing}
+								onClick={() => {
+									setRefusal(null);
+									setStage('when');
+								}}
+							>
+								Back
+							</Button>
+							<Button disabled={publishing} onClick={() => void confirm()}>
+								{publishing ? 'Publishing…' : 'Publish now'}
+							</Button>
+						</div>
+					</div>
+				) : (
+					<>
+						<div className="grid gap-4 p-4">
+							<h2 className="text-base font-semibold">Publish this promotion</h2>
+							{info ? (
+								<>
+									<div className="grid gap-1.5">
+										<Label htmlFor="publish-subject">Subject</Label>
+										<Input
+											id="publish-subject"
+											value={subjectText}
+											maxLength={maxSubjectLength}
+											onChange={(event) => setSubject(event.target.value)}
+										/>
+									</div>
+									<div className="grid gap-1.5">
+										<Label htmlFor="publish-preheader">Preheader</Label>
+										<Input
+											id="publish-preheader"
+											placeholder="One line shown beside the subject"
+											value={preheaderText}
+											maxLength={maxPreheaderLength}
+											onChange={(event) => setPreheader(event.target.value)}
+										/>
+									</div>
+								</>
+							) : null}
+						</div>
+						<div className="border-t">
+							<button
+								type="button"
+								className="flex w-full items-center gap-2 px-4 py-3 text-start text-sm font-medium outline-none hover:bg-accent/60 focus-visible:bg-accent/60"
+								aria-expanded={checksOpen}
+								onClick={() => setChecksOpen(!checksOpen)}
+							>
+								Checks
+								<Badge variant={badge.variant} className="ms-auto">
+									{badge.text}
+								</Badge>
+								<ChevronRightIcon
+									className={cn(
+										'size-4 text-muted-foreground motion-safe:transition-transform rtl:rotate-180',
+										checksOpen && 'rotate-90 rtl:rotate-90'
+									)}
+								/>
+							</button>
+							{checksOpen && checks ? (
+								<div className="max-h-72 overflow-y-auto border-t px-4 py-3">
+									<ChecksList
+										checks={checks}
+										onGoTo={(place) => {
+											goingTo.current = place;
+											setOpen(false);
+										}}
+									/>
+								</div>
+							) : null}
+						</div>
+						<div className="grid gap-2 border-t p-4">
+							<div className="grid grid-cols-2 gap-2">
+								<Button variant="secondary" onClick={() => setChecksOpen(true)}>
+									Review checks
+								</Button>
+								<Button
+									disabled={why !== null}
+									aria-describedby={why ? 'publish-why' : undefined}
+									onClick={() => setStage('when')}
+								>
+									Continue
+								</Button>
+							</div>
+							{why ? (
+								<p id="publish-why" className="text-xs text-muted-foreground">
+									{why}
+								</p>
+							) : null}
+						</div>
+					</>
+				)}
 			</PopoverContent>
 		</Popover>
 	);
