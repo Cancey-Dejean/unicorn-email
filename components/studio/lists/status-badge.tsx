@@ -1,6 +1,12 @@
 // One treatment per publication status, from the chosen design (06): an icon and a word, never
-// colour alone. Scheduling, pausing and failure add scheduled, paused and failed (issues 49, 51).
-import { CircleCheckIcon, FilePenIcon, LoaderCircleIcon, type LucideIcon } from 'lucide-react';
+// colour alone. Scheduling and pausing add scheduled and paused (issue 51).
+import {
+	CircleAlertIcon,
+	CircleCheckIcon,
+	FilePenIcon,
+	LoaderCircleIcon,
+	type LucideIcon
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { PublicationStatus } from '@/lib/studio';
 import { cn } from '@/lib/utils';
@@ -20,7 +26,8 @@ export const statusInfo: Record<
 		label: 'Published',
 		icon: CircleCheckIcon,
 		className: 'text-emerald-700 dark:text-emerald-400'
-	}
+	},
+	failed: { label: 'Failed', icon: CircleAlertIcon, className: 'text-destructive' }
 };
 
 export function StatusBadge({

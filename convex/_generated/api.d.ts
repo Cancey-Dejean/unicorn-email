@@ -11,6 +11,7 @@
 import type * as assets from "../assets.js";
 import type * as campaigns from "../campaigns.js";
 import type * as checks from "../checks.js";
+import type * as crons from "../crons.js";
 import type * as deliveries from "../deliveries.js";
 import type * as fanout from "../fanout.js";
 import type * as http from "../http.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   campaigns: typeof campaigns;
   checks: typeof checks;
+  crons: typeof crons;
   deliveries: typeof deliveries;
   fanout: typeof fanout;
   http: typeof http;

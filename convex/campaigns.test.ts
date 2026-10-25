@@ -1,9 +1,9 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { batchSize } from './fanout';
+import { batchSize, maxAttempts, stalledAfter } from './fanout';
 import schema from './schema';
 import { modules } from './test.setup';
 
@@ -245,6 +245,52 @@ describe('publishing', () => {
 	});
 });
 
+/** Runs what is scheduled now, without what that schedules in turn: one batch at a time. */
+async function step(t: Fixture['t']) {
+	vi.runOnlyPendingTimers();
+	await t.finishInProgressScheduledFunctions();
+}
+
+/** The campaign, its job and its deliveries. */
+const state = (t: Fixture['t'], campaignId: Id<'campaigns'>) =>
+	t.run(async (ctx) => ({
+		campaign: (await ctx.db.get(campaignId))!,
+		job: (await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+			.unique())!,
+		deliveries: await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaignId))
+			.collect()
+	}));
+
+/** Each subscriber delivered to at most once. */
+const recipients = (deliveries: { subscriberId: Id<'users'> }[]) => {
+	const ids = deliveries.map((d) => d.subscriberId);
+	expect(new Set(ids).size).toBe(ids.length);
+	return new Set(ids);
+};
+
+/**
+ * Makes every batch of the campaign fail, as a lost revision would, until the returned function
+ * puts it back.
+ */
+async function breakCampaign(t: Fixture['t'], campaignId: Id<'campaigns'>) {
+	const revisionId = await t.run(async (ctx) => {
+		const campaign = (await ctx.db.get(campaignId))!;
+		const gone = await ctx.db.insert('publicationRevisions', {
+			...(await ctx.db.get(campaign.revisionId))!,
+			_id: undefined,
+			_creationTime: undefined
+		} as never);
+		await ctx.db.delete(gone);
+		await ctx.db.patch(campaignId, { revisionId: gone });
+		return campaign.revisionId;
+	});
+	return () => t.run((ctx) => ctx.db.patch(campaignId, { revisionId }));
+}
+
 describe('fan-out', () => {
 	test('every active follower gets one delivery, in batches; nobody else gets one', async () => {
 		const followers = batchSize * 2 + 5;
@@ -252,27 +298,169 @@ describe('fan-out', () => {
 		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
 		await fanOut(t);
 
-		const result = await t.run(async (ctx) => ({
-			campaign: (await ctx.db.get(campaignId))!,
-			job: (await ctx.db
-				.query('deliveryJobs')
-				.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
-				.unique())!,
-			deliveries: await ctx.db
-				.query('inboxDeliveries')
-				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaignId))
-				.collect()
-		}));
+		const result = await state(t, campaignId);
 		expect(result.campaign).toMatchObject({
 			status: 'published',
 			audience: followers,
 			delivered: followers,
 			finishedAt: expect.any(Number)
 		});
-		expect(result.job).toMatchObject({ status: 'done', batches: 3 });
-		expect(new Set(result.deliveries.map((d) => d.subscriberId))).toEqual(new Set(subscribers));
+		expect(result.job).toMatchObject({ status: 'done', batches: 3, attempts: 0 });
+		expect(recipients(result.deliveries)).toEqual(new Set(subscribers));
 		expect(result.deliveries.some((d) => d.subscriberId === unfollowed)).toBe(false);
 		expect(result.deliveries[0]).toMatchObject({ title: 'The autumn table', read: false });
+	});
+
+	test('someone who unfollows mid fan-out gets nothing; earlier recipients keep theirs', async () => {
+		const followers = batchSize * 2 + 5;
+		const { t, designer, alderOak, templateId, subscribers } = await seed({ followers });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		expect((await state(t, campaignId)).campaign.delivered).toBe(batchSize);
+
+		// The first follower already has it; the last one's batch hasn't run yet.
+		const [first, last] = [subscribers[0], subscribers.at(-1)!];
+		await t.run(async (ctx) => {
+			for (const subscriberId of [first, last]) {
+				const row = (await ctx.db
+					.query('subscriptions')
+					.withIndex('by_subscriber_publisher', (q) =>
+						q.eq('subscriberId', subscriberId).eq('publisherId', alderOak)
+					)
+					.unique())!;
+				await ctx.db.patch(row._id, { revokedAt: Date.now() });
+			}
+		});
+		await fanOut(t);
+
+		const result = await state(t, campaignId);
+		const got = recipients(result.deliveries);
+		expect(got.has(first)).toBe(true);
+		expect(got.has(last)).toBe(false);
+		expect(got.size).toBe(followers - 1);
+		expect(result.campaign).toMatchObject({ status: 'published', delivered: followers - 1 });
+	});
+
+	test('running a job again from the start, or twice at once, delivers nothing twice', async () => {
+		const followers = batchSize + 5;
+		const { t, designer, templateId } = await seed({ followers });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		const { job } = await state(t, campaignId);
+		// Two more runs of the same job alongside the scheduled one.
+		await Promise.all([
+			t.action(internal.fanout.run, { jobId: job._id }),
+			t.action(internal.fanout.run, { jobId: job._id })
+		]);
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign.delivered).toBe(followers);
+
+		// As if the job were retried from its first batch.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(job._id, { status: 'running', cursor: null });
+			await ctx.db.patch(campaignId, { status: 'publishing' });
+		});
+		await t.action(internal.fanout.run, { jobId: job._id });
+		await fanOut(t);
+
+		const result = await state(t, campaignId);
+		expect(recipients(result.deliveries).size).toBe(followers);
+		expect(result.campaign).toMatchObject({ status: 'published', delivered: followers });
+	});
+
+	test('a batch that keeps failing is retried with backoff, then the campaign fails', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const followers = batchSize + 5;
+		const { t, designer, templateId } = await seed({ followers });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		const fix = await breakCampaign(t, campaignId);
+
+		// Each failed try waits longer before the next.
+		const startedAt = Date.now();
+		await fanOut(t);
+		const failed = await state(t, campaignId);
+		expect(failed.campaign).toMatchObject({ status: 'failed', delivered: batchSize });
+		expect(failed.job).toMatchObject({
+			status: 'failed',
+			attempts: maxAttempts,
+			lastError: expect.stringContaining('NOT_FOUND')
+		});
+		expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1000 + 2000 + 4000 + 8000);
+		expect(errors).toHaveBeenCalledTimes(maxAttempts);
+
+		// Try again resumes where it stopped; the first batch isn't sent again.
+		await fix();
+		expect(await designer.query(api.campaigns.forDraft, { templateId })).toMatchObject({
+			latest: { status: 'failed', delivered: batchSize }
+		});
+		await designer.mutation(api.campaigns.retry, { campaignId });
+		await fanOut(t);
+		const resumed = await state(t, campaignId);
+		expect(recipients(resumed.deliveries).size).toBe(followers);
+		expect(resumed.campaign).toMatchObject({ status: 'published', delivered: followers });
+		expect(resumed.job).toMatchObject({ status: 'done', attempts: 0 });
+		errors.mockRestore();
+	});
+
+	test('a batch that fails once is retried and carries on', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { t, designer, templateId } = await seed({ followers: 3 });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		const fix = await breakCampaign(t, campaignId);
+		await step(t);
+		expect((await state(t, campaignId)).job).toMatchObject({ status: 'running', attempts: 1 });
+		await fix();
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'published',
+			delivered: 3
+		});
+		errors.mockRestore();
+	});
+
+	test('Try again is only for a failed campaign of your own publisher', async () => {
+		const { t, as, designer, templateId } = await seed();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(await errorCode(designer.mutation(api.campaigns.retry, { campaignId }))).toBe(
+			'NOT_FAILED'
+		);
+		await t.run((ctx) => ctx.db.patch(campaignId, { status: 'failed' }));
+		expect(
+			await errorCode(as('other-designer').mutation(api.campaigns.retry, { campaignId }))
+		).toBe('FORBIDDEN');
+	});
+
+	test('the watchdog restarts a job whose chain of batches was lost', async () => {
+		const { t, designer, templateId } = await seed({ followers: 3 });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		// The scheduled first batch never runs, as if its action had died.
+		await t.run(async (ctx) => {
+			for (const fn of await ctx.db.system.query('_scheduled_functions').collect()) {
+				await ctx.scheduler.cancel(fn._id);
+			}
+		});
+		expect(await t.mutation(internal.fanout.resumeStalled, {})).toBe(0);
+		// Later, with nothing run: only the clock moves.
+		vi.setSystemTime(Date.now() + stalledAfter + 60_000);
+		expect(await t.mutation(internal.fanout.resumeStalled, {})).toBe(1);
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'published',
+			delivered: 3
+		});
+	});
+
+	// convex-test's in-memory indexes make this quadratic: 2,000 takes seconds, 10,000 minutes.
+	// The 10,000-follower load test needs a real deployment.
+	test('2,000 followers, in 10 batches, each get one delivery', { timeout: 60_000 }, async () => {
+		const followers = 2000;
+		const { t, designer, templateId } = await seed({ followers });
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+		const result = await state(t, campaignId);
+		expect(recipients(result.deliveries).size).toBe(followers);
+		expect(result.campaign).toMatchObject({ status: 'published', delivered: followers });
+		expect(result.job.batches).toBe(followers / batchSize);
 	});
 });
 

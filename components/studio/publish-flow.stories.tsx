@@ -17,7 +17,7 @@ const campaign: Campaign = {
 const meta = {
 	title: 'Studio/CampaignStatus',
 	component: CampaignStatus,
-	args: { campaign, onPublishChanges: () => {} },
+	args: { campaign, onPublishChanges: () => {}, onTryAgain: async () => {} },
 	decorators: [
 		(Story) => (
 			<div className="w-96 rounded-lg border p-4">
@@ -48,4 +48,12 @@ export const PublishedWithChanges: Story = {
 			finishedAt: startedAt + 9e5
 		}
 	}
+};
+
+export const Failed: Story = {
+	args: { campaign: { ...campaign, status: 'failed', delivered: 6100 } }
+};
+
+export const FailedBeforeAnyDelivery: Story = {
+	args: { campaign: { ...campaign, status: 'failed', delivered: 0 } }
 };

@@ -1,24 +1,53 @@
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
-import { internalMutation } from './_generated/server';
+import { internalAction, internalMutation } from './_generated/server';
 import { deliver } from './deliveries';
 
-// The fan-out of a campaign (issue 48; hardened in 49). Each batch is one scheduled mutation
-// over the next page of the publisher's active subscriptions: it delivers to each, saves the
-// cursor and schedules the next. A batch is a transaction, so a batch that fails delivers
-// nothing and leaves the cursor where it was; `deliver` itself is at most once per subscriber
-// and re-checks consent, so whoever unfollowed before their batch is skipped.
+// The fan-out of a campaign (issues 48 and 49). Each batch is one mutation over the next page
+// of the publisher's active subscriptions: it delivers to each, saves the cursor and schedules
+// the next. A batch is a transaction, so one that fails delivers nothing and leaves the cursor
+// where it was; `run` catches that and tries again with backoff, and after `maxAttempts` the
+// campaign is failed, to be resumed by Try again. Every step is safe to repeat: `deliver` is at
+// most once per subscriber (`by_campaign_subscriber`) and re-checks consent, so whoever
+// unfollowed before their batch is skipped, and two runs of one job are serialized by the job
+// document they both write. A cron restarts jobs whose chain of batches was lost.
 
 /** Subscriptions per batch, well inside a mutation's read and write limits. */
 export const batchSize = 200;
+/** Tries of one batch before the campaign is failed. */
+export const maxAttempts = 5;
+/** The wait before the next try after `attempts` failed ones: 1 s, 2 s, 4 s, 8 s, at most 1 min. */
+export const retryDelay = (attempts: number) => Math.min(1000 * 2 ** (attempts - 1), 60_000);
+/** A running job with nothing for this long has lost its chain; the watchdog restarts it. */
+export const stalledAfter = 10 * 60_000;
+
+/** Runs the job's next batch; if it fails, records that and schedules the retry. */
+export const run = internalAction({
+	args: { jobId: v.id('deliveryJobs') },
+	returns: v.null(),
+	handler: async (ctx, { jobId }) => {
+		try {
+			await ctx.runMutation(internal.fanout.batch, { jobId });
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			await ctx.runMutation(internal.fanout.recordFailure, {
+				jobId,
+				error: message.slice(0, 500)
+			});
+		}
+		return null;
+	}
+});
 
 export const batch = internalMutation({
 	args: { jobId: v.id('deliveryJobs') },
 	returns: v.null(),
 	handler: async (ctx, { jobId }) => {
 		const job = await ctx.db.get(jobId);
-		if (job === null || job.status === 'done') return null;
+		if (job === null || job.status !== 'running') return null;
 		const campaign = (await ctx.db.get(job.campaignId))!;
+		// Checked at each batch, so a campaign that stops going out stops here.
+		if (campaign.status !== 'publishing') return null;
 
 		const page = await ctx.db
 			.query('subscriptions')
@@ -29,7 +58,8 @@ export const batch = internalMutation({
 
 		let delivered = 0;
 		for (const { subscriberId } of page.page) {
-			// Someone who unfollowed and followed again mid fan-out is listed twice; count them once.
+			// Already delivered: someone who unfollowed and followed again mid fan-out is listed
+			// twice, and a resumed job may see a page again. Count them once.
 			const already = await ctx.db
 				.query('inboxDeliveries')
 				.withIndex('by_campaign_subscriber', (q) =>
@@ -41,16 +71,65 @@ export const batch = internalMutation({
 			}
 		}
 
+		const now = Date.now();
 		await ctx.db.patch(campaign._id, {
 			delivered: campaign.delivered + delivered,
-			...(page.isDone ? { status: 'published' as const, finishedAt: Date.now() } : {})
+			...(page.isDone ? { status: 'published' as const, finishedAt: now } : {})
 		});
 		await ctx.db.patch(jobId, {
 			cursor: page.continueCursor,
 			batches: job.batches + 1,
+			attempts: 0,
+			lastError: undefined,
+			updatedAt: now,
 			...(page.isDone ? { status: 'done' as const } : {})
 		});
-		if (!page.isDone) await ctx.scheduler.runAfter(0, internal.fanout.batch, { jobId });
+		if (!page.isDone) await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
 		return null;
+	}
+});
+
+/** A batch failed: try again after a wait, or fail the campaign after the last try. */
+export const recordFailure = internalMutation({
+	args: { jobId: v.id('deliveryJobs'), error: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { jobId, error }) => {
+		const job = await ctx.db.get(jobId);
+		if (job === null || job.status !== 'running') return null;
+		const attempts = job.attempts + 1;
+		console.error(`Fan-out batch failed (job ${jobId}, try ${attempts}): ${error}`);
+		const now = Date.now();
+		if (attempts >= maxAttempts) {
+			await ctx.db.patch(jobId, { status: 'failed', attempts, lastError: error, updatedAt: now });
+			await ctx.db.patch(job.campaignId, { status: 'failed' });
+			return null;
+		}
+		await ctx.db.patch(jobId, { attempts, lastError: error, updatedAt: now });
+		await ctx.scheduler.runAfter(retryDelay(attempts), internal.fanout.run, { jobId });
+		return null;
+	}
+});
+
+/**
+ * Restarts running jobs that have done nothing for `stalledAfter`: a scheduled action runs at
+ * most once, so one that dies before scheduling the next batch or the retry ends the chain.
+ * Restarting a job that was only slow is harmless.
+ */
+export const resumeStalled = internalMutation({
+	args: {},
+	returns: v.number(),
+	handler: async (ctx) => {
+		const now = Date.now();
+		const stalled = await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_status_updated', (q) =>
+				q.eq('status', 'running').lt('updatedAt', now - stalledAfter)
+			)
+			.take(50);
+		for (const job of stalled) {
+			await ctx.db.patch(job._id, { updatedAt: now });
+			await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId: job._id });
+		}
+		return stalled.length;
 	}
 });
