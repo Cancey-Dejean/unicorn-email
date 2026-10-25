@@ -235,3 +235,20 @@ describe('following', () => {
 		]);
 	});
 });
+
+describe('suggested', () => {
+	test('lists approved publishers the caller does not follow, by name', async () => {
+		const { as, northwind } = await seed();
+		const client = as('subscriber');
+		expect((await client.query(api.subscriptions.suggested, {})).map((p) => p.name)).toEqual([
+			'Alder & Oak',
+			'Northwind Coffee'
+		]);
+
+		await client.mutation(api.subscriptions.follow, { publisherId: northwind, source: 'search' });
+		expect((await client.query(api.subscriptions.suggested, {})).map((p) => p.name)).toEqual([
+			'Alder & Oak'
+		]);
+		expect(await client.query(api.subscriptions.suggested, { limit: 0 })).toEqual([]);
+	});
+});

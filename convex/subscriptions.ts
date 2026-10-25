@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { requireUser } from './lib/auth';
+import { getUser, requireIdentity, requireUser } from './lib/auth';
 import type { consentSource } from './schema';
 
 /** The subscriber's unrevoked subscription to the publisher, or null when they don't follow it. */
@@ -104,7 +104,10 @@ export const following = query({
 		})
 	),
 	handler: async (ctx) => {
-		const user = await requireUser(ctx);
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return [];
 		const subscriptions = await ctx.db
 			.query('subscriptions')
 			.withIndex('by_subscriber_revoked', (q) =>
@@ -128,5 +131,56 @@ export const following = query({
 			})
 		);
 		return publishers.filter((p) => p !== null).sort((a, b) => a.name.localeCompare(b.name));
+	}
+});
+
+/** Most publishers `suggested` returns. */
+export const maxSuggested = 12;
+
+/**
+ * Approved publishers the caller doesn't follow, by name, for the empty inbox's suggestions
+ * (and Discover, issue 135). No ranking or profiling: an alphabetical slice.
+ */
+export const suggested = query({
+	args: { limit: v.optional(v.number()) },
+	returns: v.array(
+		v.object({
+			_id: v.id('publishers'),
+			name: v.string(),
+			slug: v.string(),
+			category: v.string(),
+			description: v.string(),
+			cadence: v.optional(v.string())
+		})
+	),
+	handler: async (ctx, { limit = maxSuggested }) => {
+		await requireIdentity(ctx);
+		// A caller whose `users` row is still being created follows nobody yet.
+		const user = await getUser(ctx);
+		const approved = await ctx.db
+			.query('publishers')
+			.withIndex('by_status', (q) => q.eq('status', 'approved'))
+			.collect();
+		const follows = user
+			? await ctx.db
+					.query('subscriptions')
+					.withIndex('by_subscriber_revoked', (q) =>
+						q.eq('subscriberId', user._id).eq('revokedAt', undefined)
+					)
+					.collect()
+			: [];
+		const followed = new Set(follows.map((s) => s.publisherId));
+		return approved
+			.filter((p) => !followed.has(p._id))
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.slice(0, Math.max(0, Math.min(limit, maxSuggested)))
+			.map((p) => ({
+				_id: p._id,
+				name: p.name,
+				slug: p.slug,
+				category: p.category,
+				description: p.description,
+				cadence: p.cadence
+			}));
 	}
 });

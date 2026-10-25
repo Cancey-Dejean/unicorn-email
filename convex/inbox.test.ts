@@ -167,6 +167,20 @@ describe('list', () => {
 		expect(await titles(subscriber, 'favorites', alderOak)).toEqual(['Walnut chair', 'Oak table']);
 	});
 
+	test('is empty for a signed-in user whose row is still being created', async () => {
+		const { as } = await seed();
+		const newcomer = as('newcomer');
+		expect(
+			(await newcomer.query(api.inbox.list, { folder: 'inbox', paginationOpts: firstPage })).page
+		).toEqual([]);
+		expect(await newcomer.query(api.inbox.counts, {})).toEqual({
+			inbox: 0,
+			unread: 0,
+			favorites: 0,
+			archive: 0
+		});
+	});
+
 	test('requires a signed-in user', async () => {
 		const { t } = await seed();
 		expect(
@@ -232,6 +246,13 @@ describe('get', () => {
 	test('another subscriber’s delivery is not found', async () => {
 		const { as, sent } = await seed();
 		expect(await as('other').query(api.inbox.get, { deliveryId: sent['Oak table'] })).toBeNull();
+	});
+
+	test('an ID that is not a delivery is not found', async () => {
+		const { as, subscriber } = await seed();
+		for (const deliveryId of ['not-an-id', subscriber]) {
+			expect(await as('subscriber').query(api.inbox.get, { deliveryId })).toBeNull();
+		}
 	});
 
 	test('keeps showing the sent revision after the promotion is revised', async () => {
@@ -369,5 +390,96 @@ describe('update', () => {
 			})
 		);
 		expect(code).toBe('TOO_MANY');
+	});
+});
+
+describe('counts', () => {
+	test('counts each folder, leaving out hidden deliveries', async () => {
+		const { as, sent } = await seed();
+		const subscriber = as('subscriber');
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [sent['Oak table']],
+			archived: true,
+			favorite: true
+		});
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [sent['Walnut chair']],
+			read: true
+		});
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [sent['Brewing guide']],
+			hidden: true
+		});
+
+		expect(await subscriber.query(api.inbox.counts, {})).toEqual({
+			inbox: 2,
+			unread: 1,
+			favorites: 1,
+			archive: 1
+		});
+		expect(await as('other').query(api.inbox.counts, {})).toEqual({
+			inbox: 4,
+			unread: 4,
+			favorites: 0,
+			archive: 0
+		});
+	});
+});
+
+describe('neighbors', () => {
+	test('places a delivery in its folder with previous and next', async () => {
+		const { as, sent } = await seed();
+		expect(
+			await as('subscriber').query(api.inbox.neighbors, {
+				deliveryId: sent['Ethiopia roast'],
+				folder: 'inbox'
+			})
+		).toEqual({
+			position: 2,
+			total: 4,
+			previousId: sent['Brewing guide'],
+			nextId: sent['Walnut chair']
+		});
+	});
+
+	test('keeps the place of a delivery that just left the folder', async () => {
+		const { as, sent } = await seed();
+		const subscriber = as('subscriber');
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [sent['Ethiopia roast']],
+			read: true
+		});
+		expect(
+			await subscriber.query(api.inbox.neighbors, {
+				deliveryId: sent['Ethiopia roast'],
+				folder: 'unread'
+			})
+		).toEqual({
+			position: 2,
+			total: 4,
+			previousId: sent['Brewing guide'],
+			nextId: sent['Walnut chair']
+		});
+	});
+
+	test('pages within one publisher', async () => {
+		const { as, sent, alderOak } = await seed();
+		expect(
+			await as('subscriber').query(api.inbox.neighbors, {
+				deliveryId: sent['Walnut chair'],
+				folder: 'inbox',
+				publisherId: alderOak
+			})
+		).toEqual({ position: 1, total: 2, previousId: null, nextId: sent['Oak table'] });
+	});
+
+	test('another subscriber’s delivery is not found', async () => {
+		const { as, sent } = await seed();
+		expect(
+			await as('other').query(api.inbox.neighbors, {
+				deliveryId: sent['Oak table'],
+				folder: 'inbox'
+			})
+		).toBeNull();
 	});
 });
