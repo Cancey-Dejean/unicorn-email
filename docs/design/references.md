@@ -237,6 +237,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Send a test to my inbox first** sits in the "when" state, as designed, and sends the draft as it would be published (checked and sanitized on the server) to the sender's own inbox only. Then: "Test sent to your own inbox."
   - **In the inbox a test is labelled Test**: an outlined badge before the subject in the list, the reading pane and the full-screen reader. It is otherwise an ordinary delivery, and in no campaign's counts.
   - **The audience stays one total**, as designed.
+- **Built in #51, scheduling, pause and stop (approved by the owner on 2026-10-25):**
+  - **Later is on**, as designed: date and time, in the viewer's own time zone by name; Continue says so when the time is less than a minute away. Confirm reads "Schedule for … ?" and its button is Schedule. This replaces #48's disabled Later.
+  - **Status follows design 08**: Scheduled has Reschedule (back to "when", Later and the time filled in; no test send, as what goes out was frozen when scheduled) and Cancel schedule; Publishing has Pause; Paused has Resume and Stop for good. The line under the bar reads "Goes out …" while scheduled.
+  - **After Cancel schedule or Stop for good** the panel starts over at Publish, with one line on top: "The scheduled send was cancelled." or "Stopped after x of y were delivered." The studio lists show Published if anyone got it, otherwise as before.
+  - **Rate limit**: 10 publishes or schedules per publisher in any 24 hours, and 20 test sends per member an hour, each refused with when the next is allowed: "Your publisher has published 10 times in the last 24 hours. You can publish again today at 3:40 PM."
 
 ### 09 — Admin: publishers, takedown and audit log
 

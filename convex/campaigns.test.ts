@@ -3,6 +3,7 @@ import { ConvexError } from 'convex/values';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
+import { publishLimit, testLimit } from './campaigns';
 import { batchSize, maxAttempts, stalledAfter } from './fanout';
 import schema from './schema';
 import { modules } from './test.setup';
@@ -422,7 +423,7 @@ describe('fan-out', () => {
 		const { t, as, designer, templateId } = await seed();
 		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
 		expect(await errorCode(designer.mutation(api.campaigns.retry, { campaignId }))).toBe(
-			'NOT_FAILED'
+			'WRONG_STATUS'
 		);
 		await t.run((ctx) => ctx.db.patch(campaignId, { status: 'failed' }));
 		expect(
@@ -590,6 +591,263 @@ describe('audience', () => {
 		});
 		for (const id of [...subscribers, unfollowed]) expect(seen).not.toContain(id);
 		expect(seen).not.toContain('subscriber-');
+	});
+});
+
+const hourMs = 3_600_000;
+
+/** The promotion as the studio lists show it. */
+const listed = async (fixture: Fixture) =>
+	(await fixture.designer.query(api.studio.promotions, { publisherId: fixture.alderOak }))[0];
+
+const setPublisher = (fixture: Fixture, status: 'approved' | 'suspended') =>
+	fixture.t.run((ctx) => ctx.db.patch(fixture.alderOak, { status }));
+
+describe('scheduling', () => {
+	test('a scheduled send freezes now and goes out at its time, to whoever follows then', async () => {
+		const fixture = await seed();
+		const { t, designer, templateId, promotionId } = fixture;
+		const at = Date.now() + hourMs;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: at
+		});
+
+		const before = await state(t, campaignId);
+		expect(before.campaign).toMatchObject({ status: 'scheduled', scheduledFor: at, audience: 2 });
+		expect(before.job.status).toBe('waiting');
+		expect(before.deliveries).toEqual([]);
+		expect((await t.run((ctx) => ctx.db.get(promotionId)))!.currentRevisionId).toBeUndefined();
+		expect(await listed(fixture)).toMatchObject({ status: 'scheduled', delivered: 0 });
+		expect(await errorCode(designer.action(api.campaigns.publish, publishArgs(templateId)))).toBe(
+			'ALREADY_PUBLISHING'
+		);
+
+		// Edits and new followers before it starts: the frozen copy goes, to everyone following then.
+		await designer.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 1,
+			html: '<h1>Winter</h1>',
+			css: ''
+		});
+		await t.run(async (ctx) => {
+			const late = await ctx.db.insert('users', { tokenIdentifier: 'clerk|late', clerkId: 'late' });
+			await ctx.db.insert('subscriptions', {
+				subscriberId: late,
+				publisherId: fixture.alderOak,
+				consentedAt: 0,
+				source: 'seed'
+			});
+		});
+		await fanOut(t);
+
+		const after = await state(t, campaignId);
+		expect(after.campaign).toMatchObject({ status: 'published', audience: 3, delivered: 3 });
+		expect(after.campaign.startedAt).toBeGreaterThanOrEqual(at);
+		expect((await t.run((ctx) => ctx.db.get(promotionId)))!.currentRevisionId).toBe(
+			after.campaign.revisionId
+		);
+		expect(await designer.query(api.studio.published, { promotionId })).toMatchObject({
+			html: expect.stringContaining('Autumn')
+		});
+	});
+
+	test('reschedule moves it; reschedule without a time sends it now', async () => {
+		const { t, designer, templateId } = await seed();
+		const start = Date.now();
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: start + hourMs
+		});
+		await designer.mutation(api.campaigns.reschedule, {
+			campaignId,
+			scheduledFor: start + 3 * hourMs
+		});
+		// Past the first time: the old start was called off.
+		vi.advanceTimersByTime(2 * hourMs);
+		await t.finishInProgressScheduledFunctions();
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'scheduled',
+			scheduledFor: start + 3 * hourMs
+		});
+
+		await designer.mutation(api.campaigns.reschedule, { campaignId });
+		// Only what is due now: it has started, long before the time it had.
+		vi.advanceTimersByTime(1);
+		await t.finishInProgressScheduledFunctions();
+		const started = (await state(t, campaignId)).campaign;
+		expect(started.status).toBe('publishing');
+		expect(started.startedAt).toBeLessThan(start + 3 * hourMs);
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'published',
+			delivered: 2
+		});
+	});
+
+	test('cancel schedule sends nothing and leaves the promotion as it was', async () => {
+		const fixture = await seed();
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: Date.now() + hourMs
+		});
+		await designer.mutation(api.campaigns.cancel, { campaignId });
+		await fanOut(t);
+
+		const result = await state(t, campaignId);
+		expect(result.campaign.status).toBe('canceled');
+		expect(result.job.status).toBe('canceled');
+		expect(result.deliveries).toEqual([]);
+		expect(await listed(fixture)).toMatchObject({ status: 'draft', delivered: 0 });
+		expect(await designer.query(api.campaigns.forDraft, { templateId })).toMatchObject({
+			latest: { status: 'canceled', delivered: 0 }
+		});
+		// It can be published again.
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+		expect(await listed(fixture)).toMatchObject({ status: 'published', delivered: 2 });
+	});
+
+	test('a time in the past, or more than a year ahead, is refused', async () => {
+		const { designer, templateId } = await seed();
+		for (const scheduledFor of [Date.now() - 1, Date.now() + 400 * 24 * hourMs]) {
+			expect(
+				await errorCode(
+					designer.action(api.campaigns.publish, { ...publishArgs(templateId), scheduledFor })
+				)
+			).toBe('INVALID');
+		}
+	});
+
+	test("a suspended publisher's scheduled send doesn't go out", async () => {
+		const fixture = await seed();
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: Date.now() + hourMs
+		});
+		await setPublisher(fixture, 'suspended');
+		await fanOut(t);
+		const result = await state(t, campaignId);
+		expect(result.campaign.status).toBe('failed');
+		expect(result.deliveries).toEqual([]);
+		expect(await errorCode(designer.mutation(api.campaigns.retry, { campaignId }))).toBe(
+			'PUBLISHER_INACTIVE'
+		);
+	});
+});
+
+describe('pause and stop', () => {
+	test('pausing stops the remaining batches; resume finishes without resending', async () => {
+		const followers = batchSize * 2 + 5;
+		const fixture = await seed({ followers });
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		await designer.mutation(api.campaigns.pause, { campaignId });
+		await fanOut(t);
+
+		const paused = await state(t, campaignId);
+		expect(paused.campaign).toMatchObject({ status: 'paused', delivered: batchSize });
+		expect(paused.job.status).toBe('paused');
+		expect(await listed(fixture)).toMatchObject({ status: 'paused', delivered: batchSize });
+		// The watchdog leaves a paused job alone.
+		vi.setSystemTime(Date.now() + stalledAfter + 60_000);
+		expect(await t.mutation(internal.fanout.resumeStalled, {})).toBe(0);
+
+		await designer.mutation(api.campaigns.resume, { campaignId });
+		await fanOut(t);
+		const resumed = await state(t, campaignId);
+		expect(recipients(resumed.deliveries).size).toBe(followers);
+		expect(resumed.campaign).toMatchObject({ status: 'published', delivered: followers });
+	});
+
+	test('stop for good keeps what was delivered and sends no more', async () => {
+		const fixture = await seed({ followers: batchSize + 5 });
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		await designer.mutation(api.campaigns.pause, { campaignId });
+		await designer.mutation(api.campaigns.cancel, { campaignId });
+		await fanOut(t);
+
+		const result = await state(t, campaignId);
+		expect(result.campaign).toMatchObject({ status: 'canceled', delivered: batchSize });
+		expect(result.deliveries).toHaveLength(batchSize);
+		expect(await listed(fixture)).toMatchObject({ status: 'published', delivered: batchSize });
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+	});
+
+	test('a publisher suspended mid fan-out sends no more until reinstated', async () => {
+		const fixture = await seed({ followers: batchSize + 5 });
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		await setPublisher(fixture, 'suspended');
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'paused',
+			delivered: batchSize
+		});
+		expect(await errorCode(designer.mutation(api.campaigns.resume, { campaignId }))).toBe(
+			'PUBLISHER_INACTIVE'
+		);
+
+		await setPublisher(fixture, 'approved');
+		await designer.mutation(api.campaigns.resume, { campaignId });
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'published',
+			delivered: batchSize + 5
+		});
+	});
+
+	test('each control is for its own status, and only for members', async () => {
+		const { t, as, designer, templateId } = await seed();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(
+			await errorCode(as('other-designer').mutation(api.campaigns.pause, { campaignId }))
+		).toBe('FORBIDDEN');
+		for (const control of [api.campaigns.resume, api.campaigns.cancel, api.campaigns.reschedule]) {
+			expect(await errorCode(designer.mutation(control, { campaignId }))).toBe('WRONG_STATUS');
+		}
+		await fanOut(t);
+		expect(await errorCode(designer.mutation(api.campaigns.pause, { campaignId }))).toBe(
+			'WRONG_STATUS'
+		);
+	});
+});
+
+describe('rate limit', () => {
+	test(`${publishLimit} publishes a day per publisher, with when the next is allowed`, async () => {
+		const { t, designer, templateId } = await seed();
+		const first = Date.now();
+		for (let i = 0; i < publishLimit; i++) {
+			await designer.action(api.campaigns.publish, publishArgs(templateId));
+			await fanOut(t);
+		}
+		const refused = await designer.action(api.campaigns.publish, publishArgs(templateId)).then(
+			() => null,
+			(e: ConvexError<{ code: string; limit: number; retryAt: number }>) => e.data
+		);
+		expect(refused).toMatchObject({ code: 'RATE_LIMITED', limit: publishLimit });
+		expect(refused!.retryAt).toBeGreaterThanOrEqual(first + 24 * hourMs);
+
+		vi.setSystemTime(refused!.retryAt + 1);
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+	});
+
+	test(`${testLimit} test sends an hour per member`, async () => {
+		const { designer, templateId } = await seed();
+		for (let i = 0; i < testLimit; i++) {
+			await designer.action(api.campaigns.sendTest, testArgs(templateId));
+		}
+		expect(await errorCode(designer.action(api.campaigns.sendTest, testArgs(templateId)))).toBe(
+			'RATE_LIMITED'
+		);
+		vi.setSystemTime(Date.now() + hourMs + 1);
+		await designer.action(api.campaigns.sendTest, testArgs(templateId));
 	});
 });
 

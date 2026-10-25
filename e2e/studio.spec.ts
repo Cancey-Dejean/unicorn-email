@@ -342,7 +342,6 @@ test('Continue leads on to when and confirm; closing the panel goes back to the 
 	await continueButton.click();
 	await expect(page.getByRole('heading', { name: 'When should it go out?' })).toBeVisible();
 	await expect(page.getByRole('radio', { name: /^Now/ })).toBeChecked();
-	await expect(page.getByRole('radio', { name: /^Later/ })).toBeDisabled();
 	await expect(page.getByText(/followers? of Alder & Oak will receive it\./)).toBeVisible();
 
 	await continueButton.click();
@@ -351,6 +350,31 @@ test('Continue leads on to when and confirm; closing the panel goes back to the 
 	await expect(page.getByRole('button', { name: 'Publish now' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Back' }).click();
 	await expect(page.getByRole('heading', { name: 'When should it go out?' })).toBeVisible();
+
+	// Later asks for a date and time, and the confirmation names it. A time already past is
+	// refused before confirming.
+	await page.getByText('Pick a date and time').click();
+	await expect(page.getByRole('radio', { name: /^Later/ })).toBeChecked();
+	const date = page.getByLabel('Date', { exact: true });
+	await expect(date).toBeVisible();
+	await expect(page.getByText(/^Your time zone, /)).toBeVisible();
+	await date.fill('2020-01-01');
+	await continueButton.click();
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Choose a time at least a minute from now.' })
+	).toBeVisible();
+	const year = new Date().getFullYear() + 1;
+	await date.fill(`${year}-06-15`);
+	await page.getByLabel('Time', { exact: true }).fill('09:30');
+	await continueButton.click();
+	await expect(
+		page.getByRole('heading', { name: 'Schedule for Jun 15 at 9:30 AM?' })
+	).toBeVisible();
+	await expect(
+		page.getByText(/This goes out Jun 15 at 9:30 AM to everyone following then/)
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeEnabled();
+	await page.getByRole('button', { name: 'Back' }).click();
 
 	// Closing goes back to the start, keeping what was typed.
 	await page.keyboard.press('Escape');
