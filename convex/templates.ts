@@ -2,17 +2,13 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
+import { maxNameLength, maxNoteLength, maxSourceLength } from './lib/templateLimits';
 
 // Templates and their revision history (issue 41). Every function acts for one publisher and
 // checks the caller's membership of it (PLAN.md, "Authorization rules" 3): a template of
 // another publisher is refused with `FORBIDDEN`, whatever ID the client sends. The HTML and CSS
 // stored here are untrusted designer input; only the sanitized artifact made at publish is ever
 // shown to subscribers.
-
-/** Longest `html` or `css` a template may hold, in characters, well inside a Convex document. */
-export const maxSourceLength = 200_000;
-const maxNameLength = 120;
-const maxNoteLength = 200;
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -63,8 +59,8 @@ async function snapshot(
 	});
 }
 
-/** Inserts a template with its first revision. */
-async function insertTemplate(
+/** Inserts a template with its first revision. Shared with the seed. */
+export async function insertTemplate(
 	ctx: MutationCtx,
 	fields: Pick<Doc<'templates'>, 'publisherId' | 'name' | 'html' | 'css'> &
 		Partial<Pick<Doc<'templates'>, 'promotionId' | 'startedFrom'>>,
@@ -176,9 +172,12 @@ export const gallery = query({
 	}
 });
 
-/** A template's working copy and its concurrency token, for the editor. */
+/**
+ * A template's working copy and its concurrency token, for the editor. Takes the URL's ID as a
+ * string, so a malformed one is `NOT_FOUND` like a missing one.
+ */
 export const get = query({
-	args: { templateId: v.id('templates') },
+	args: { templateId: v.string() },
 	returns: v.object({
 		_id: v.id('templates'),
 		publisherId: v.id('publishers'),
@@ -190,7 +189,9 @@ export const get = query({
 		updatedAt: v.number(),
 		updatedByName: v.optional(v.string())
 	}),
-	handler: async (ctx, { templateId }) => {
+	handler: async (ctx, args) => {
+		const templateId = ctx.db.normalizeId('templates', args.templateId);
+		if (templateId === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		const template = await getTemplate(ctx, templateId);
 		await requirePublisherMember(ctx, template.publisherId);
 		return {
@@ -263,6 +264,25 @@ export const create = mutation({
 			'Created',
 			user._id
 		);
+	}
+});
+
+/**
+ * Renames a template, and the promotion when it is that promotion's draft. The name is not part
+ * of the working copy, so it leaves `version` alone and never conflicts with a save.
+ */
+export const rename = mutation({
+	args: { templateId: v.id('templates'), name: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const template = await getTemplate(ctx, args.templateId);
+		await requirePublisherMember(ctx, template.publisherId);
+		const name = checkText(args.name, maxNameLength);
+		await ctx.db.patch(template._id, { name });
+		if (template.promotionId !== undefined) {
+			await ctx.db.patch(template.promotionId, { title: name });
+		}
+		return null;
 	}
 });
 

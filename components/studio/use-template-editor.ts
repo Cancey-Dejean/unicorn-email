@@ -1,0 +1,199 @@
+'use client';
+
+// The studio editor's working copy and autosave (issue 42), on `templates.get` and the save
+// mutations from issue 41.
+//
+// Edits stay in this hook and are autosaved shortly after typing stops, naming the version they
+// started from. If someone else saved since, nothing is overwritten: the conflict is kept until
+// the designer loads theirs or keeps their own over it. While there are no unsaved edits here,
+// a newer copy saved elsewhere (another tab, a teammate, a restore) replaces what is on screen.
+import { useMutation, useQuery } from 'convex/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
+import { saveBlocker, type SaveBlocker } from '@/lib/template-source';
+
+/** How long typing has to pause before an autosave. */
+const autosaveDelay = 800;
+/** How long to wait before trying again when a save fails for any other reason. */
+const retryDelay = 5000;
+
+export type Source = { html: string; css: string };
+
+/** The newer copy someone else saved, from a refused save. */
+export type Theirs = Source & { version: number; updatedAt: number; updatedByName?: string };
+
+export type SaveStatus =
+	| { kind: 'saved' }
+	| { kind: 'saving' }
+	/** The draft can't be saved as it stands; the reason is shown above the code. */
+	| { kind: 'blocked'; blocker: SaveBlocker }
+	| { kind: 'conflict'; theirs: Theirs }
+	/** A save failed for another reason (offline, for example) and will be tried again. */
+	| { kind: 'error' };
+
+type Result = { status: 'saved'; version: number } | { status: 'conflict'; theirs: Theirs };
+
+/** How a save, a saved version or a restore went. */
+export type Outcome = 'saved' | 'conflict' | 'blocked' | 'failed';
+
+const same = (a: Source, b: Source) => a.html === b.html && a.css === b.css;
+
+export function useTemplateEditor(templateId: string) {
+	const id = templateId as Id<'templates'>;
+	const server = useQuery(api.templates.get, { templateId });
+	const autosaveMutation = useMutation(api.templates.autosave);
+	const saveMutation = useMutation(api.templates.save);
+	const restoreMutation = useMutation(api.templates.restore);
+
+	/** What is in the editor. Null until the template has loaded. */
+	const [draft, setDraft] = useState<Source | null>(null);
+	/** The server's copy at `base`, the version `draft` was started from. */
+	const [saved, setSaved] = useState<Source | null>(null);
+	const [base, setBaseState] = useState(0);
+	const [conflict, setConflict] = useState<Theirs | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [busy, setBusy] = useState(false);
+
+	// Writes run one at a time, in order, and each reads the version the previous one left.
+	const baseRef = useRef(0);
+	const setBase = (version: number) => {
+		baseRef.current = version;
+		setBaseState(version);
+	};
+	const queue = useRef<Promise<unknown>>(Promise.resolve());
+	const draftRef = useRef(draft);
+	useEffect(() => {
+		draftRef.current = draft;
+	});
+
+	const dirty = draft !== null && saved !== null && !same(draft, saved);
+	const blocker = dirty && draft ? saveBlocker(draft.html, draft.css) : null;
+
+	// Take the server's copy when it first loads, and whenever it moves past ours while there
+	// is nothing unsaved here to lose. Versions only grow, so an older copy still in flight from
+	// before our own save is never taken. Done while rendering, so the stale copy never shows.
+	if (server && !busy && !conflict && (draft === null || (!dirty && server.version > base))) {
+		const copy = { html: server.html, css: server.css };
+		setDraft(copy);
+		setSaved(copy);
+		setBaseState(server.version);
+	}
+	useEffect(() => {
+		baseRef.current = base;
+	}, [base]);
+
+	/**
+	 * Queues one write. `run` gets the version to name; `wrote` is the copy it sends, which
+	 * becomes the saved copy. A restore sends none: its copy arrives through `templates.get`.
+	 */
+	const write = useCallback(
+		(run: (expectedVersion: number) => Promise<Result>, wrote: Source | null) => {
+			const task = queue.current.then(async (): Promise<Outcome> => {
+				setBusy(true);
+				try {
+					const result = await run(baseRef.current);
+					if (result.status === 'conflict') {
+						setConflict(result.theirs);
+						return 'conflict';
+					}
+					if (wrote) {
+						setBase(result.version);
+						setSaved(wrote);
+					}
+					setFailed(false);
+					return 'saved';
+				} catch (error) {
+					console.error('Could not save the template', error);
+					setFailed(true);
+					return 'failed';
+				} finally {
+					setBusy(false);
+				}
+			});
+			queue.current = task;
+			return task;
+		},
+		[]
+	);
+
+	/** Autosaves what is on screen now. */
+	const flush = useCallback(async (): Promise<Outcome> => {
+		const current = draftRef.current;
+		if (current === null || saveBlocker(current.html, current.css)) return 'blocked';
+		return await write(
+			(expectedVersion) => autosaveMutation({ templateId: id, expectedVersion, ...current }),
+			current
+		);
+	}, [autosaveMutation, id, write]);
+
+	// Autosave once typing pauses; after a failure, try again a little later.
+	useEffect(() => {
+		if (!dirty || blocker || conflict || busy) return;
+		const timer = setTimeout(() => void flush(), failed ? retryDelay : autosaveDelay);
+		return () => clearTimeout(timer);
+	}, [draft, dirty, blocker, conflict, busy, failed, flush]);
+
+	const status: SaveStatus = conflict
+		? { kind: 'conflict', theirs: conflict }
+		: blocker
+			? { kind: 'blocked', blocker }
+			: failed
+				? { kind: 'error' }
+				: dirty || busy
+					? { kind: 'saving' }
+					: { kind: 'saved' };
+
+	return {
+		template: server,
+		draft,
+		status,
+		setHtml: (html: string) => setDraft((d) => (d ? { ...d, html } : d)),
+		setCss: (css: string) => setDraft((d) => (d ? { ...d, css } : d)),
+		flush,
+
+		/** Saves what is on screen as a named revision in the history. */
+		saveVersion: async (note: string): Promise<Outcome> => {
+			const current = draftRef.current;
+			if (conflict) return 'conflict';
+			if (current === null || saveBlocker(current.html, current.css)) return 'blocked';
+			return await write(
+				(expectedVersion) => saveMutation({ templateId: id, expectedVersion, note, ...current }),
+				current
+			);
+		},
+
+		/** Makes an old revision the working copy, after saving what is on screen. */
+		restore: async (revisionId: Id<'templateRevisions'>): Promise<Outcome> => {
+			if (conflict) return 'conflict';
+			if (dirty) {
+				const saved = await flush();
+				if (saved !== 'saved') return saved;
+			}
+			return await write(
+				(expectedVersion) => restoreMutation({ templateId: id, revisionId, expectedVersion }),
+				null
+			);
+		},
+
+		/** Conflict: drop the edits here and continue from their copy. */
+		loadTheirs: () => {
+			if (!conflict) return;
+			const copy = { html: conflict.html, css: conflict.css };
+			setDraft(copy);
+			setSaved(copy);
+			setBase(conflict.version);
+			setConflict(null);
+		},
+
+		/** Conflict: keep the edits here; the next autosave writes them over their copy. */
+		keepMine: () => {
+			if (!conflict) return;
+			setSaved({ html: conflict.html, css: conflict.css });
+			setBase(conflict.version);
+			setConflict(null);
+		}
+	};
+}
+
+export type TemplateEditor = ReturnType<typeof useTemplateEditor>;

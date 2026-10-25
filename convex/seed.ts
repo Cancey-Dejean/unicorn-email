@@ -9,11 +9,13 @@ import {
 	seedPublishers,
 	seedSends,
 	seedSubscriptions,
+	seedTemplates,
 	type SeedPerson
 } from './lib/seedData';
 import { addMembership } from './memberships';
 import { publishRevision, storeArtifact } from './promotions';
 import { recordConsent } from './subscriptions';
+import { insertTemplate } from './templates';
 import { upsertClerkUser } from './users';
 
 /** The Clerk user ID of each seed person. */
@@ -26,15 +28,16 @@ const clerkIds = v.object({
 } satisfies Record<SeedPerson, unknown>);
 
 /**
- * Writes the seed people, publishers, memberships and the SuperAdmin role (issue 34), and the
- * subscribers' follows, promotions and inbox deliveries (issue 40). Run it
+ * Writes the seed people, publishers, memberships and the SuperAdmin role (issue 34), the
+ * subscribers' follows, promotions and inbox deliveries (issue 40), and the designers' templates
+ * and drafts (issue 42). Returns each draft's template ID, for the editor's URL. Run it
  * through `vp run seed`, which creates the people in Clerk first and passes their Clerk IDs.
  * Everything is looked up before it is inserted, so running it again changes nothing.
  * Internal, so only the CLI with deploy access can call it.
  */
 export const run = internalMutation({
 	args: { clerkIds },
-	returns: v.null(),
+	returns: v.array(v.object({ draft: v.string(), templateId: v.id('templates') })),
 	handler: async (ctx, args) => {
 		const ids = {} as Record<SeedPerson, Id<'users'>>;
 		for (const [key, person] of Object.entries(seedPeople) as [
@@ -75,9 +78,54 @@ export const run = internalMutation({
 		}
 
 		await seedInbox(ctx, ids, publisherIds);
-		return null;
+		return await seedStudio(ctx, ids, publisherIds);
 	}
 });
+
+/** Each designer's gallery template and a promotion draft started from it. */
+async function seedStudio(
+	ctx: MutationCtx,
+	ids: Record<SeedPerson, Id<'users'>>,
+	publisherIds: Record<(typeof seedPublishers)[number]['slug'], Id<'publishers'>>
+) {
+	const drafts: { draft: string; templateId: Id<'templates'> }[] = [];
+	for (const { publisher, name, source, draft } of seedTemplates) {
+		const publisherId = publisherIds[publisher];
+		const owner = seedPublishers.find((p) => p.slug === publisher);
+		const userId = ids[owner && 'owner' in owner ? owner.owner : 'admin'];
+		const gallery = await ctx.db
+			.query('templates')
+			.withIndex('by_publisher_promotion', (q) =>
+				q.eq('publisherId', publisherId).eq('promotionId', undefined)
+			)
+			.collect();
+		const templateId =
+			gallery.find((t) => t.name === name)?._id ??
+			(await insertTemplate(ctx, { publisherId, name, ...sources[source] }, 'Created', userId));
+
+		const started = await ctx.db
+			.query('templates')
+			.withIndex('by_started_from', (q) => q.eq('startedFrom', templateId))
+			.collect();
+		let draftId = started.find((t) => t.name === draft)?._id;
+		if (draftId === undefined) {
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId,
+				title: draft,
+				createdBy: userId,
+				status: 'active'
+			});
+			draftId = await insertTemplate(
+				ctx,
+				{ publisherId, name: draft, ...sources[source], promotionId, startedFrom: templateId },
+				`Started from “${name}”`,
+				userId
+			);
+		}
+		drafts.push({ draft, templateId: draftId });
+	}
+	return drafts;
+}
 
 /**
  * Follows, the six reviewed mock promotions and the sends in `seedSends`. Deliveries get their

@@ -1,0 +1,152 @@
+'use client';
+
+// HTML and CSS tabs over the code editor (07), with Format, the size, and the reason a draft
+// can't be saved or a change was refused. Both editors stay mounted, so each keeps its own
+// undo history and cursor when switching tabs.
+import { CircleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react';
+import { useState } from 'react';
+import { CodeEditor } from '@/components/code-editor';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { maxSourceLength } from '@/convex/lib/templateLimits';
+import {
+	cssProblems,
+	formatCount,
+	formatSource,
+	htmlProblems,
+	languageName,
+	tooLargeMessage,
+	type Language
+} from '@/lib/template-source';
+import { cn } from '@/lib/utils';
+import type { TemplateEditor } from './use-template-editor';
+
+/** A message about the last thing the designer tried, until they dismiss it or try again. */
+type Notice = { title: string; description: string };
+
+export function CodePanel({ editor }: { editor: TemplateEditor }) {
+	const [file, setFile] = useState<Language>('html');
+	const [notice, setNotice] = useState<Notice | null>(null);
+	const draft = editor.draft;
+	if (!draft) return null;
+
+	const text = draft[file];
+	const blocker = editor.status.kind === 'blocked' ? editor.status.blocker : null;
+
+	async function format() {
+		if (!draft) return;
+		try {
+			const formatted = await formatSource(file, draft[file]);
+			setNotice(null);
+			if (formatted.length > maxSourceLength) {
+				setNotice({
+					title: 'Not formatted',
+					description: tooLargeMessage(file, formatted.length)
+				});
+			} else if (file === 'html') editor.setHtml(formatted);
+			else editor.setCss(formatted);
+		} catch (error) {
+			// Prettier's first line says what it couldn't parse and where.
+			const reason = error instanceof Error ? error.message.split('\n')[0] : '';
+			setNotice({
+				title: `Couldn’t format the ${languageName[file]}`,
+				description: `${reason} Fix it and try again.`.trim()
+			});
+		}
+	}
+
+	const reject = (language: Language) => (length: number) =>
+		setNotice({
+			title: 'That change wasn’t made',
+			description: `${tooLargeMessage(language, length)} Nothing was added.`
+		});
+
+	const editorProps = {
+		maxLength: maxSourceLength,
+		onSave: () => void editor.flush(),
+		onFormat: () => void format()
+	};
+
+	return (
+		<div className="flex h-full min-h-0 flex-col">
+			<div className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
+				<Tabs
+					value={file}
+					onValueChange={(value) => (value === 'html' || value === 'css') && setFile(value)}
+				>
+					<TabsList aria-label="File" className="h-8">
+						<TabsTrigger value="html">HTML</TabsTrigger>
+						<TabsTrigger value="css">CSS</TabsTrigger>
+					</TabsList>
+				</Tabs>
+				<span
+					className={cn(
+						'ms-auto text-xs whitespace-nowrap text-muted-foreground tabular-nums',
+						text.length > maxSourceLength * 0.9 && 'text-destructive'
+					)}
+					title={`${formatCount(text.length)} of ${formatCount(maxSourceLength)} characters`}
+				>
+					{(text.length / 1000).toFixed(1)}k / {maxSourceLength / 1000}k
+					<span className="sr-only"> characters</span>
+				</span>
+				<Button
+					variant="ghost"
+					size="sm"
+					onClick={() => void format()}
+					aria-keyshortcuts="Shift+Alt+F"
+					title="Format (Shift+Alt+F)"
+				>
+					<WandSparklesIcon />
+					<span className="max-md:sr-only">Format</span>
+				</Button>
+			</div>
+			{blocker ? (
+				<Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
+					<CircleAlertIcon />
+					<AlertTitle>{blocker.title}</AlertTitle>
+					<AlertDescription>{blocker.description}</AlertDescription>
+				</Alert>
+			) : null}
+			{notice ? (
+				<Alert role="alert" className="rounded-none border-x-0 border-t-0">
+					<CircleAlertIcon />
+					<AlertTitle>{notice.title}</AlertTitle>
+					<AlertDescription>{notice.description}</AlertDescription>
+					<AlertAction>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label="Dismiss"
+							onClick={() => setNotice(null)}
+						>
+							<XIcon />
+						</Button>
+					</AlertAction>
+				</Alert>
+			) : null}
+			<div className="relative min-h-0 flex-1">
+				<CodeEditor
+					className={cn('absolute inset-0', file !== 'html' && 'hidden')}
+					value={draft.html}
+					onChange={editor.setHtml}
+					language="html"
+					label="Promotion HTML"
+					problems={htmlProblems}
+					onReject={reject('html')}
+					{...editorProps}
+				/>
+				<CodeEditor
+					className={cn('absolute inset-0', file !== 'css' && 'hidden')}
+					value={draft.css}
+					onChange={editor.setCss}
+					language="css"
+					label="Promotion CSS"
+					problems={cssProblems}
+					onReject={reject('css')}
+					{...editorProps}
+				/>
+			</div>
+		</div>
+	);
+}

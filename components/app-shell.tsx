@@ -40,6 +40,16 @@ export function AppShell({ area, children }: { area: Area; children: React.React
 	);
 }
 
+/**
+ * The same check without the shell, for full-screen pages in an area (the studio editor). It
+ * reads the request, so render it inside a Suspense boundary.
+ */
+export async function AreaGuard({ area, children }: { area: Area; children: React.ReactNode }) {
+	const access = await getAccess();
+	if (!allowed[area](access)) redirect(landingPath(access));
+	return children;
+}
+
 async function GuardedShell({ area, children }: { area: Area; children: React.ReactNode }) {
 	const access = await getAccess();
 	if (!allowed[area](access)) redirect(landingPath(access));

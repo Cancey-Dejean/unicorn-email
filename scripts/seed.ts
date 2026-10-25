@@ -58,3 +58,4 @@ execFileSync('bunx', ['convex', 'run', '--push', 'seed:run', JSON.stringify({ cl
 	stdio: 'inherit'
 });
 console.log('Seeded. Sign in as any of them with the verification code 424242.');
+console.log('Open a draft printed above in the studio editor at /studio/templates/<templateId>.');
