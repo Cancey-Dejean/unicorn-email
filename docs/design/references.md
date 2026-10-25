@@ -230,6 +230,9 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Publishing has no button** until Pause comes with #51; it shows progress and that you can leave.
   - **Published offers Publish changes** in place of View results, and only when the draft has changed since that send: it starts the panel over to publish the next revision. Back to promotions stays. View results waits for a results page.
   - **A gallery template's panel** keeps its checks, with no subject or preheader, and says to start a promotion from it to publish.
+- **Built in #49, failed sends (approved by the owner on 2026-10-25):**
+  - **Failed offers Try again** in place of Fix and retry: the revision is frozen, so there is nothing to fix in the send itself. Try again resumes it where it stopped, and nobody gets it twice. Back to promotions stays.
+  - **It says what reached whom:** "Nothing was delivered." or "6,100 of 12,480 followers got it before it stopped.", and that trying again sends it only to the rest. It is announced as an alert, as designed; the reason stays in the logs.
 
 ### 09 — Admin: publishers, takedown and audit log
 

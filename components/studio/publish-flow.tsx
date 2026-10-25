@@ -2,11 +2,13 @@
 
 // The publishing steps of the Publish panel, from the chosen design (08, option 3: stay in the
 // editor): when, confirm, and the campaign's status, with the design's wording. The audience is
-// only ever a total. Scheduling (Later) and Pause come with issue 51, the test send with 50.
+// only ever a total. A failed send (issue 49) offers Try again, which resumes it. Scheduling
+// (Later) and Pause come with issue 51, the test send with 50.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { UsersIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -108,14 +110,59 @@ function deliveredOf(campaign: Campaign) {
 /** What happened after publishing, with the one action that matters. */
 export function CampaignStatus({
 	campaign,
-	onPublishChanges
+	onPublishChanges,
+	onTryAgain
 }: {
 	campaign: Campaign;
 	/** Starts the panel over to publish the changed draft as the next revision. */
 	onPublishChanges: () => void;
+	/** Resumes a failed campaign where it stopped. Rejects when it can't. */
+	onTryAgain: () => Promise<void>;
 }) {
+	const [trying, setTrying] = useState(false);
+	const [refused, setRefused] = useState(false);
 	const { total, text } = deliveredOf(campaign);
 	const percent = total ? Math.round((campaign.delivered / total) * 100) : 100;
+
+	if (campaign.status === 'failed') {
+		// A failure is announced at once, and says what reached whom.
+		return (
+			<div role="alert">
+				<StatusBadge status="failed" />
+				<h2 className="mt-2 font-semibold">Publishing failed</h2>
+				<p className="mt-2 text-sm">
+					{campaign.delivered
+						? `${formatCount(campaign.delivered)} of ${formatCount(total)} followers got it before it stopped.`
+						: 'Nothing was delivered.'}
+				</p>
+				<p className="mt-2 text-sm text-muted-foreground">
+					Something went wrong while it was going out. Trying again sends it only to those who
+					haven’t got it yet.
+				</p>
+				{refused ? (
+					<p className="mt-2 text-sm text-destructive">Couldn’t try again. Try once more.</p>
+				) : null}
+				<div className="mt-4 flex flex-wrap gap-2">
+					<Button
+						disabled={trying}
+						onClick={() => {
+							setTrying(true);
+							setRefused(false);
+							onTryAgain()
+								.catch(() => setRefused(true))
+								.finally(() => setTrying(false));
+						}}
+					>
+						{trying ? 'Trying again…' : 'Try again'}
+					</Button>
+					<Link href="/studio/promotions" className={buttonVariants({ variant: 'ghost' })}>
+						Back to promotions
+					</Link>
+				</div>
+			</div>
+		);
+	}
+
 	const copy =
 		campaign.status === 'publishing'
 			? {
@@ -159,7 +206,11 @@ export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> 
 	return (
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
 			<StatusBadge status={campaign.status} className="bg-background" />
-			<span className="text-muted-foreground tabular-nums">{deliveredOf(campaign).text}</span>
+			<span className="text-muted-foreground tabular-nums">
+				{campaign.status === 'failed' && !campaign.delivered
+					? 'Nothing was delivered'
+					: deliveredOf(campaign).text}
+			</span>
 		</output>
 	);
 }

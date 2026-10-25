@@ -5,7 +5,7 @@
 // Continue, which stays disabled while anything must be fixed or the draft isn't saved.
 // Continue carries on in the same panel through when, confirm and status (design 08, option 3;
 // issue 48). Publishing runs the checks again on the server, from the saved draft.
-import { useAction, useQuery } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
 	ChevronRightIcon,
@@ -153,6 +153,7 @@ export function PublishPanel({
 	const assets = useQuery(api.assets.list, open ? { publisherId } : 'skip');
 	const info = useQuery(api.campaigns.forDraft, { templateId });
 	const publish = useAction(api.campaigns.publish);
+	const retry = useMutation(api.campaigns.retry);
 	const draft = editor.draft;
 
 	// Checks need the publisher's images, and Tailwind's result for the CSS as it is now.
@@ -258,6 +259,9 @@ export function PublishPanel({
 							onPublishChanges={() => {
 								setAgain(true);
 								setStage('review');
+							}}
+							onTryAgain={async () => {
+								await retry({ campaignId: latest._id });
 							}}
 						/>
 					</div>
