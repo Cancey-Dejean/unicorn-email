@@ -62,7 +62,17 @@ async function campaign(
 			preheader: '',
 			publishedBy: createdBy
 		});
-		return await ctx.db.insert('campaigns', { publisherId, promotionId, revisionId, createdBy });
+		return await ctx.db.insert('campaigns', {
+			publisherId,
+			promotionId,
+			revisionId,
+			createdBy,
+			status: 'published',
+			idempotencyKey: crypto.randomUUID(),
+			audience: 0,
+			delivered: 0,
+			startedAt: 0
+		});
 	});
 }
 

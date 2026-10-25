@@ -27,6 +27,12 @@ export const consentSource = v.union(
 	v.literal('seed')
 );
 
+/**
+ * Where a campaign is. `publishing` while the fan-out runs, `published` once it has reached
+ * every follower. Scheduling, pausing and failure add their own (issues 49 and 51).
+ */
+export const campaignStatus = v.union(v.literal('publishing'), v.literal('published'));
+
 /** `removed` is a SuperAdmin takedown (Phase 6); it is audited and can be restored. */
 export const promotionStatus = v.union(v.literal('active'), v.literal('removed'));
 
@@ -233,15 +239,44 @@ export default defineSchema({
 	}).index('by_key', ['key']),
 
 	/**
-	 * One send of a revision to a publisher's followers. Minimal until Phase 5 adds status,
-	 * schedule and idempotency key.
+	 * One send of a revision to a publisher's followers (issue 48). Made by `campaigns.publish`,
+	 * which freezes the revision first, so editing the draft afterwards changes nothing here.
 	 */
 	campaigns: defineTable({
 		publisherId: v.id('publishers'),
 		promotionId: v.id('promotions'),
 		revisionId: v.id('publicationRevisions'),
-		createdBy: v.id('users')
-	}).index('by_publisher', ['publisherId']),
+		createdBy: v.id('users'),
+		status: campaignStatus,
+		/**
+		 * Chosen by the client for one Publish request. Repeating the request with the same key
+		 * returns this campaign instead of making another.
+		 */
+		idempotencyKey: v.string(),
+		/** The draft's `version` it was published from. Seeded campaigns had no draft. */
+		draftVersion: v.optional(v.number()),
+		/** Active followers when it started going out. A total only; nobody is named. */
+		audience: v.number(),
+		/** Deliveries made so far, counted by the fan-out. */
+		delivered: v.number(),
+		startedAt: v.number(),
+		finishedAt: v.optional(v.number())
+	})
+		.index('by_publisher', ['publisherId'])
+		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
+		.index('by_promotion', ['promotionId']),
+
+	/**
+	 * The fan-out of one campaign: batches of the publisher's active subscriptions, each batch a
+	 * scheduled mutation. `cursor` is where the next batch starts, saved by the batch before it.
+	 */
+	deliveryJobs: defineTable({
+		campaignId: v.id('campaigns'),
+		status: v.union(v.literal('running'), v.literal('done')),
+		/** A pagination cursor over `subscriptions.by_publisher_revoked`; null before the first. */
+		cursor: v.union(v.string(), v.null()),
+		batches: v.number()
+	}).index('by_campaign', ['campaignId']),
 
 	/**
 	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown

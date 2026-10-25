@@ -9,8 +9,10 @@
  */
 
 import type * as assets from "../assets.js";
+import type * as campaigns from "../campaigns.js";
 import type * as checks from "../checks.js";
 import type * as deliveries from "../deliveries.js";
+import type * as fanout from "../fanout.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as lib_assets from "../lib/assets.js";
@@ -44,8 +46,10 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   assets: typeof assets;
+  campaigns: typeof campaigns;
   checks: typeof checks;
   deliveries: typeof deliveries;
+  fanout: typeof fanout;
   http: typeof http;
   inbox: typeof inbox;
   "lib/assets": typeof lib_assets;

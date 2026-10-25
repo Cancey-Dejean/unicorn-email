@@ -1,6 +1,6 @@
 import { v } from 'convex/values';
-import type { Doc } from './_generated/dataModel';
-import { query, type QueryCtx } from './_generated/server';
+import { query } from './_generated/server';
+import { followerCount } from './campaigns';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 
 // The studio lists (issue 140): the dashboard, Promotions and Templates. Each acts for one
@@ -8,10 +8,14 @@ import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 // names a subscriber (PLAN.md, "Privacy").
 
 /**
- * Where a promotion is in its life. Only `draft` and `published` exist until publishing and
- * campaigns arrive in Phase 5, which adds `scheduled`, `publishing`, `paused` and `failed`.
+ * Where a promotion is in its life: `publishing` while its latest campaign is going out.
+ * Scheduling, pausing and failure add `scheduled`, `paused` and `failed` (issues 49 and 51).
  */
-export const publicationStatus = v.union(v.literal('draft'), v.literal('published'));
+export const publicationStatus = v.union(
+	v.literal('draft'),
+	v.literal('publishing'),
+	v.literal('published')
+);
 
 /** The publishers the caller is a member of, by name. Empty for anyone else. */
 export const publishers = query({
@@ -35,20 +39,6 @@ export const publishers = query({
 		return rows.filter((r) => r !== null).sort((a, b) => a.name.localeCompare(b.name));
 	}
 });
-
-/** Deliveries made by a promotion's campaigns. */
-async function deliveredCount(ctx: QueryCtx, campaigns: Doc<'campaigns'>[]) {
-	let count = 0;
-	for (const campaign of campaigns) {
-		count += (
-			await ctx.db
-				.query('inboxDeliveries')
-				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaign._id))
-				.collect()
-		).length;
-	}
-	return count;
-}
 
 const promotionRow = v.object({
 	_id: v.id('promotions'),
@@ -93,17 +83,22 @@ export const promotions = query({
 					? await ctx.db.get(promotion.currentRevisionId)
 					: null;
 				const published = revision !== null;
+				const own = campaigns.filter((c) => c.promotionId === promotion._id);
+				// Campaigns come oldest first, so the last is the latest.
+				const status =
+					own.at(-1)?.status === 'publishing'
+						? ('publishing' as const)
+						: published
+							? ('published' as const)
+							: ('draft' as const);
 				return {
 					_id: promotion._id,
 					title: promotion.title,
-					status: published ? ('published' as const) : ('draft' as const),
+					status,
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
-					delivered: await deliveredCount(
-						ctx,
-						campaigns.filter((c) => c.promotionId === promotion._id)
-					)
+					delivered: own.reduce((sum, c) => sum + c.delivered, 0)
 				};
 			})
 		);
@@ -118,14 +113,7 @@ export const summary = query({
 	handler: async (ctx, { publisherId }) => {
 		await requirePublisherMember(ctx, publisherId);
 		const publisher = (await ctx.db.get(publisherId))!;
-		const followers = (
-			await ctx.db
-				.query('subscriptions')
-				.withIndex('by_publisher_revoked', (q) =>
-					q.eq('publisherId', publisherId).eq('revokedAt', undefined)
-				)
-				.collect()
-		).length;
+		const followers = await followerCount(ctx, publisherId);
 		const now = new Date();
 		const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 		const promotions = await ctx.db
