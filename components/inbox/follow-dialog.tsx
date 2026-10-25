@@ -1,9 +1,10 @@
 'use client';
 
-// Confirms a follow, spelling out what the subscriber agrees to, from the chosen design (04).
-// Every follow in the app goes through it, so consent is always stated (PLAN.md, "Consent and
-// privacy").
+// Confirms a follow or an unfollow, spelling out what the subscriber agrees to, from the chosen
+// design (04). Every follow and unfollow in the app goes through it, so consent is always stated
+// (PLAN.md, "Consent and privacy").
 import { useMutation } from 'convex/react';
+import type { FunctionArgs } from 'convex/server';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,39 +30,53 @@ export type FollowablePublisher = Pick<Doc<'publishers'>, 'name' | 'category' | 
 	_id: Id<'publishers'>;
 };
 
+export type Confirming = {
+	publisher: FollowablePublisher;
+	action: 'follow' | 'unfollow';
+};
+
 export function FollowDialog({
-	publisher,
+	confirming,
 	source,
 	onClose
 }: {
-	/** The publisher to confirm, or null when the dialog is closed. */
-	publisher: FollowablePublisher | null;
-	source: 'publisher_page' | 'search' | 'onboarding';
+	/** What to confirm, or null when the dialog is closed. */
+	confirming: Confirming | null;
+	/** Where a follow from here is recorded as coming from. */
+	source: FunctionArgs<typeof api.subscriptions.follow>['source'];
 	onClose: () => void;
 }) {
 	const follow = useMutation(api.subscriptions.follow);
+	const unfollow = useMutation(api.subscriptions.unfollow);
 	const [pending, setPending] = useState(false);
 
-	async function confirm(publisherId: Id<'publishers'>) {
+	async function confirm({ publisher, action }: Confirming) {
 		setPending(true);
 		try {
-			await follow({ publisherId, source });
+			if (action === 'follow') await follow({ publisherId: publisher._id, source });
+			else await unfollow({ publisherId: publisher._id });
 			onClose();
 		} catch (error) {
-			console.error('Could not follow', error);
+			console.error(`Could not ${action}`, error);
 		} finally {
 			setPending(false);
 		}
 	}
 
+	const publisher = confirming?.publisher;
+	const following = confirming?.action === 'follow';
 	return (
-		<Dialog open={publisher !== null} onOpenChange={(open) => !open && onClose()}>
+		<Dialog open={confirming !== null} onOpenChange={(open) => !open && onClose()}>
 			<DialogContent className="sm:max-w-md">
-				{publisher ? (
+				{confirming && publisher ? (
 					<>
 						<DialogHeader>
-							<DialogTitle>Follow {publisher.name}?</DialogTitle>
-							<DialogDescription>{followConsent(publisher.name)}</DialogDescription>
+							<DialogTitle>
+								{following ? 'Follow' : 'Unfollow'} {publisher.name}?
+							</DialogTitle>
+							<DialogDescription>
+								{following ? followConsent(publisher.name) : unfollowNote}
+							</DialogDescription>
 						</DialogHeader>
 						<div className="flex items-center gap-3 rounded-lg border p-3 text-sm">
 							<PublisherAvatar name={publisher.name} className="size-10" />
@@ -72,13 +87,17 @@ export function FollowDialog({
 								</p>
 							</div>
 						</div>
-						<p className="text-xs text-muted-foreground">{unfollowNote}</p>
+						{following ? <p className="text-xs text-muted-foreground">{unfollowNote}</p> : null}
 						<DialogFooter>
 							<Button variant="outline" onClick={onClose}>
 								Cancel
 							</Button>
-							<Button disabled={pending} onClick={() => confirm(publisher._id)}>
-								Follow
+							<Button
+								variant={following ? 'default' : 'destructive'}
+								disabled={pending}
+								onClick={() => confirm(confirming)}
+							>
+								{following ? 'Follow' : 'Unfollow'}
 							</Button>
 						</DialogFooter>
 					</>

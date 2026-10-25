@@ -252,3 +252,51 @@ describe('suggested', () => {
 		expect(await client.query(api.subscriptions.suggested, { limit: 0 })).toEqual([]);
 	});
 });
+
+describe('discover', () => {
+	test('lists unfollowed approved publishers and every approved category', async () => {
+		const { as, northwind } = await seed();
+		const client = as('subscriber');
+		await client.mutation(api.subscriptions.follow, { publisherId: northwind, source: 'discover' });
+
+		const result = await client.query(api.subscriptions.discover, {});
+		expect(result.publishers.map((p) => p.name)).toEqual(['Alder & Oak']);
+		expect(result.categories).toEqual(['Home']);
+	});
+});
+
+describe('overview', () => {
+	test('lists follows and unfollowed publishers that still have promotions in the inbox', async () => {
+		const { t, as, designer, subscriber, northwind, alderOak } = await seed();
+		const client = as('subscriber');
+		for (const publisherId of [northwind, alderOak]) {
+			await client.mutation(api.subscriptions.follow, { publisherId, source: 'discover' });
+		}
+		const sent = await campaign(t, northwind, designer, 'Ethiopia roast');
+		await t.run((ctx) => deliver(ctx, { campaignId: sent, subscriberId: subscriber }));
+		await client.mutation(api.subscriptions.unfollow, { publisherId: northwind });
+
+		const rows = await client.query(api.subscriptions.overview, {});
+		expect(rows[0]).not.toHaveProperty('lastReceivedAt');
+		expect(rows).toMatchObject([
+			{ publisher: { name: 'Alder & Oak' }, following: true },
+			{
+				publisher: { name: 'Northwind Coffee' },
+				following: false,
+				lastReceivedAt: expect.any(Number)
+			}
+		]);
+
+		await client.mutation(api.subscriptions.follow, {
+			publisherId: northwind,
+			source: 'subscriptions'
+		});
+		const [, again] = await client.query(api.subscriptions.overview, {});
+		expect(again.following).toBe(true);
+	});
+
+	test('is empty for someone who follows nobody and received nothing', async () => {
+		const { as } = await seed();
+		expect(await as('other').query(api.subscriptions.overview, {})).toEqual([]);
+	});
+});
