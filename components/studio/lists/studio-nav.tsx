@@ -4,26 +4,33 @@
 // design shows them as tabs; here they are links, so each list has its own URL.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { studioSurfaces } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { NewPromotionButton } from './new-promotion';
 
 export function StudioNav() {
 	const pathname = usePathname();
+	// On phones the links scroll sideways; keep the current one in view.
+	const current = useRef<HTMLAnchorElement>(null);
+	useEffect(() => {
+		current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	}, [pathname]);
 	return (
 		<>
 			<nav aria-label="Studio" className="min-w-0 overflow-x-auto">
 				<ul className="inline-flex h-8 items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
 					{studioSurfaces.map((surface) => {
-						const current = pathname === surface.href;
+						const isCurrent = pathname === surface.href;
 						return (
 							<li key={surface.href} className="h-full">
 								<Link
+									ref={isCurrent ? current : undefined}
 									href={surface.href}
-									aria-current={current ? 'page' : undefined}
+									aria-current={isCurrent ? 'page' : undefined}
 									className={cn(
 										'inline-flex h-full items-center rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:px-1.5 max-sm:text-xs',
-										current
+										isCurrent
 											? 'bg-background text-foreground shadow-sm dark:bg-input/30'
 											: 'hover:text-foreground'
 									)}

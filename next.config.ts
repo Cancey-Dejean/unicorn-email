@@ -1,7 +1,15 @@
 import type { NextConfig } from 'next';
 
+// Uploaded assets (issue 46) are served by Convex HTTP actions. The studio shows them through
+// next/image, unoptimized: they are already sized for promotions, and nothing should fetch
+// publishers' files through the app's server.
+const convexSite =
+	process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
+	process.env.NEXT_PUBLIC_CONVEX_URL?.replace(/\.convex\.cloud\/?$/, '.convex.site');
+
 const nextConfig: NextConfig = {
 	cacheComponents: true,
+	images: { remotePatterns: convexSite ? [new URL(`${convexSite}/assets/**`)] : [] },
 	partialPrefetching: true,
 	reactCompiler: true,
 	turbopack: {

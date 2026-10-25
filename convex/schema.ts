@@ -206,6 +206,23 @@ export default defineSchema({
 	}).index('by_publisher_hash', ['publisherId', 'contentHash']),
 
 	/**
+	 * An image a publisher uploaded for its promotions (issue 46), in Convex file storage. Served
+	 * at a stable https URL (`assetPath`) that templates use in `<img src>` and CSS. The type is
+	 * what the file's bytes are, checked on upload.
+	 */
+	assets: defineTable({
+		publisherId: v.id('publishers'),
+		storageId: v.id('_storage'),
+		name: v.string(),
+		contentType: v.string(),
+		/** Bytes. */
+		size: v.number(),
+		createdBy: v.id('users')
+	})
+		.index('by_publisher', ['publisherId'])
+		.index('by_storage', ['storageId']),
+
+	/**
 	 * Tailwind output already compiled at publish (issue 43), so publishing the same source again
 	 * doesn't compile it again. `key` hashes the preset version, the CSS and the HTML's classes:
 	 * everything the output depends on. Not sanitized; it is CSS on its way to `storeArtifact`.

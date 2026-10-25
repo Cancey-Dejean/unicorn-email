@@ -58,6 +58,10 @@ The frame contains content; it does not clean it. The sanitizer (issue #44, `con
 
 The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind's compiler doesn't need Node either, so its publish compile (#43, `convex/tailwind.ts`) is an ordinary internal action. It runs before this step, and its output is sanitized like any other CSS.
 
+### Uploaded images
+
+Publishers' images (issue #46) are served by a Convex HTTP action at `<site URL>/assets/<asset ID>`, an ordinary `https:` URL that passes the sanitizer and the frame's `img-src`. Their type is read from the file's bytes on upload, never from the name or the browser's claim, and only PNG, JPEG, GIF, WebP and AVIF are accepted; SVG isn't, because an SVG opened on its own runs script on the origin that serves it. Each file is served with that type, `nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox`, so a browser never treats it as a page. The URLs are public, as readers' frames load them without signing in, and the IDs aren't guessable.
+
 `lib/promotion-document.test.ts` and `convex/lib/sanitize/sanitize.test.ts` are the regression suite for this boundary. Both run with `vp test` in CI.
 
 ## The path to a separate content origin

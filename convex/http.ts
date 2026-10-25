@@ -34,4 +34,32 @@ http.route({
 	})
 });
 
+/**
+ * Asset files (issue 46), at the stable URL templates use: `<site URL>/assets/<asset ID>`. Public,
+ * because readers' promotion frames load them without signing in; the IDs aren't guessable.
+ * Served with the type found on upload, and headers that stop a browser treating the file as a
+ * page.
+ */
+http.route({
+	pathPrefix: '/assets/',
+	method: 'GET',
+	handler: httpAction(async (ctx, request) => {
+		// auth: public — promotion images; see above.
+		const assetId = new URL(request.url).pathname.slice('/assets/'.length);
+		const asset = await ctx.runQuery(internal.assets.servable, { assetId });
+		const file = asset && (await ctx.storage.get(asset.storageId));
+		if (!asset || !file) return new Response('Not found', { status: 404 });
+		return new Response(file, {
+			headers: {
+				'Content-Type': asset.contentType,
+				// An asset's file never changes: a new upload is a new asset.
+				'Cache-Control': 'public, max-age=31536000, immutable',
+				'X-Content-Type-Options': 'nosniff',
+				'Content-Security-Policy': "default-src 'none'; sandbox",
+				'Cross-Origin-Resource-Policy': 'cross-origin'
+			}
+		});
+	})
+});
+
 export default http;

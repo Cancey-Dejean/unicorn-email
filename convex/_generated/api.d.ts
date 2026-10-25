@@ -8,9 +8,11 @@
  * @module
  */
 
+import type * as assets from "../assets.js";
 import type * as deliveries from "../deliveries.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
+import type * as lib_assets from "../lib/assets.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_sanitize_css from "../lib/sanitize/css.js";
@@ -39,9 +41,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  assets: typeof assets;
   deliveries: typeof deliveries;
   http: typeof http;
   inbox: typeof inbox;
+  "lib/assets": typeof lib_assets;
   "lib/auth": typeof lib_auth;
   "lib/clerk": typeof lib_clerk;
   "lib/sanitize/css": typeof lib_sanitize_css;
