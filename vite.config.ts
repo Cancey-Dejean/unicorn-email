@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
@@ -20,9 +21,12 @@ export default defineConfig({
 			'next-env.d.ts'
 		]
 	},
-	// Only the Convex functions have unit tests. They run in an edge-like runtime, as in Convex.
+	// `@/` as in tsconfig.json, for the helpers in `lib/`.
+	resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
+	// The Convex functions and the pure helpers in `lib/` have unit tests. They run in an
+	// edge-like runtime, as in Convex.
 	test: {
-		include: ['convex/**/*.test.ts'],
+		include: ['convex/**/*.test.ts', 'lib/**/*.test.ts'],
 		environment: 'edge-runtime'
 	},
 	lint: {

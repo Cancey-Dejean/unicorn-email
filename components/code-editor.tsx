@@ -1,10 +1,16 @@
 'use client';
 
 // A CodeMirror 6 editor for one language. Edits call `onChange`; a new `value` from outside
-// (restoring a revision, for example) replaces the text.
+// (restoring a revision, for example) replaces the text, as one undoable change.
+//
+// Tab is left to move focus, so the editor never traps the keyboard; indent with Mod-] and
+// outdent with Mod-[. Problems are underlined; F8 goes to the next, Mod-Shift-m lists them.
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { linter, type Diagnostic } from '@codemirror/lint';
+import { EditorState, Prec } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
@@ -48,31 +54,46 @@ const theme = EditorView.theme({
 		{ backgroundColor: 'color-mix(in oklab, var(--ring) 35%, transparent)' }
 });
 
-export function CodeEditor({
-	value,
-	onChange,
-	language,
-	label,
-	className
-}: {
+type CodeEditorProps = {
 	value: string;
 	onChange: (value: string) => void;
 	language: 'html' | 'css';
 	/** Accessible name for the editing area. */
 	label: string;
 	className?: string;
-}) {
+	/** Problems to underline in the text. */
+	problems?: (text: string) => Diagnostic[];
+	/** Longest the text may get. A change that would pass it is dropped and `onReject` called. */
+	maxLength?: number;
+	/** Called with the length a dropped change would have made. */
+	onReject?: (length: number) => void;
+	/** Mod-s. */
+	onSave?: () => void;
+	/** Shift-Alt-f. */
+	onFormat?: () => void;
+};
+
+export function CodeEditor({
+	value,
+	onChange,
+	language,
+	label,
+	className,
+	...callbacks
+}: CodeEditorProps) {
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView | null>(null);
-	// The listener is created once, so it reads the latest callback through a ref.
-	const onChangeRef = useRef(onChange);
+	// The extensions are created once, so they read the latest props through a ref.
+	const props = useRef({ value, onChange, ...callbacks });
 	useEffect(() => {
-		onChangeRef.current = onChange;
+		props.current = { value, onChange, ...callbacks };
 	});
 
 	useEffect(() => {
 		const editor = new EditorView({
 			parent: host.current ?? undefined,
+			// Starts with the text, so the first undo doesn't empty the editor.
+			doc: props.current.value,
 			extensions: [
 				basicSetup,
 				language === 'html' ? html() : css(),
@@ -80,8 +101,38 @@ export function CodeEditor({
 				// An explicit tabindex, so checkers see the scroller has focusable content.
 				EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
 				EditorView.updateListener.of((update) => {
-					if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+					if (update.docChanged) props.current.onChange(update.state.doc.toString());
 				}),
+				// Growing past the limit is refused whole, so a paste never lands half-cut.
+				EditorState.changeFilter.of((tr) => {
+					const max = props.current.maxLength;
+					if (max === undefined || !tr.docChanged) return true;
+					const length = tr.newDoc.length;
+					if (length <= max || length <= tr.startState.doc.length) return true;
+					props.current.onReject?.(length);
+					return false;
+				}),
+				linter((v) => props.current.problems?.(v.state.doc.toString()) ?? [], { delay: 300 }),
+				Prec.high(
+					keymap.of([
+						{
+							key: 'Mod-s',
+							preventDefault: true,
+							run: () => {
+								props.current.onSave?.();
+								return true;
+							}
+						},
+						{
+							key: 'Shift-Alt-f',
+							run: () => {
+								if (!props.current.onFormat) return false;
+								props.current.onFormat();
+								return true;
+							}
+						}
+					])
+				),
 				syntaxHighlighting(highlight),
 				theme
 			]

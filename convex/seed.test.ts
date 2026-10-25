@@ -26,7 +26,9 @@ function setup() {
 			revisions: (await ctx.db.query('publicationRevisions').collect()).length,
 			artifacts: (await ctx.db.query('renderArtifacts').collect()).length,
 			campaigns: (await ctx.db.query('campaigns').collect()).length,
-			deliveries: (await ctx.db.query('inboxDeliveries').collect()).length
+			deliveries: (await ctx.db.query('inboxDeliveries').collect()).length,
+			templates: (await ctx.db.query('templates').collect()).length,
+			templateRevisions: (await ctx.db.query('templateRevisions').collect()).length
 		}));
 	/** `t` signed in as this seed person. */
 	const as = (key: SeedPerson) =>
@@ -49,11 +51,13 @@ test('seeds one admin, six publishers, two with a designer each, and two subscri
 		memberships: 2,
 		platformRoles: 1,
 		subscriptions: 9,
-		promotions: 6,
+		promotions: 8,
 		revisions: 6,
 		artifacts: 6,
 		campaigns: 8,
-		deliveries: 11
+		deliveries: 11,
+		templates: 4,
+		templateRevisions: 4
 	});
 	expect(await as('admin').query(api.users.access, {})).toEqual({
 		superAdmin: true,
@@ -186,4 +190,24 @@ test('seeding again keeps what a tester changed in the inbox', async () => {
 	await t.mutation(internal.seed.run, { clerkIds });
 
 	expect(await folder(subscriber, 'unread')).not.toContain(first.title);
+});
+
+test('each designer gets a gallery template and a draft started from it, and only their own', async () => {
+	const { t, as } = setup();
+	const drafts = await t.mutation(internal.seed.run, { clerkIds });
+	expect(drafts.map((d) => d.draft)).toEqual(['New: walnut side table', 'Holiday blend preorder']);
+
+	const alderOak = as('alderOakDesigner');
+	const walnut = await alderOak.query(api.templates.get, { templateId: drafts[0].templateId });
+	expect(walnut).toMatchObject({ name: 'New: walnut side table', version: 1 });
+	expect(walnut.promotionId).toBeDefined();
+	expect(walnut.html).toContain('The Autumn Table');
+
+	// Northwind's designer cannot open Alder & Oak's draft.
+	await expect(
+		as('northwindDesigner').query(api.templates.get, { templateId: drafts[0].templateId })
+	).rejects.toThrow();
+
+	// Running it again returns the same drafts and adds nothing.
+	expect(await t.mutation(internal.seed.run, { clerkIds })).toEqual(drafts);
 });

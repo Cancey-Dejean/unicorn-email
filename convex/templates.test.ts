@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { maxSourceLength } from './templates';
+import { maxSourceLength } from './lib/templateLimits';
 import { modules } from './test.setup';
 
 /** Alder & Oak with an owner and a designer, Birch Lane with its own designer, a subscriber. */
@@ -345,6 +345,42 @@ describe('duplicate and start a promotion', () => {
 	});
 });
 
+describe('rename and open', () => {
+	test("renaming a promotion's draft renames the promotion and leaves the version alone", async () => {
+		const { t, owner, templateId } = await withTemplate();
+		const started = await owner.mutation(api.templates.startPromotion, {
+			templateId,
+			title: 'Holiday gift guide'
+		});
+		await owner.mutation(api.templates.rename, {
+			templateId: started.templateId,
+			name: '  Gift guide 2026  '
+		});
+		const draft = await owner.query(api.templates.get, { templateId: started.templateId });
+		expect(draft).toMatchObject({ name: 'Gift guide 2026', version: 1 });
+		const promotion = await t.run((ctx) => ctx.db.get(started.promotionId));
+		expect(promotion?.title).toBe('Gift guide 2026');
+		expect(await owner.query(api.templates.get, { templateId })).toMatchObject({
+			name: 'Seasonal collection'
+		});
+		expect(await errorCode(owner.mutation(api.templates.rename, { templateId, name: ' ' }))).toBe(
+			'INVALID'
+		);
+	});
+
+	test('a malformed or unknown template ID is not found', async () => {
+		const { owner, templateId } = await withTemplate();
+		expect(await errorCode(owner.query(api.templates.get, { templateId: 'not-an-id' }))).toBe(
+			'NOT_FOUND'
+		);
+		const revisionId = (await owner.query(api.templates.history, { templateId }))[0]._id;
+		// A real ID from another table is no template either.
+		expect(await errorCode(owner.query(api.templates.get, { templateId: revisionId }))).toBe(
+			'NOT_FOUND'
+		);
+	});
+});
+
 describe('cross-publisher access', () => {
 	test("another publisher's designer is denied every function", async () => {
 		const { as, alderOak, owner, templateId } = await withTemplate();
@@ -358,6 +394,7 @@ describe('cross-publisher access', () => {
 				outsider.query(api.templates.history, { templateId }),
 				outsider.query(api.templates.revision, { revisionId: latest._id }),
 				outsider.mutation(api.templates.create, { publisherId: alderOak, name: 'Mine now' }),
+				outsider.mutation(api.templates.rename, { templateId, name: 'Mine now' }),
 				outsider.mutation(api.templates.duplicate, { templateId }),
 				outsider.mutation(api.templates.startPromotion, { templateId, title: 'Mine' }),
 				outsider.mutation(api.templates.autosave, {

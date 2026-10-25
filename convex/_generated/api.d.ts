@@ -14,6 +14,7 @@ import type * as inbox from "../inbox.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_seedData from "../lib/seedData.js";
+import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as memberships from "../memberships.js";
 import type * as promotions from "../promotions.js";
 import type * as seed from "../seed.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/clerk": typeof lib_clerk;
   "lib/seedData": typeof lib_seedData;
+  "lib/templateLimits": typeof lib_templateLimits;
   memberships: typeof memberships;
   promotions: typeof promotions;
   seed: typeof seed;

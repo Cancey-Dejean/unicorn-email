@@ -115,6 +115,31 @@ export const seedPromotions = [
 	}
 ] as const satisfies ReadonlyArray<{ publisher: SeedPublisher } & Record<string, string>>;
 
+/**
+ * A gallery template for each publisher with a designer, from that publisher's reviewed
+ * promotion, and one promotion draft started from it, so the studio editor has something to
+ * open (issue 42).
+ */
+export const seedTemplates = [
+	{
+		publisher: 'alder-oak',
+		name: 'Seasonal collection',
+		source: 'autumn-table',
+		draft: 'New: walnut side table'
+	},
+	{
+		publisher: 'northwind-coffee',
+		name: 'Single origin release',
+		source: 'guji',
+		draft: 'Holiday blend preorder'
+	}
+] as const satisfies ReadonlyArray<
+	{ publisher: SeedPublisher; source: (typeof seedPromotions)[number]['source'] } & Record<
+		string,
+		string
+	>
+>;
+
 type SeedSubscriber = 'subscriberOne' | 'subscriberTwo';
 
 /**
