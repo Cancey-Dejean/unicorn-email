@@ -306,3 +306,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **The editor gets an Images button** in its bar, opening a side panel: a drop zone, then the images, each with Insert (an `<img>` tag at the cursor in the HTML) and the same menu as the Assets page. This adds one control to the editor's bar (07).
   - **Every image has the same menu:** Copy `<img>` tag, Copy URL, Delete. Delete asks first and says which drafts will show the image as missing; it is disabled, with the reason, while a published promotion shows it.
   - **A refused file** is named with the reason in plain words, for example "SVG isn’t supported. Export it as PNG or WebP."
+- **Changed when built (#148, for the owner's approval):**
+  - **Upload sits in the toolbar** beside the view toggle, not in the page header, as New template does on Templates: in the app the header holds the studio links (Dashboard, Promotions, Templates, now Assets) and New promotion.
+  - **Assets joins the studio links in the header**, as the app's sidebar has a single Studio entry. On phones the links scroll sideways, keeping the current one in view.
+  - **After Insert, the cursor sits in the image's `alt=""`**, so the designer can describe the image straight away.
