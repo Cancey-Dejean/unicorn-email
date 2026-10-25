@@ -4,7 +4,7 @@
 // the designer compares, loads theirs, or keeps their own, which is then saved over theirs.
 import { UsersIcon } from 'lucide-react';
 import { useState } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { DraftFrame } from '@/components/studio/draft-frame';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,7 +23,7 @@ function Side({ label, source }: { label: string; source: Source }) {
 		<figure className="flex min-h-0 flex-col gap-2">
 			<figcaption className="text-sm font-medium">{label}</figcaption>
 			<div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
-				<PromotionFrame promotion={source} title={`Preview of ${label.toLowerCase()}`} />
+				<DraftFrame promotion={source} title={`Preview of ${label.toLowerCase()}`} />
 			</div>
 		</figure>
 	);

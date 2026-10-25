@@ -26,8 +26,8 @@ const contentSecurityPolicy = [
 /**
  * Wraps a promotion in the complete HTML document rendered by `PromotionFrame`.
  *
- * This does not sanitize. `html` and `css` must already have passed the server-side sanitizer
- * (Phase 4); until then only reviewed sample content may be passed in.
+ * This does not sanitize. `html` and `css` must be a stored render artifact, or a draft passed
+ * through the same sanitizer (`convex/lib/sanitize`), as the studio's previews do.
  */
 export function promotionDocument({ html, css }: PromotionSource): string {
 	return `<!doctype html>
@@ -37,7 +37,7 @@ export function promotionDocument({ html, css }: PromotionSource): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy}">
 <base target="_blank">
-<style>${css}</style>
+<style>${css.replace(/<\/style/gi, '<\\/style')}</style>
 </head>
 <body>${html}</body>
 </html>`;

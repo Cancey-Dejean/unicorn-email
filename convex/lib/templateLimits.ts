@@ -7,3 +7,8 @@ export const maxSourceLength = 200_000;
 export const maxNameLength = 120;
 /** Longest note on a saved revision. */
 export const maxNoteLength = 200;
+/**
+ * Largest sanitized promotion, in UTF-8 bytes of HTML plus CSS. Escaping can make the output
+ * longer than the source, and the stored artifact has to fit well inside a Convex document.
+ */
+export const maxArtifactBytes = 600_000;

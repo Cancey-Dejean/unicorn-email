@@ -155,6 +155,24 @@ test('the live preview follows edits once typing pauses, at the chosen width', a
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 });
 
+test('the preview shows the draft sanitized, as readers would get it', async ({ page }) => {
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	const frame = page.locator(`iframe[title="Live preview of ${walnut}"]`);
+
+	const hostile = '<p onclick="alert(1)">e2e sanitized</p><script>alert(1)</script>';
+	await html(page).click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.insertText(hostile);
+	await expect(frame).toHaveAttribute('srcdoc', /<p>e2e sanitized<\/p>/);
+	expect(await frame.getAttribute('srcdoc')).not.toMatch(/onclick|<script/);
+
+	await page.keyboard.press('ControlOrMeta+Home');
+	for (let i = 0; i < hostile.length; i++) await page.keyboard.press('Delete');
+	await expect(frame).not.toHaveAttribute('srcdoc', /e2e sanitized/);
+	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+});
+
 test("another publisher's designer can't open the draft", async ({ page }) => {
 	await signIn(page, 'alderOakDesigner');
 	await openWalnut(page);

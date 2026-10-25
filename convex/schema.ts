@@ -127,7 +127,8 @@ export default defineSchema({
 	 * publisher's gallery, a starting point. With one, it is that promotion's own draft: new
 	 * promotions copy a gallery template, so editing one never changes another. `html` and `css`
 	 * are the working copy, written by autosave; `templateRevisions` keeps the history.
-	 * Untrusted until sanitized at publish (Phase 4/5); never rendered outside the sandboxed frame.
+	 * Untrusted: sanitized whenever it is shown or stored as an artifact (`convex/lib/sanitize`),
+	 * and never rendered outside the sandboxed frame.
 	 */
 	templates: defineTable({
 		publisherId: v.id('publishers'),

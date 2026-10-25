@@ -184,7 +184,6 @@ async function seedInbox(
 			createdBy,
 			status: 'active'
 		});
-		// Reviewed in Phase 1 and rendered by `PromotionFrame` there; the sanitizer is Phase 4.
 		const artifactId = await storeArtifact(ctx, { publisherId, ...sources[source] });
 		const revisionId = await publishRevision(ctx, {
 			promotionId,

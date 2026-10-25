@@ -6,7 +6,7 @@
 import { useQuery } from 'convex/react';
 import { HistoryIcon } from 'lucide-react';
 import { useState } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { DraftFrame } from '@/components/studio/draft-frame';
 import { Button } from '@/components/ui/button';
 import {
 	Dialog,
@@ -96,7 +96,7 @@ function RevisionPreview({
 				</DialogHeader>
 				<div className="min-h-0 overflow-hidden rounded-lg border">
 					{revision ? (
-						<PromotionFrame promotion={revision} title={`Preview of revision ${revision.number}`} />
+						<DraftFrame promotion={revision} title={`Preview of revision ${revision.number}`} />
 					) : (
 						<Skeleton className="size-full rounded-none" />
 					)}

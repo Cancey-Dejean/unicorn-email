@@ -27,4 +27,10 @@ describe('the promotion frame trust boundary', () => {
 		);
 		expect(doc).toContain('<base target="_blank">');
 	});
+
+	test('CSS can’t close the document’s <style> element, even unsanitized', () => {
+		const doc = promotionDocument({ html: '', css: 'p{}</STYLE><script>alert(1)</script>' });
+		expect(doc).not.toMatch(/<\/style><script/i);
+		expect(doc.match(/<\/style>/gi)).toHaveLength(1);
+	});
 });
