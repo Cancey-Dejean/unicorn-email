@@ -20,12 +20,36 @@ const css = (page: Page) => page.getByRole('textbox', { name: 'Promotion CSS' })
 const saveStatus = (page: Page) => page.locator('header output');
 
 /** Opens the seeded walnut draft from the dashboard. */
+/** The first line of each file of the seeded walnut draft. Every test edits at the start. */
+const seededFirstLines = {
+	html: '<main class="bg-[#f6efe6] font-sans text-stone-900">',
+	css: '/*! tailwindcss v4.1.15 | MIT License | https://tailwindcss.com */'
+};
+
+/**
+ * Opens the seeded walnut draft from the dashboard. A run that stopped partway (CI cancels a run
+ * when a newer commit arrives) can leave its edit in this shared draft, so it is put back to its
+ * seeded revision first when it doesn't start as seeded.
+ */
 async function openWalnut(page: Page) {
 	await page.goto('/studio');
 	await page.getByRole('link', { name: `Edit ${walnut}` }).click();
 	await expect(page).toHaveURL(/\/studio\/templates\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: walnut })).toBeAttached();
 	await expect(saveStatus(page)).toHaveText('Saved');
+	// By label: the CSS editor is hidden behind its tab, and role queries skip hidden elements.
+	const firstLine = (label: string) =>
+		page.locator(`[aria-label="${label}"] .cm-line`).first().textContent();
+	if (
+		(await firstLine('Promotion HTML')) !== seededFirstLines.html ||
+		(await firstLine('Promotion CSS')) !== seededFirstLines.css
+	) {
+		await page.getByRole('button', { name: 'Revision history' }).click();
+		await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(html(page).locator('.cm-line').first()).toHaveText(seededFirstLines.html);
+		await expect(saveStatus(page)).toHaveText('Saved');
+	}
 }
 
 test('the studio lists show only this publisher, and Edit opens the draft', async ({ page }) => {
@@ -244,6 +268,60 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 	await expect(css(page)).not.toContainText('@import "tailwindcss"');
 });
 
+test('Publish shows the prepublish checks; a script must be fixed, and Go to finds it', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	const publish = page.getByRole('button', { name: 'Publish', exact: true });
+	const checksRow = page.getByRole('button', { name: /^Checks/ });
+	const script = '<script>alert(1)</script>';
+	let draftChanged = false;
+
+	try {
+		await publish.click();
+		await expect(checksRow).toContainText('All passed');
+		await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+		await page.keyboard.press('Escape');
+
+		// A script must be fixed.
+		draftChanged = true;
+		await html(page).click();
+		await page.keyboard.press('ControlOrMeta+Home');
+		await page.keyboard.insertText(script);
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+		await publish.click();
+		await expect(checksRow).toContainText('1 to fix');
+		await page.getByRole('button', { name: 'Review checks' }).click();
+		const mustFix = page.getByRole('region', { name: 'Must fix' });
+		await expect(mustFix).toContainText('1 thing isn’t allowed in the HTML');
+		await expect(page.getByText('Fix what’s marked Must fix to continue.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+		// Go to selects it in the HTML.
+		await mustFix.getByRole('button', { name: 'Go to HTML line 1: <script>' }).click();
+		await expect(html(page)).toBeFocused();
+		expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(script);
+
+		// Typing replaces the selection, so the script is gone and the checks pass again.
+		await page.keyboard.press('Delete');
+		await expect(html(page)).not.toContainText('<script>');
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+		draftChanged = false;
+		await publish.click();
+		await expect(checksRow).toContainText('All passed');
+	} finally {
+		// A failure partway leaves the script in the seeded draft: restore its first revision.
+		if (draftChanged) {
+			await page.keyboard.press('Escape');
+			await page.getByRole('button', { name: 'Revision history' }).click();
+			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+			await page.keyboard.press('Escape');
+		}
+	}
+});
+
 // A 1×1 PNG.
 const tinyPng = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -315,7 +393,7 @@ test('Assets: upload an image, refuse an SVG, insert it from the editor, then de
 		if (draftChanged) {
 			await openWalnut(page).catch(() => {});
 			await page.getByRole('button', { name: 'Revision history' }).click();
-			await page.getByRole('button', { name: 'Restore revision 1' }).click();
+			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
 			await page.keyboard.press('Escape');
 		}
 		// Delete every image a run of this test uploaded, however far it got.

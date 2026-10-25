@@ -192,6 +192,9 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Pane is 637 px, not 640.** The preset exists to show the promotion at the reading pane's width, and the pane's frame measures 637 px (the 672 px sheet less its edge, padding and the frame's border). `e2e/inbox.spec.ts` measures it so the two stay in step.
   - Choosing a preset closes the menu; choosing Custom keeps it open on its width field. The width control is hidden while the preview is, and on phones it shows the preset's icon only.
 - **Changed with the Assets pick (11, #46, approved by the owner on 2026-10-25):** an Images button joins the bar, opening the Images panel from design 11, option 3.
+- **Built in #47, the prepublish checks (approved by the owner on 2026-10-25):**
+  - **The Publish panel holds the checks**, as designed: one Checks row with a count badge, Review checks to open them, and the three levels Must fix, Worth fixing and Passed. Each result lists its places as **Go to HTML line n** links, which select the offending text in the code (showing the code if it was hidden). Subject, preheader and what Continue leads to come with publishing (Phase 5, design 08); until then Continue stays disabled with a line saying why.
+  - **On phones the width control is hidden**: the bar had grown to Images, the save state and Publish, and the name had no room left. A phone's preview is about as narrow as the narrowest preset anyway.
 - **Built in #43:**
   - **Use Tailwind CSS** in the name menu adds `@import "tailwindcss";` to the top of the CSS, or removes it. The import is what turns Tailwind on, as in any Tailwind v4 project, so history, edit conflicts and copies carry the setting with the CSS.
   - Tailwind's problems (`@plugin`, `@config`, other imports, an unknown class in `@apply`) are underlined in the CSS while typing, like the syntax problems from #42. While the CSS doesn't compile, the preview keeps the last version that did.

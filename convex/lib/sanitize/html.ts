@@ -7,7 +7,7 @@ import {
 	globalAttributes,
 	urlAttributes
 } from './policy';
-import type { Removal } from './removal';
+import { nowhere, type Place, type Removal } from './removal';
 import { isAllowedUrl, srcsetUrls } from './urls';
 
 type ParentNode = DefaultTreeAdapterMap['parentNode'];
@@ -39,16 +39,34 @@ function cleanChildren(parent: ParentNode, removed: Removal[]) {
 		if (!('tagName' in node)) continue;
 
 		const name = node.tagName;
-		const line = node.sourceCodeLocation?.startLine ?? null;
+		const location = node.sourceCodeLocation;
+		// The whole element for one removed with its content; its start tag otherwise.
+		const whole: Place = location
+			? { line: location.startLine, from: location.startOffset, to: location.endOffset }
+			: nowhere;
+		const startTag: Place = location?.startTag
+			? {
+					line: location.startTag.startLine,
+					from: location.startTag.startOffset,
+					to: location.startTag.endOffset
+				}
+			: whole;
 		if (node.namespaceURI !== htmlNamespace || droppedWithContent.has(name)) {
-			removed.push({ where: 'html', line, what: `<${name}>`, reason: droppedReason(name) });
+			removed.push({
+				where: 'html',
+				kind: 'markup',
+				...whole,
+				what: `<${name}>`,
+				reason: droppedReason(name)
+			});
 			continue;
 		}
 		cleanChildren(node, removed);
 		if (!allowedTags.has(name)) {
 			removed.push({
 				where: 'html',
-				line,
+				kind: 'markup',
+				...startTag,
 				what: `<${name}>`,
 				reason: `${unwrappedReason(name)}; its text is kept`
 			});
@@ -58,22 +76,26 @@ function cleanChildren(parent: ParentNode, removed: Removal[]) {
 			}
 			continue;
 		}
-		cleanAttributes(node, line, removed);
+		cleanAttributes(node, startTag, removed);
 		keepLeadingNewline(node);
 		kept.push(node);
 	}
 	parent.childNodes = kept;
 }
 
-function cleanAttributes(element: Element, line: number | null, removed: Removal[]) {
+function cleanAttributes(element: Element, tagPlace: Place, removed: Removal[]) {
 	const tag = element.tagName;
 	const allowedHere = elementAttributes[tag];
-	const remove = (what: string, reason: string) =>
-		removed.push({ where: 'html', line, what: `${what} on <${tag}>`, reason });
 
 	const kept: Element['attrs'] = [];
 	for (const attribute of element.attrs) {
 		const { name, value } = attribute;
+		const at = element.sourceCodeLocation?.attrs?.[name];
+		const place: Place = at
+			? { line: at.startLine, from: at.startOffset, to: at.endOffset }
+			: tagPlace;
+		const remove = (what: string, reason: string, kind: Removal['kind'] = 'markup') =>
+			removed.push({ where: 'html', kind, ...place, what: `${what} on <${tag}>`, reason });
 		if (attribute.namespace || name.startsWith('on')) {
 			remove(
 				name,
@@ -99,16 +121,17 @@ function cleanAttributes(element: Element, line: number | null, removed: Removal
 				name,
 				urlKind === 'link'
 					? 'links must be absolute https: URLs'
-					: 'images must be https: URLs or data: images'
+					: 'images must be https: URLs or data: images',
+				urlKind
 			);
 			continue;
 		}
 		if (name === 'srcset' && !srcsetUrls(value).every((url) => isAllowedUrl(url, 'image'))) {
-			remove(name, 'every image in a srcset must be an https: URL or a data: image');
+			remove(name, 'every image in a srcset must be an https: URL or a data: image', 'image');
 			continue;
 		}
 		if (name === 'style') {
-			const result = sanitizeStyleAttribute(value, line);
+			const result = sanitizeStyleAttribute(value, place);
 			removed.push(...result.removed);
 			if (result.style) kept.push({ name, value: result.style });
 			continue;

@@ -27,10 +27,11 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
 import { studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
-import { CodePanel, type InsertHtml } from './code-panel';
+import { CodePanel, type CodeControls } from './code-panel';
 import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { ImagesSheet } from './images-sheet';
+import { PublishPanel } from './publish-panel';
 import { NameMenu } from './name-menu';
 import { SaveStatus } from './save-status';
 import { useLivePreview, type LivePreview } from './use-live-preview';
@@ -140,18 +141,18 @@ function Canvas({
 function CodeCard({
 	editor,
 	tailwind,
-	onInsertReady,
+	onControlsReady,
 	className
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
-	onInsertReady: (insert: InsertHtml | null) => void;
+	onControlsReady: (controls: CodeControls | null) => void;
 	className?: string;
 }) {
 	return (
 		<div className={cn('h-full p-2', className)}>
 			<div className="h-full overflow-hidden rounded-2xl border bg-background">
-				<CodePanel editor={editor} tailwind={tailwind} onInsertReady={onInsertReady} />
+				<CodePanel editor={editor} tailwind={tailwind} onControlsReady={onControlsReady} />
 			</div>
 		</div>
 	);
@@ -161,10 +162,16 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const editor = useTemplateEditor(templateId);
 	// Runs whether or not the preview is showing, so Tailwind's problems reach the code too.
 	const preview = useLivePreview(editor.draft);
-	// Set while the code is showing, for the Images panel's Insert.
-	const insertHtml = useRef<InsertHtml | null>(null);
-	const onInsertReady = useCallback((insert: InsertHtml | null) => {
-		insertHtml.current = insert;
+	// Set while the code is showing, for the Images panel's Insert and the checks' Go to. A Go to
+	// with the code hidden shows it first and runs once the code panel is ready.
+	const controls = useRef<CodeControls | null>(null);
+	const whenShown = useRef<((c: CodeControls) => void) | null>(null);
+	const onControlsReady = useCallback((ready: CodeControls | null) => {
+		controls.current = ready;
+		if (ready && whenShown.current) {
+			whenShown.current(ready);
+			whenShown.current = null;
+		}
 	}, []);
 	// Code and Preview are independent toggles; at least one stays on. Phones start with the
 	// code alone: side by side, neither has room. (Rendered only in the browser, after sign-in.)
@@ -220,7 +227,12 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 							<span className="max-md:sr-only">Preview</span>
 						</ToggleGroupItem>
 					</ToggleGroup>
-					{showPreview ? <WidthMenu value={previewWidth} onChange={setPreviewWidth} /> : null}
+					{/* On a phone the preview is already about as narrow as the narrowest preset. */}
+					{showPreview ? (
+						<div className="max-sm:hidden">
+							<WidthMenu value={previewWidth} onChange={setPreviewWidth} />
+						</div>
+					) : null}
 				</div>
 
 				{/* Right: images, and is it safe */}
@@ -228,12 +240,27 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 					<ImagesSheet
 						publisherId={editor.template.publisherId}
 						onInsert={(text, select) => {
-							if (insertHtml.current) insertHtml.current(text, select);
+							if (controls.current) controls.current.insertHtml(text, select);
 							// With only the preview showing, the image goes at the top of the HTML.
 							else if (editor.draft) editor.setHtml(`${text}\n${editor.draft.html}`);
 						}}
 					/>
 					<SaveStatus status={editor.status} />
+					<PublishPanel
+						editor={editor}
+						tailwind={preview.tailwind}
+						publisherId={editor.template.publisherId}
+						onGoTo={(place) => {
+							if (place.from === null || place.to === null) return;
+							const { language, from, to } = place;
+							const go = (c: CodeControls) => c.reveal(language, from, to);
+							if (controls.current) go(controls.current);
+							else {
+								whenShown.current = go;
+								setViews((current) => [...new Set([...current, 'code'])]);
+							}
+						}}
+					/>
 				</div>
 			</header>
 
@@ -246,7 +273,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 							<CodeCard
 								editor={editor}
 								tailwind={preview.tailwind}
-								onInsertReady={onInsertReady}
+								onControlsReady={onControlsReady}
 								className="pe-1"
 							/>
 						</ResizablePanel>
@@ -256,7 +283,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 						</ResizablePanel>
 					</ResizablePanelGroup>
 				) : showCode ? (
-					<CodeCard editor={editor} tailwind={preview.tailwind} onInsertReady={onInsertReady} />
+					<CodeCard editor={editor} tailwind={preview.tailwind} onControlsReady={onControlsReady} />
 				) : (
 					<Canvas promotion={preview.promotion} name={name} width={frameWidth} />
 				)}
