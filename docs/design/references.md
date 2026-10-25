@@ -184,6 +184,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Known trade-off:** problems are not visible while typing; they appear when Publish is opened. Accepted by the owner with the pick.
 - **Design principle from this pick, for remaining screens:** little on screen at once, the main content dominant, secondary things one click away.
 - **Not wired in the design:** "Go to line" links, Restore and Preview in history, Rename, and live Tailwind compilation (Phase 4).
+- **Changed when built (#42, approved by the owner on 2026-10-25):**
+  - **Save this version** sits at the top of the History sheet: a note and a Save button. Autosave keeps the working copy but adds nothing to the history, and option 4 had no other way to save a named revision. "Fine for now"; it can move when the Publish panel is joined (Phase 5).
+  - Phones start with the code alone instead of side by side, and the save state shows as its icon only, so the name keeps its room.
+  - Syntax problems are underlined in the code while typing. This is validation, not the prepublish checks, which still appear only in the Publish panel (#47).
 
 ### 08 — Studio: audience, schedule, publish confirmation and campaign status
 
