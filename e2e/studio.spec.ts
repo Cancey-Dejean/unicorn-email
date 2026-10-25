@@ -20,12 +20,36 @@ const css = (page: Page) => page.getByRole('textbox', { name: 'Promotion CSS' })
 const saveStatus = (page: Page) => page.locator('header output');
 
 /** Opens the seeded walnut draft from the dashboard. */
+/** The first line of each file of the seeded walnut draft. Every test edits at the start. */
+const seededFirstLines = {
+	html: '<main class="bg-[#f6efe6] font-sans text-stone-900">',
+	css: '/*! tailwindcss v4.1.15 | MIT License | https://tailwindcss.com */'
+};
+
+/**
+ * Opens the seeded walnut draft from the dashboard. A run that stopped partway (CI cancels a run
+ * when a newer commit arrives) can leave its edit in this shared draft, so it is put back to its
+ * seeded revision first when it doesn't start as seeded.
+ */
 async function openWalnut(page: Page) {
 	await page.goto('/studio');
 	await page.getByRole('link', { name: `Edit ${walnut}` }).click();
 	await expect(page).toHaveURL(/\/studio\/templates\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: walnut })).toBeAttached();
 	await expect(saveStatus(page)).toHaveText('Saved');
+	// By label: the CSS editor is hidden behind its tab, and role queries skip hidden elements.
+	const firstLine = (label: string) =>
+		page.locator(`[aria-label="${label}"] .cm-line`).first().textContent();
+	if (
+		(await firstLine('Promotion HTML')) !== seededFirstLines.html ||
+		(await firstLine('Promotion CSS')) !== seededFirstLines.css
+	) {
+		await page.getByRole('button', { name: 'Revision history' }).click();
+		await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(html(page).locator('.cm-line').first()).toHaveText(seededFirstLines.html);
+		await expect(saveStatus(page)).toHaveText('Saved');
+	}
 }
 
 test('the studio lists show only this publisher, and Edit opens the draft', async ({ page }) => {
