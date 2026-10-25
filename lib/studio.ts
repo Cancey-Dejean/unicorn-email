@@ -21,5 +21,14 @@ export type PublicationStatus = StudioPromotion['status'];
 export type GalleryTemplate = FunctionReturnType<typeof api.templates.gallery>[number];
 export type StudioAsset = FunctionReturnType<typeof api.assets.list>[number];
 
+/**
+ * Where uploaded assets are served (the Convex site URL), as in their URLs. The checks use it to
+ * find uses of the publisher's images.
+ */
+export const assetOrigin =
+	process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
+	process.env.NEXT_PUBLIC_CONVEX_URL?.replace(/\.convex\.cloud\/?$/, '.convex.site') ??
+	'';
+
 /** "1,284". */
 export const formatCount = (n: number) => n.toLocaleString('en-US');

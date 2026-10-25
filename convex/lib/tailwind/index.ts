@@ -85,6 +85,19 @@ export function setTailwind(css: string, on: boolean): string {
 }
 
 /**
+ * The CSS with the preset's import blanked out by spaces, so every other offset stays where it
+ * was. The prepublish checks sanitize this: the import is how Tailwind is turned on, not a
+ * stylesheet the promotion loads.
+ */
+export function withoutTailwindImport(css: string): string {
+	let out = css;
+	for (const rule of atRules(css).filter(isPresetImport)) {
+		out = out.slice(0, rule.from) + ' '.repeat(rule.to - rule.from) + out.slice(rule.to);
+	}
+	return out;
+}
+
+/**
  * Directives the fixed preset doesn't allow, each at its place in the CSS. The editor
  * underlines these while typing; a compile refuses CSS that has any.
  */

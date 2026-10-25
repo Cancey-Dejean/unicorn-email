@@ -31,8 +31,17 @@ describe('scripts', () => {
 
 	test('a script is reported with its line', () => {
 		const { removed } = clean('<p>Hi</p>\n<script>alert(1)</script>');
+		const source = '<p>Hi</p>\n<script>alert(1)</script>';
 		expect(removed).toEqual([
-			{ where: 'html', line: 2, what: '<script>', reason: 'scripts can’t run in a promotion' }
+			{
+				where: 'html',
+				kind: 'markup',
+				line: 2,
+				from: source.indexOf('<script>'),
+				to: source.length,
+				what: '<script>',
+				reason: 'scripts can’t run in a promotion'
+			}
 		]);
 	});
 });
@@ -220,7 +229,10 @@ describe('CSS', () => {
 			[
 				{
 					where: 'css',
+					kind: 'style',
 					line: 2,
+					from: 17,
+					to: 57,
 					what: '@import',
 					reason: 'stylesheets can’t load other stylesheets'
 				}

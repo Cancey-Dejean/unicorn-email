@@ -47,41 +47,60 @@ function tailwindDiagnostics(tailwind: LivePreview['tailwind'], css: string): Di
 	});
 }
 
-/** Puts text at the cursor in the HTML, showing the HTML tab, and selects `select` within it. */
-export type InsertHtml = (text: string, select?: { from: number; to: number }) => void;
+/** What the editor's other panels can do in the code while it's shown. */
+export type CodeControls = {
+	/** Puts text at the cursor in the HTML, showing the HTML tab, and selects `select` within it. */
+	insertHtml: (text: string, select?: { from: number; to: number }) => void;
+	/** Shows a file and selects a range in it, for the checks' Go to. */
+	reveal: (language: Language, from: number, to: number) => void;
+};
 
 export function CodePanel({
 	editor,
 	tailwind,
-	onInsertReady
+	onControlsReady
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
-	/** Given the insert function while the panel is shown, and null after, for the Images panel (11). */
-	onInsertReady?: (insert: InsertHtml | null) => void;
+	/** Given the controls while the panel is shown, and null after (Images, 11; checks, 47). */
+	onControlsReady?: (controls: CodeControls | null) => void;
 }) {
 	const [file, setFile] = useState<Language>('html');
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const htmlView = useRef<EditorView | null>(null);
+	const cssView = useRef<EditorView | null>(null);
 	useEffect(() => {
-		if (!onInsertReady) return;
-		onInsertReady((text, select) => {
-			const view = htmlView.current;
+		if (!onControlsReady) return;
+		const select = (
+			language: Language,
+			change: (view: EditorView) => Parameters<EditorView['dispatch']>[0]
+		) => {
+			const view = (language === 'html' ? htmlView : cssView).current;
 			if (!view) return;
-			setFile('html');
-			const { from, to } = view.state.selection.main;
-			view.dispatch({
-				changes: { from, to, insert: text },
-				selection: select
-					? { anchor: from + select.from, head: from + select.to }
-					: { anchor: from + text.length },
-				scrollIntoView: true
-			});
-			// After the tab switch has shown the HTML editor.
+			setFile(language);
+			view.dispatch({ ...change(view), scrollIntoView: true });
+			// After the tab switch has shown the editor.
 			requestAnimationFrame(() => view.focus());
+		};
+		onControlsReady({
+			insertHtml: (text, range) =>
+				select('html', (view) => {
+					const { from, to } = view.state.selection.main;
+					return {
+						changes: { from, to, insert: text },
+						selection: range
+							? { anchor: from + range.from, head: from + range.to }
+							: { anchor: from + text.length }
+					};
+				}),
+			reveal: (language, from, to) =>
+				select(language, (view) => {
+					const length = view.state.doc.length;
+					return { selection: { anchor: Math.min(from, length), head: Math.min(to, length) } };
+				})
 		});
-		return () => onInsertReady(null);
-	}, [onInsertReady]);
+		return () => onControlsReady(null);
+	}, [onControlsReady]);
 	const draft = editor.draft;
 	if (!draft) return null;
 
@@ -198,6 +217,7 @@ export function CodePanel({
 					language="css"
 					label="Promotion CSS"
 					problems={cssProblems}
+					viewRef={cssView}
 					extraProblems={tailwindDiagnostics(tailwind, draft.css)}
 					onReject={reject('css')}
 					{...editorProps}

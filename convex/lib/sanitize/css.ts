@@ -3,7 +3,7 @@ import generate from 'css-tree/generator';
 import parse from 'css-tree/parser';
 import walk from 'css-tree/walker';
 import { allowedAtRules, blockedFunctions, blockedProperties, urlStringFunctions } from './policy';
-import type { Removal } from './removal';
+import type { Place, Removal } from './removal';
 import { isAllowedUrl, type UrlKind } from './urls';
 
 /**
@@ -85,10 +85,10 @@ export function sanitizeStylesheet(css: string): { css: string; removed: Removal
 	return { css: escapeAngleBrackets(generate(ast)), removed };
 }
 
-/** Sanitizes a `style` attribute's declarations. Lines are reported as the element's. */
+/** Sanitizes a `style` attribute's declarations. Removals are placed at the attribute. */
 export function sanitizeStyleAttribute(
 	style: string,
-	line: number | null
+	place: Place
 ): { style: string; removed: Removal[] } {
 	const removed: Removal[] = [];
 	const ast = parse(style, {
@@ -96,7 +96,7 @@ export function sanitizeStyleAttribute(
 		parseCustomProperty: false,
 		onParseError() {}
 	});
-	removeDisallowed(ast, removed, 'html', line);
+	removeDisallowed(ast, removed, 'html', place);
 	return { style: escapeAngleBrackets(generate(ast)), removed };
 }
 
@@ -104,18 +104,24 @@ function removeDisallowed(
 	ast: CssNode,
 	removed: Removal[],
 	where: Removal['where'],
-	line: number | null
+	/** Where every removal is placed, for a `style` attribute; null places each at its node. */
+	fixed: Place | null
 ) {
 	// The walker allows removing the current item from its list while walking.
 	const enter: EnterOrLeaveFn = function (node, item, list) {
-		const at = line ?? node.loc?.start.line ?? null;
+		const at: Place = fixed ?? {
+			line: node.loc?.start.line ?? null,
+			from: node.loc?.start.offset ?? null,
+			to: node.loc?.end.offset ?? null
+		};
 		if (node.type === 'Atrule') {
 			const name = node.name.toLowerCase();
 			if (!allowedAtRules.has(name)) {
 				list?.remove(item);
 				removed.push({
 					where,
-					line: at,
+					kind: 'style',
+					...at,
 					what: `@${name}`,
 					reason:
 						name === 'import'
@@ -129,7 +135,7 @@ function removeDisallowed(
 			const problem = declarationProblem(node, inFontFace ? 'font' : 'image');
 			if (problem) {
 				list?.remove(item);
-				removed.push({ where, line: at, what: node.property, reason: problem });
+				removed.push({ where, kind: 'style', ...at, what: node.property, reason: problem });
 			}
 			return walk.skip;
 		} else if (node.type === 'Raw' && list) {
@@ -137,7 +143,13 @@ function removeDisallowed(
 			const problem = rawProblem(node.value, 'image');
 			if (problem || /@import/i.test(node.value)) {
 				list.remove(item);
-				removed.push({ where, line: at, what: 'unreadable CSS', reason: problem ?? '@import' });
+				removed.push({
+					where,
+					kind: 'style',
+					...at,
+					what: 'unreadable CSS',
+					reason: problem ?? '@import'
+				});
 			}
 		}
 	};

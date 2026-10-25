@@ -13,11 +13,14 @@ export const previewDelay = 300;
 export type LivePreview = {
 	/** What the frame shows: compiled with Tailwind when the CSS imports it, then sanitized. */
 	promotion: PromotionSource | null;
-	/** Why the latest CSS didn't compile, with the CSS it was for. Empty when it did. */
-	tailwind: { css: string; problems: TailwindProblem[] };
+	/**
+	 * Tailwind for the CSS it was run on: what it compiled to, or why it didn't. `compiled` is
+	 * null, with no problems, when the CSS doesn't use Tailwind.
+	 */
+	tailwind: { css: string; compiled: string | null; problems: TailwindProblem[] };
 };
 
-const noProblems = { css: '', problems: [] };
+const noProblems = { css: '', compiled: null, problems: [] };
 
 /**
  * The live preview for `source`: the latest edit, sanitized as it would be stored, once typing
@@ -39,14 +42,21 @@ export function useLivePreview(source: PromotionSource | null): LivePreview {
 			run: async (next, signal) => {
 				if (!usesTailwind(next.css)) {
 					lastCompiled = null;
-					return { promotion: sanitizedForPreview(next), tailwind: noProblems };
+					return {
+						promotion: sanitizedForPreview(next),
+						tailwind: { css: next.css, compiled: null, problems: [] }
+					};
 				}
 				const result = await compileInWorker(next, signal);
 				if (result?.ok) lastCompiled = result.css;
 				const css = result?.ok ? result.css : (lastCompiled ?? '');
 				return {
 					promotion: sanitizedForPreview({ html: next.html, css }),
-					tailwind: result?.ok === false ? { css: next.css, problems: result.problems } : noProblems
+					tailwind: {
+						css: next.css,
+						compiled: result?.ok ? result.css : null,
+						problems: result?.ok === false ? result.problems : []
+					}
 				};
 			},
 			onResult: setPreview
