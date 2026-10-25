@@ -1,34 +1,68 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usesTailwind, type TailwindProblem } from '@/convex/lib/tailwind';
 import { createLatestRunner } from '@/lib/latest-runner';
 import type { PromotionSource } from '@/lib/promotion-document';
 import { sanitizedForPreview } from '@/lib/sanitized-preview';
+import { compileInWorker } from '@/lib/tailwind/compile';
 
 /** How long typing has to pause before the frame reloads. */
 export const previewDelay = 300;
 
-/**
- * What the live preview shows for `source`: the latest edit, sanitized as it would be stored,
- * once typing pauses. Each change replaces any update still waiting, so the frame reloads once
- * per pause rather than per key and never goes back to an older version. Tailwind compilation
- * (issue 43) joins the run here, before sanitizing.
- */
-export function useLivePreview(source: PromotionSource | null): PromotionSource | null {
-	const [shown, setShown] = useState(() => source && sanitizedForPreview(source));
-	const [runner] = useState(() =>
-		createLatestRunner<PromotionSource, PromotionSource>({
-			delay: previewDelay,
-			run: sanitizedForPreview,
-			onResult: setShown
-		})
-	);
+export type LivePreview = {
+	/** What the frame shows: compiled with Tailwind when the CSS imports it, then sanitized. */
+	promotion: PromotionSource | null;
+	/** Why the latest CSS didn't compile, with the CSS it was for. Empty when it did. */
+	tailwind: { css: string; problems: TailwindProblem[] };
+};
 
+const noProblems = { css: '', problems: [] };
+
+/**
+ * The live preview for `source`: the latest edit, sanitized as it would be stored, once typing
+ * pauses. Each change replaces any update still waiting, so the frame reloads once per pause
+ * rather than per key and never goes back to an older version. Tailwind compiles in a Web
+ * Worker (issue 43); while the CSS has a problem, the frame keeps the last version that
+ * compiled, and the problem is reported.
+ */
+export function useLivePreview(source: PromotionSource | null): LivePreview {
+	const [preview, setPreview] = useState<LivePreview>(() => ({
+		promotion: source && sanitizedForPreview(source),
+		tailwind: noProblems
+	}));
+	const [runner] = useState(() => {
+		// The last CSS Tailwind compiled, shown while a newer edit doesn't compile.
+		let lastCompiled: string | null = null;
+		return createLatestRunner<PromotionSource, LivePreview>({
+			delay: previewDelay,
+			run: async (next, signal) => {
+				if (!usesTailwind(next.css)) {
+					lastCompiled = null;
+					return { promotion: sanitizedForPreview(next), tailwind: noProblems };
+				}
+				const result = await compileInWorker(next, signal);
+				if (result?.ok) lastCompiled = result.css;
+				const css = result?.ok ? result.css : (lastCompiled ?? '');
+				return {
+					promotion: sanitizedForPreview({ html: next.html, css }),
+					tailwind: result?.ok === false ? { css: next.css, problems: result.problems } : noProblems
+				};
+			},
+			onResult: setPreview
+		});
+	});
+
+	// The first source (the template has just loaded) runs straight away; edits wait for a pause.
+	const started = useRef(false);
 	useEffect(() => {
-		if (source) runner.schedule(source);
+		if (!source) return;
+		runner.schedule(source, { immediate: !started.current });
+		started.current = true;
 		return () => runner.cancel();
 	}, [runner, source]);
 
-	// Until the first run reports (the template has only just loaded), sanitize straight away.
-	return shown ?? (source && sanitizedForPreview(source));
+	// Until the first run reports, show the source sanitized (Tailwind source shows unstyled).
+	if (preview.promotion || !source) return preview;
+	return { promotion: sanitizedForPreview(source), tailwind: noProblems };
 }

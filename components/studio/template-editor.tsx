@@ -3,9 +3,9 @@
 // The studio editor from the chosen design (07, option 4: clean canvas), at
 // `/studio/templates/[templateId]`: one slim bar, the code and a large rounded preview.
 //
-// Issue 42 builds the bar's left and the save state, Code / Preview, and the code panel; issue 45
-// the width control and the debounced live preview. Use Tailwind CSS (43) and the Publish panel
-// with its checks (47, Phase 5) join the bar later.
+// Issue 42 builds the bar's left and the save state, Code / Preview, and the code panel; issue
+// 45 the width control and the debounced live preview; issue 43 Tailwind in the preview. The
+// Publish panel with its checks (47, Phase 5) joins the bar later.
 import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,7 +32,7 @@ import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { NameMenu } from './name-menu';
 import { SaveStatus } from './save-status';
-import { useLivePreview } from './use-live-preview';
+import { useLivePreview, type LivePreview } from './use-live-preview';
 import { useTemplateEditor, type TemplateEditor } from './use-template-editor';
 import { WidthMenu } from './width-menu';
 
@@ -114,15 +114,14 @@ function BackButton({ editor }: { editor: TemplateEditor }) {
 // the canvas, it scrolls sideways rather than shrinking. The width is the frame's own, inside the
 // border.
 function Canvas({
-	editor,
+	promotion,
 	name,
 	width
 }: {
-	editor: TemplateEditor;
+	promotion: LivePreview['promotion'];
 	name: string;
 	width: number | null;
 }) {
-	const promotion = useLivePreview(editor.draft);
 	if (!promotion) return null;
 	return (
 		<div className="flex h-full justify-center-safe overflow-x-auto p-2 ps-1">
@@ -137,11 +136,19 @@ function Canvas({
 	);
 }
 
-function CodeCard({ editor, className }: { editor: TemplateEditor; className?: string }) {
+function CodeCard({
+	editor,
+	tailwind,
+	className
+}: {
+	editor: TemplateEditor;
+	tailwind: LivePreview['tailwind'];
+	className?: string;
+}) {
 	return (
 		<div className={cn('h-full p-2', className)}>
 			<div className="h-full overflow-hidden rounded-2xl border bg-background">
-				<CodePanel editor={editor} />
+				<CodePanel editor={editor} tailwind={tailwind} />
 			</div>
 		</div>
 	);
@@ -149,6 +156,8 @@ function CodeCard({ editor, className }: { editor: TemplateEditor; className?: s
 
 export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const editor = useTemplateEditor(templateId);
+	// Runs whether or not the preview is showing, so Tailwind's problems reach the code too.
+	const preview = useLivePreview(editor.draft);
 	// Code and Preview are independent toggles; at least one stays on. Phones start with the
 	// code alone: side by side, neither has room. (Rendered only in the browser, after sign-in.)
 	const [views, setViews] = useState<string[]>(() =>
@@ -218,17 +227,17 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 				{showCode && showPreview ? (
 					<ResizablePanelGroup orientation="horizontal">
 						<ResizablePanel defaultSize="40" minSize="25">
-							<CodeCard editor={editor} className="pe-1" />
+							<CodeCard editor={editor} tailwind={preview.tailwind} className="pe-1" />
 						</ResizablePanel>
 						<ResizableHandle aria-label="Resize panels" className="bg-transparent" />
 						<ResizablePanel defaultSize="60" minSize="25">
-							<Canvas editor={editor} name={name} width={frameWidth} />
+							<Canvas promotion={preview.promotion} name={name} width={frameWidth} />
 						</ResizablePanel>
 					</ResizablePanelGroup>
 				) : showCode ? (
-					<CodeCard editor={editor} />
+					<CodeCard editor={editor} tailwind={preview.tailwind} />
 				) : (
-					<Canvas editor={editor} name={name} width={frameWidth} />
+					<Canvas promotion={preview.promotion} name={name} width={frameWidth} />
 				)}
 			</main>
 		</div>

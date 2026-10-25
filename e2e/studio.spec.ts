@@ -105,12 +105,14 @@ test('the editor is keyboard operable and refuses oversized input with a message
 	await expect(size).toHaveText(before!);
 	await expect(saveStatus(page)).toHaveText('Saved');
 
-	// An unclosed CSS block isn't saved, and says why.
+	// An unclosed CSS block isn't saved, and says why. Typed at the very start: a typed newline
+	// at the end of the CSS took the draft's final newline with it when undone.
 	await css(page).click();
-	await page.keyboard.press('ControlOrMeta+End');
-	await page.keyboard.insertText('\n.e2e {');
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.insertText('.e2e {');
 	await expect(page.getByText('Not saved: the CSS has an error')).toBeVisible();
-	for (let i = 0; i < '\n.e2e {'.length; i++) await page.keyboard.press('Backspace');
+	await page.keyboard.press('ControlOrMeta+Home');
+	for (let i = 0; i < '.e2e {'.length; i++) await page.keyboard.press('Delete');
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 });
 
@@ -171,6 +173,75 @@ test('the preview shows the draft sanitized, as readers would get it', async ({ 
 	for (let i = 0; i < hostile.length; i++) await page.keyboard.press('Delete');
 	await expect(frame).not.toHaveAttribute('srcdoc', /e2e sanitized/);
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+});
+
+test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin', async ({
+	page
+}) => {
+	// Undoing every edit key by key takes a while.
+	test.setTimeout(90_000);
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	const frame = page.locator(`iframe[title="Live preview of ${walnut}"]`);
+	const nameMenu = page.getByRole('button', { name: walnut });
+	const useTailwind = page.getByRole('menuitemcheckbox', { name: 'Use Tailwind CSS' });
+	const cssEditor = page.locator('.cm-editor').filter({ has: css(page) });
+	const added = '<p class="text-fuchsia-700 tracking-[0.42em]">e2e tailwind</p>';
+	// Typed at the very start of the CSS, so undoing it never depends on how the editor treats
+	// a typed newline.
+	const plugin = '@plugin "e2e";';
+
+	try {
+		await nameMenu.click();
+		await expect(useTailwind).not.toBeChecked();
+		await useTailwind.click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('tab', { name: 'CSS' }).click();
+		await expect(css(page)).toContainText('@import "tailwindcss";');
+
+		// A utility nowhere in the app's own build, compiled in the browser for the preview.
+		await page.getByRole('tab', { name: 'HTML' }).click();
+		await html(page).click();
+		await page.keyboard.press('ControlOrMeta+Home');
+		await page.keyboard.insertText(added);
+		await expect(frame).toHaveAttribute('srcdoc', /\.text-fuchsia-700\{/);
+		await expect(frame).toHaveAttribute('srcdoc', /letter-spacing:0?\.42em/);
+
+		// @plugin is refused, underlined where it is written, with the reason.
+		await page.getByRole('tab', { name: 'CSS' }).click();
+		await css(page).click();
+		await page.keyboard.press('ControlOrMeta+Home');
+		await page.keyboard.insertText(plugin);
+		// The mark may be split where it overlaps the CSS parser's warning on "e2e".
+		const underline = cssEditor.locator('.cm-lintRange-error').first();
+		await expect(underline).toContainText('@plugin');
+		await underline.hover();
+		await expect(page.getByText('Tailwind plugins aren’t available here')).toBeVisible();
+	} finally {
+		// Put the seeded draft back however far the test got. Moving the mouse away first closes
+		// the problem's tooltip, which would otherwise cover the code.
+		await page.mouse.move(0, 0);
+		await page.keyboard.press('Escape');
+		await page.getByRole('tab', { name: 'CSS' }).click();
+		await css(page).focus();
+		await page.keyboard.press('ControlOrMeta+Home');
+		if ((await css(page).textContent())?.startsWith(plugin)) {
+			for (let i = 0; i < plugin.length; i++) await page.keyboard.press('Delete');
+		}
+		await nameMenu.click();
+		if ((await useTailwind.getAttribute('aria-checked')) === 'true') await useTailwind.click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('tab', { name: 'HTML' }).click();
+		await html(page).focus();
+		await page.keyboard.press('ControlOrMeta+Home');
+		if ((await html(page).textContent())?.startsWith(added)) {
+			for (let i = 0; i < added.length; i++) await page.keyboard.press('Delete');
+		}
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+	}
+	await expect(frame).not.toHaveAttribute('srcdoc', /e2e tailwind/);
+	await page.getByRole('tab', { name: 'CSS' }).click();
+	await expect(css(page)).not.toContainText('@import "tailwindcss"');
 });
 
 test("another publisher's designer can't open the draft", async ({ page }) => {

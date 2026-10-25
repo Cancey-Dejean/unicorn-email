@@ -2,6 +2,7 @@ import { ConvexError } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { sanitizePromotion } from './lib/sanitize';
+import { sha256 } from './lib/sha256';
 
 /**
  * Sanitizes promotion content and stores the result as a publisher's render artifact. This is
@@ -80,9 +81,4 @@ export async function publishRevision(
 	});
 	await ctx.db.patch(promotionId, { currentRevisionId: revisionId });
 	return revisionId;
-}
-
-async function sha256(text: string): Promise<string> {
-	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
