@@ -188,6 +188,9 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Save this version** sits at the top of the History sheet: a note and a Save button. Autosave keeps the working copy but adds nothing to the history, and option 4 had no other way to save a named revision. "Fine for now"; it can move when the Publish panel is joined (Phase 5).
   - Phones start with the code alone instead of side by side, and the save state shows as its icon only, so the name keeps its room.
   - Syntax problems are underlined in the code while typing. This is validation, not the prepublish checks, which still appear only in the Publish panel (#47).
+- **Changed when built (#45, approved by the owner on 2026-10-25):**
+  - **Pane is 637 px, not 640.** The preset exists to show the promotion at the reading pane's width, and the pane's frame measures 637 px (the 672 px sheet less its edge, padding and the frame's border). `e2e/inbox.spec.ts` measures it so the two stay in step.
+  - Choosing a preset closes the menu; choosing Custom keeps it open on its width field. The width control is hidden while the preview is, and on phones it shows the preset's icon only.
 
 ### 08 — Studio: audience, schedule, publish confirmation and campaign status
 

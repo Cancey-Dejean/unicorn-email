@@ -3,13 +3,13 @@
 // The studio editor from the chosen design (07, option 4: clean canvas), at
 // `/studio/templates/[templateId]`: one slim bar, the code and a large rounded preview.
 //
-// Issue 42 builds the bar's left and the save state, Code / Preview, and the code panel. The
-// width control (issue 45), Use Tailwind CSS (43) and the Publish panel with its checks (47,
-// Phase 5) join the bar later. Until then the preview fills its pane.
+// Issue 42 builds the bar's left and the save state, Code / Preview, and the code panel; issue 45
+// the width control and the debounced live preview. Use Tailwind CSS (43) and the Publish panel
+// with its checks (47, Phase 5) join the bar later.
 import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StateMessage } from '@/components/inbox/states';
 import { PromotionFrame } from '@/components/promotion-frame';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import {
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
 import { studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { CodePanel } from './code-panel';
@@ -31,7 +32,9 @@ import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { NameMenu } from './name-menu';
 import { SaveStatus } from './save-status';
+import { useLivePreview } from './use-live-preview';
 import { useTemplateEditor, type TemplateEditor } from './use-template-editor';
+import { WidthMenu } from './width-menu';
 
 export const templateUnavailable = {
 	icon: FileXIcon,
@@ -106,14 +109,28 @@ function BackButton({ editor }: { editor: TemplateEditor }) {
 	);
 }
 
-// The promotion is the one thing on the page with colour; it gets the room and the frame.
-function Canvas({ editor, name }: { editor: TemplateEditor; name: string }) {
-	// Typing stays responsive; the frame catches up when React has time.
-	const promotion = useDeferredValue(editor.draft);
+// The promotion is the one thing on the page with colour; it gets the room and the frame. The
+// frame is the reader's own `PromotionFrame`, at the width the bar's preset gives it; wider than
+// the canvas, it scrolls sideways rather than shrinking. The width is the frame's own, inside the
+// border.
+function Canvas({
+	editor,
+	name,
+	width
+}: {
+	editor: TemplateEditor;
+	name: string;
+	width: number | null;
+}) {
+	const promotion = useLivePreview(editor.draft);
 	if (!promotion) return null;
 	return (
-		<div className="flex h-full justify-center overflow-x-auto p-2 ps-1">
-			<div className="h-full w-full overflow-hidden rounded-2xl border bg-background shadow-sm">
+		<div className="flex h-full justify-center-safe overflow-x-auto p-2 ps-1">
+			<div
+				data-slot="preview-canvas"
+				className="box-content h-full max-w-none shrink-0 overflow-hidden rounded-2xl border bg-background shadow-sm"
+				style={{ width: width ? `${width}px` : '100%' }}
+			>
 				<PromotionFrame promotion={promotion} title={`Live preview of ${name}`} />
 			</div>
 		</div>
@@ -139,6 +156,8 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	);
 	const showCode = views.includes('code');
 	const showPreview = views.includes('preview');
+	const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(defaultPreviewWidth);
+	const frameWidth = previewFrameWidth(previewWidth);
 
 	// Closing or reloading the tab with edits not yet saved asks first.
 	const unsaved = editor.status.kind !== 'saved';
@@ -163,26 +182,29 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 					<HistorySheet editor={editor} />
 				</div>
 
-				{/* Middle: what you are looking at */}
-				<ToggleGroup
-					multiple
-					size="sm"
-					variant="outline"
-					spacing={0}
-					value={views}
-					onValueChange={(next) => next.length && setViews(next)}
-					aria-label="Show"
-					className="rounded-full bg-background"
-				>
-					<ToggleGroupItem value="code" className="rounded-s-full ps-3">
-						<CodeXmlIcon />
-						<span className="max-md:sr-only">Code</span>
-					</ToggleGroupItem>
-					<ToggleGroupItem value="preview" className="rounded-e-full pe-3">
-						<EyeIcon />
-						<span className="max-md:sr-only">Preview</span>
-					</ToggleGroupItem>
-				</ToggleGroup>
+				{/* Middle: what you are looking at, and how wide */}
+				<div className="flex items-center gap-2 max-sm:gap-1">
+					<ToggleGroup
+						multiple
+						size="sm"
+						variant="outline"
+						spacing={0}
+						value={views}
+						onValueChange={(next) => next.length && setViews(next)}
+						aria-label="Show"
+						className="rounded-full bg-background"
+					>
+						<ToggleGroupItem value="code" className="rounded-s-full ps-3">
+							<CodeXmlIcon />
+							<span className="max-md:sr-only">Code</span>
+						</ToggleGroupItem>
+						<ToggleGroupItem value="preview" className="rounded-e-full pe-3">
+							<EyeIcon />
+							<span className="max-md:sr-only">Preview</span>
+						</ToggleGroupItem>
+					</ToggleGroup>
+					{showPreview ? <WidthMenu value={previewWidth} onChange={setPreviewWidth} /> : null}
+				</div>
 
 				{/* Right: is it safe */}
 				<div className="flex items-center justify-end gap-3">
@@ -200,13 +222,13 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 						</ResizablePanel>
 						<ResizableHandle aria-label="Resize panels" className="bg-transparent" />
 						<ResizablePanel defaultSize="60" minSize="25">
-							<Canvas editor={editor} name={name} />
+							<Canvas editor={editor} name={name} width={frameWidth} />
 						</ResizablePanel>
 					</ResizablePanelGroup>
 				) : showCode ? (
 					<CodeCard editor={editor} />
 				) : (
-					<Canvas editor={editor} name={name} />
+					<Canvas editor={editor} name={name} width={frameWidth} />
 				)}
 			</main>
 		</div>

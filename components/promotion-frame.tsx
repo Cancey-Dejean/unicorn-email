@@ -4,11 +4,15 @@
 // The sandbox grants no `allow-scripts` and no `allow-same-origin`: the content cannot run code
 // and gets an opaque origin with no access to the app's cookies, storage or DOM. The two popup
 // flags only let a link the reader clicks open in a new tab instead of replacing the promotion
-// inside the frame. See docs/adr/002-promotion-frame-sandbox.md.
+// inside the frame. See docs/adr/002-content-trust-boundary.md.
 //
 // The frame fills its container and scrolls internally; without scripts it cannot report its
 // content height, so give the container a height.
-import { promotionDocument, type PromotionSource } from '@/lib/promotion-document';
+import {
+	promotionDocument,
+	promotionFrameSandbox,
+	type PromotionSource
+} from '@/lib/promotion-document';
 import { cn } from '@/lib/utils';
 
 type PromotionFrameProps = Omit<
@@ -25,7 +29,7 @@ export function PromotionFrame({ promotion, title, className, ...props }: Promot
 		<iframe
 			title={title}
 			srcDoc={promotionDocument(promotion)}
-			sandbox="allow-popups allow-popups-to-escape-sandbox"
+			sandbox={promotionFrameSandbox}
 			referrerPolicy="no-referrer"
 			loading="lazy"
 			data-slot="promotion-frame"

@@ -1,6 +1,7 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPeople, type SeedPerson } from '../convex/lib/seedData';
+import { paneFrameWidth } from '../lib/preview-width';
 
 // The studio lists (issue 140) and the editor they open (issue 42), on the seeded drafts. Every
 // edit is undone before the test ends, so the seeded draft keeps its content.
@@ -110,6 +111,47 @@ test('the editor is keyboard operable and refuses oversized input with a message
 	await page.keyboard.insertText('\n.e2e {');
 	await expect(page.getByText('Not saved: the CSS has an error')).toBeVisible();
 	for (let i = 0; i < '\n.e2e {'.length; i++) await page.keyboard.press('Backspace');
+	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+});
+
+test('the live preview follows edits once typing pauses, at the chosen width', async ({ page }) => {
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+
+	const frame = page.locator(`iframe[title="Live preview of ${walnut}"]`);
+	const canvas = page.locator('[data-slot="preview-canvas"]');
+	const canvasWidth = () => canvas.evaluate((element) => element.getBoundingClientRect().width);
+
+	// The reader's own frame and sandbox, and the app's origin is out of its reach.
+	await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+	expect(await frame.evaluate((element: HTMLIFrameElement) => element.contentDocument)).toBeNull();
+
+	// Pane is the default: the inbox reading pane's width, plus the canvas border.
+	const width = page.getByRole('button', { name: /^Preview width/ });
+	await expect(width).toHaveAccessibleName('Preview width: Pane');
+	expect(await canvasWidth()).toBe(paneFrameWidth + 2);
+
+	await width.click();
+	await page.getByRole('menuitemradio', { name: /Mobile/ }).click();
+	await expect(width).toHaveAccessibleName('Preview width: Mobile');
+	await expect.poll(canvasWidth).toBe(375 + 2);
+	await expect(page.getByRole('menu')).toBeHidden();
+
+	await width.click();
+	await page.getByRole('menuitemradio', { name: /Custom/ }).click();
+	const custom = page.getByLabel('Width', { exact: true });
+	await custom.fill('300');
+	await expect.poll(canvasWidth).toBe(300 + 2);
+	await page.keyboard.press('Escape');
+
+	// An edit reaches the preview after a pause, and is taken out again.
+	await html(page).click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.insertText('<p>e2e preview</p>');
+	await expect(frame).toHaveAttribute('srcdoc', /e2e preview/);
+	await page.keyboard.press('ControlOrMeta+Home');
+	for (let i = 0; i < '<p>e2e preview</p>'.length; i++) await page.keyboard.press('Delete');
+	await expect(frame).not.toHaveAttribute('srcdoc', /e2e preview/);
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 });
 

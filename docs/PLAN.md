@@ -66,7 +66,7 @@ Carried over unchanged and non-negotiable: receive-only (no compose/reply/forwar
 Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt credential theft, phishing overlays, tracking, cross-user data access or resource abuse.
 
 - **Sanitize on the server** with an explicit allowlist of tags, attributes and protocols. Remove `<script>`, event-handler attributes, `javascript:` URLs, forms and inputs, nested iframes, external embeds, unsafe SVG, CSS `@import` and remote fonts. Links are `https:` only.
-- **Render only the sanitized artifact**, in the shared `PromotionFrame`: `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc>` — no `allow-scripts`, no `allow-same-origin` — with a restrictive CSP `<meta>` inside the document and a meaningful `title` on the iframe. The two popup flags only let a clicked link open in a new tab ([ADR-002](adr/002-promotion-frame-sandbox.md)). Preview and reader share this one component.
+- **Render only the sanitized artifact**, in the shared `PromotionFrame`: `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc>` — no `allow-scripts`, no `allow-same-origin` — with a restrictive CSP `<meta>` inside the document and a meaningful `title` on the iframe. The two popup flags only let a clicked link open in a new tab ([ADR-002](adr/002-content-trust-boundary.md)). Preview and reader share this one component.
 - **Never put privileged data in the artifact** or its URL. Artifacts are identical for every recipient.
 - **Enforce limits:** source size, asset size and type, artifact size, compile time, publish rate.
 - **Published revisions are immutable.** Edits create new revisions; deliveries pin the revision sent.

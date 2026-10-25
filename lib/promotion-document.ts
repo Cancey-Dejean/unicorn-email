@@ -5,6 +5,14 @@ export type PromotionSource = {
 	css: string;
 };
 
+/**
+ * The iframe sandbox for every promotion, in the reader and the studio preview alike. No
+ * `allow-scripts` and no `allow-same-origin`: the content can't run code and gets an opaque
+ * origin, so it can't reach the app's cookies, storage, session tokens or DOM. The two popup flags
+ * only let a link the reader clicks open in a new tab. See docs/adr/002-content-trust-boundary.md.
+ */
+export const promotionFrameSandbox = 'allow-popups allow-popups-to-escape-sandbox';
+
 // Applied inside the framed document as defence in depth behind the iframe sandbox:
 // no scripts, no network requests except images, styles only from the inlined <style>.
 const contentSecurityPolicy = [
