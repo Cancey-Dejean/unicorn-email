@@ -3,6 +3,7 @@ import { ConvexError } from 'convex/values';
 import { describe, expect, test } from 'vite-plus/test';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
+import { maxSourceLength } from './lib/templateLimits';
 import { publishRevision, storeArtifact } from './promotions';
 import schema from './schema';
 import { activeSubscription, recordConsent } from './subscriptions';
@@ -123,6 +124,49 @@ describe('storeArtifact', () => {
 			const b = await storeArtifact(ctx, { publisherId: publisherA, html: 'a', css: 'bc' });
 			expect(b).not.toBe(a);
 		});
+	});
+
+	test('stores only sanitized content (issue 44)', async () => {
+		const { t, publisherA } = await seed();
+
+		await t.run(async (ctx) => {
+			const artifactId = await storeArtifact(ctx, {
+				publisherId: publisherA,
+				html: '<p onclick="alert(1)">Hi</p><script>alert(1)</script><a href="javascript:x">x</a>',
+				css: '@import url(https://evil.example/x.css);\np { color: red }'
+			});
+			expect(await ctx.db.get(artifactId)).toMatchObject({
+				html: '<p>Hi</p><a>x</a>',
+				css: 'p{color:red}'
+			});
+		});
+	});
+
+	test('refuses oversized content and stores nothing', async () => {
+		const { t, publisherA } = await seed();
+
+		await t.run(async (ctx) => {
+			const error = await storeArtifact(ctx, {
+				publisherId: publisherA,
+				html: 'x'.repeat(maxSourceLength + 1),
+				css: ''
+			}).catch((caught: unknown) => caught);
+			expect(error).toBeInstanceOf(ConvexError);
+			expect((error as ConvexError<{ code: string }>).data.code).toBe('TOO_LARGE');
+			expect(await ctx.db.query('renderArtifacts').collect()).toEqual([]);
+		});
+	});
+
+	test('nothing else writes render artifacts', () => {
+		const sources = import.meta.glob<string>(['./*.ts', './lib/**/*.ts', '!./**/*.test.ts'], {
+			query: '?raw',
+			import: 'default',
+			eager: true
+		});
+		const writers = Object.entries(sources)
+			.filter(([, source]) => /(insert|patch|replace)\(\s*'renderArtifacts'/.test(source))
+			.map(([path]) => path);
+		expect(writers).toEqual(['./promotions.ts']);
 	});
 });
 

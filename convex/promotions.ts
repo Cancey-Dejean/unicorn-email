@@ -1,16 +1,23 @@
 import { ConvexError } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
+import { sanitizePromotion } from './lib/sanitize';
 
 /**
- * Stores sanitized promotion content for a publisher. Content must already have passed the
- * server-side sanitizer (Phase 4); until then only reviewed seed content may be passed in.
- * A publisher's identical content is stored once: the existing artifact is returned.
+ * Sanitizes promotion content and stores the result as a publisher's render artifact. This is
+ * the only place artifacts are written, so only sanitized output is ever stored (issue 44): the
+ * caller passes the designer's source, never content it vouches for. A publisher's identical
+ * content is stored once: the existing artifact is returned.
  */
 export async function storeArtifact(
 	ctx: MutationCtx,
-	{ publisherId, html, css }: { publisherId: Id<'publishers'>; html: string; css: string }
+	{ publisherId, ...source }: { publisherId: Id<'publishers'>; html: string; css: string }
 ): Promise<Id<'renderArtifacts'>> {
+	const sanitized = sanitizePromotion(source);
+	if (!sanitized.ok) {
+		throw new ConvexError({ code: 'TOO_LARGE', message: sanitized.reason });
+	}
+	const { html, css } = sanitized;
 	const contentHash = await sha256(JSON.stringify([html, css]));
 	const existing = await ctx.db
 		.query('renderArtifacts')

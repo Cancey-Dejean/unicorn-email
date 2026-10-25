@@ -1,7 +1,7 @@
 # ADR-002: Content trust boundary
 
-- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45); previously titled "Promotion frame sandbox".
-- **Context:** issues #16 and #45; trust model in [PLAN.md](../PLAN.md#trust-model)
+- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45), and for where the sanitizer runs (issue #44); previously titled "Promotion frame sandbox".
+- **Context:** issues #16, #44 and #45; trust model in [PLAN.md](../PLAN.md#trust-model)
 
 ## Context
 
@@ -44,17 +44,21 @@ The preview shows the designer's working draft, before anything is published. It
 
 The width presets change the width of the frame's container, never a zoom, so the promotion's own media and container queries respond as they will for a reader. Pane matches the reading pane's frame exactly (`paneFrameWidth`, measured by `e2e/inbox.spec.ts`).
 
-Drafts are visible only to members of the owning publisher. An unsanitized draft in the preview is therefore seen only by its own team, and the frame contains it exactly as it contains a published promotion.
+Every studio view of a draft (the live preview, the gallery thumbnails, history and the edit-conflict comparison) sanitizes it first, with the same code that stores artifacts. Drafts are visible only to members of the owning publisher, so even an unsanitized draft could only ever reach its own team, and the frame would contain it exactly as it contains a published promotion.
 
 ### Where sanitizing happens
 
-The frame contains content; it does not clean it. The sanitizer (issue #44) is the other half of the boundary:
+The frame contains content; it does not clean it. The sanitizer (issue #44, `convex/lib/sanitize/`) is the other half of the boundary:
 
-- It runs on the server, in a Convex Node action with a shared policy module: an allowlist of tags, attributes and protocols, with scripts, event handlers, forms, nested iframes, `@import` and remote fonts removed and links limited to `https:`.
-- Only its output is stored as a published artifact, and readers are only ever sent stored artifacts. Nothing unsanitized reaches a reader's frame.
-- The preview runs the same policy once it exists, so what a designer sees is what a reader gets, including anything the sanitizer removed.
+- **One policy** (`policy.ts`), an allowlist: tags, attributes, URL schemes and CSS at-rules not named there are removed. Scripts, event handlers, forms and their controls, embedded documents (`iframe`, `object`, `embed`), inline SVG and MathML, `@import` and remote fonts go; links must be absolute `https:` URLs and images `https:` or `data:` images.
+- **HTML** is parsed by parse5, which follows the HTML standard's parsing algorithm as browsers do, filtered as a tree and serialized again, so what is stored is exactly what was checked and re-parses to the same tree. **CSS** is parsed by css-tree; every `url()`, `image-set()` string and unparsed value (including custom properties) is checked, and `<` is escaped so CSS can't close its `<style>` element. `promotionDocument` also escapes `</style` for any content that reaches it.
+- **It runs where artifacts are stored.** `storeArtifact` (`convex/promotions.ts`) sanitizes whatever it is given before inserting, and it is the only code that writes `renderArtifacts` (a test checks this). Callers pass the designer's source; none of them can store content by vouching for it. Readers are only ever sent stored artifacts, so nothing unsanitized reaches a reader's frame.
+- **The same code runs in the studio**, so what a designer sees is what a reader gets, including anything the sanitizer removed. Each removal comes with the line it was on, for the prepublish checks (#47).
+- Oversized source (over 200,000 characters of HTML or CSS) is refused before parsing, and output that escaping grows past 600,000 bytes is refused too.
 
-Until #44 lands, `promotionDocument` is given only reviewed sample content (the seed) or a publisher's own draft in its own studio.
+The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind compilation at publish (#43) still needs a Node action; it runs before this step, and its output is sanitized like any other CSS.
+
+`lib/promotion-document.test.ts` and `convex/lib/sanitize/sanitize.test.ts` are the regression suite for this boundary. Both run with `vp test` in CI.
 
 ## The path to a separate content origin
 
