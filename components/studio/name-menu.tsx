@@ -1,7 +1,6 @@
 'use client';
 
-// The menu on the template's name (07): Rename and Duplicate. Use Tailwind CSS joins it with
-// issue 43.
+// The menu on the template's name (07): Rename, Duplicate and Use Tailwind CSS (issue 43).
 import { useMutation } from 'convex/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -17,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import {
 	DropdownMenu,
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger
@@ -24,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
+import { setTailwind, usesTailwind } from '@/convex/lib/tailwind';
 import { maxNameLength } from '@/convex/lib/templateLimits';
 import { editorHref } from '@/lib/studio';
 import type { TemplateEditor } from './use-template-editor';
@@ -123,6 +124,16 @@ export function NameMenu({ editor }: { editor: TemplateEditor }) {
 				<DropdownMenuContent align="start" className="w-60">
 					<DropdownMenuItem onClick={() => setRenaming(true)}>Rename</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => void duplicateTemplate()}>Duplicate</DropdownMenuItem>
+					{/* Tailwind is on when the CSS imports it, so the switch adds or removes that line,
+					    and history, conflicts and copies carry it with the rest of the CSS. */}
+					<DropdownMenuCheckboxItem
+						checked={editor.draft ? usesTailwind(editor.draft.css) : false}
+						onCheckedChange={(checked) =>
+							editor.draft && editor.setCss(setTailwind(editor.draft.css, checked))
+						}
+					>
+						Use Tailwind CSS
+					</DropdownMenuCheckboxItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{/* Keyed by `renaming`, so each opening starts from the current name. */}

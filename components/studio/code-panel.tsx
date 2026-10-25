@@ -3,6 +3,7 @@
 // HTML and CSS tabs over the code editor (07), with Format, the size, and the reason a draft
 // can't be saved or a change was refused. Both editors stay mounted, so each keeps its own
 // undo history and cursor when switching tabs.
+import type { Diagnostic } from '@codemirror/lint';
 import { CircleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { CodeEditor } from '@/components/code-editor';
@@ -20,12 +21,38 @@ import {
 	type Language
 } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
+import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 
 /** A message about the last thing the designer tried, until they dismiss it or try again. */
 type Notice = { title: string; description: string };
 
-export function CodePanel({ editor }: { editor: TemplateEditor }) {
+/**
+ * Tailwind's problems as underlines in the CSS, only while the CSS is still the text they were
+ * found in; an edit hides them until the next compile reports.
+ */
+function tailwindDiagnostics(tailwind: LivePreview['tailwind'], css: string): Diagnostic[] {
+	if (tailwind.css !== css) return [];
+	return tailwind.problems.map((problem) => {
+		// A problem with no place in the CSS is shown on the first line.
+		const firstLine = css.indexOf('\n') < 0 ? css.length : css.indexOf('\n');
+		return {
+			severity: 'error',
+			from: problem.from ?? 0,
+			to: problem.to ?? firstLine,
+			message: problem.message,
+			source: 'Tailwind'
+		};
+	});
+}
+
+export function CodePanel({
+	editor,
+	tailwind
+}: {
+	editor: TemplateEditor;
+	tailwind: LivePreview['tailwind'];
+}) {
 	const [file, setFile] = useState<Language>('html');
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const draft = editor.draft;
@@ -143,6 +170,7 @@ export function CodePanel({ editor }: { editor: TemplateEditor }) {
 					language="css"
 					label="Promotion CSS"
 					problems={cssProblems}
+					extraProblems={tailwindDiagnostics(tailwind, draft.css)}
 					onReject={reject('css')}
 					{...editorProps}
 				/>

@@ -206,6 +206,16 @@ export default defineSchema({
 	}).index('by_publisher_hash', ['publisherId', 'contentHash']),
 
 	/**
+	 * Tailwind output already compiled at publish (issue 43), so publishing the same source again
+	 * doesn't compile it again. `key` hashes the preset version, the CSS and the HTML's classes:
+	 * everything the output depends on. Not sanitized; it is CSS on its way to `storeArtifact`.
+	 */
+	tailwindBuilds: defineTable({
+		key: v.string(),
+		css: v.string()
+	}).index('by_key', ['key']),
+
+	/**
 	 * One send of a revision to a publisher's followers. Minimal until Phase 5 adds status,
 	 * schedule and idempotency key.
 	 */

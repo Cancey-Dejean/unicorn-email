@@ -40,7 +40,7 @@ What the two added flags allow:
 
 ### The studio preview
 
-The preview shows the designer's working draft, before anything is published. It is debounced (the frame reloads once typing pauses, `components/studio/use-live-preview.ts`) and an update that is overtaken is cancelled and never shown (`lib/latest-runner.ts`), so a slow result can't replace a newer one. Tailwind compilation (issue #43) runs in that same step.
+The preview shows the designer's working draft, before anything is published. It is debounced (the frame reloads once typing pauses, `components/studio/use-live-preview.ts`) and an update that is overtaken is cancelled and never shown (`lib/latest-runner.ts`), so a slow result can't replace a newer one. Tailwind compilation (issue #43) runs in that same step, in a Web Worker, before the result is sanitized; a compile that runs past 5 seconds stops the worker.
 
 The width presets change the width of the frame's container, never a zoom, so the promotion's own media and container queries respond as they will for a reader. Pane matches the reading pane's frame exactly (`paneFrameWidth`, measured by `e2e/inbox.spec.ts`).
 
@@ -56,7 +56,7 @@ The frame contains content; it does not clean it. The sanitizer (issue #44, `con
 - **The same code runs in the studio**, so what a designer sees is what a reader gets, including anything the sanitizer removed. Each removal comes with the line it was on, for the prepublish checks (#47).
 - Oversized source (over 200,000 characters of HTML or CSS) is refused before parsing, and output that escaping grows past 600,000 bytes is refused too.
 
-The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind compilation at publish (#43) still needs a Node action; it runs before this step, and its output is sanitized like any other CSS.
+The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind's compiler doesn't need Node either, so its publish compile (#43, `convex/tailwind.ts`) is an ordinary internal action. It runs before this step, and its output is sanitized like any other CSS.
 
 `lib/promotion-document.test.ts` and `convex/lib/sanitize/sanitize.test.ts` are the regression suite for this boundary. Both run with `vp test` in CI.
 

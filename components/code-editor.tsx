@@ -8,7 +8,7 @@
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { linter, type Diagnostic } from '@codemirror/lint';
+import { linter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { EditorState, Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
@@ -63,6 +63,8 @@ type CodeEditorProps = {
 	className?: string;
 	/** Problems to underline in the text. */
 	problems?: (text: string) => Diagnostic[];
+	/** More problems, found elsewhere for the current text, such as by a compiler. */
+	extraProblems?: Diagnostic[];
 	/** Longest the text may get. A change that would pass it is dropped and `onReject` called. */
 	maxLength?: number;
 	/** Called with the length a dropped change would have made. */
@@ -88,6 +90,10 @@ export function CodeEditor({
 	useEffect(() => {
 		props.current = { value, onChange, ...callbacks };
 	});
+	const allProblems = (text: string): Diagnostic[] => [
+		...(props.current.problems?.(text) ?? []),
+		...(props.current.extraProblems ?? []).filter((p) => p.to <= text.length)
+	];
 
 	useEffect(() => {
 		const editor = new EditorView({
@@ -112,7 +118,7 @@ export function CodeEditor({
 					props.current.onReject?.(length);
 					return false;
 				}),
-				linter((v) => props.current.problems?.(v.state.doc.toString()) ?? [], { delay: 300 }),
+				linter((v) => allProblems(v.state.doc.toString()), { delay: 300 }),
 				Prec.high(
 					keymap.of([
 						{
@@ -143,6 +149,15 @@ export function CodeEditor({
 			view.current = null;
 		};
 	}, [language, label]);
+
+	// Problems found elsewhere arrive after the linter has run on the text, so show them as
+	// they come rather than waiting for the next edit.
+	const extraProblems = callbacks.extraProblems;
+	useEffect(() => {
+		const editor = view.current;
+		if (!editor) return;
+		editor.dispatch(setDiagnostics(editor.state, allProblems(editor.state.doc.toString())));
+	}, [extraProblems]);
 
 	// Fill the editor, and replace its text when `value` changes from outside it.
 	useEffect(() => {
