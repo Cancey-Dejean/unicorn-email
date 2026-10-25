@@ -5,7 +5,8 @@
 // undo history and cursor when switching tabs.
 import type { Diagnostic } from '@codemirror/lint';
 import { CircleAlertIcon, WandSparklesIcon, XIcon } from 'lucide-react';
-import { useState } from 'react';
+import type { EditorView } from '@codemirror/view';
+import { useEffect, useRef, useState } from 'react';
 import { CodeEditor } from '@/components/code-editor';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -46,15 +47,41 @@ function tailwindDiagnostics(tailwind: LivePreview['tailwind'], css: string): Di
 	});
 }
 
+/** Puts text at the cursor in the HTML, showing the HTML tab, and selects `select` within it. */
+export type InsertHtml = (text: string, select?: { from: number; to: number }) => void;
+
 export function CodePanel({
 	editor,
-	tailwind
+	tailwind,
+	onInsertReady
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
+	/** Given the insert function while the panel is shown, and null after, for the Images panel (11). */
+	onInsertReady?: (insert: InsertHtml | null) => void;
 }) {
 	const [file, setFile] = useState<Language>('html');
 	const [notice, setNotice] = useState<Notice | null>(null);
+	const htmlView = useRef<EditorView | null>(null);
+	useEffect(() => {
+		if (!onInsertReady) return;
+		onInsertReady((text, select) => {
+			const view = htmlView.current;
+			if (!view) return;
+			setFile('html');
+			const { from, to } = view.state.selection.main;
+			view.dispatch({
+				changes: { from, to, insert: text },
+				selection: select
+					? { anchor: from + select.from, head: from + select.to }
+					: { anchor: from + text.length },
+				scrollIntoView: true
+			});
+			// After the tab switch has shown the HTML editor.
+			requestAnimationFrame(() => view.focus());
+		});
+		return () => onInsertReady(null);
+	}, [onInsertReady]);
 	const draft = editor.draft;
 	if (!draft) return null;
 
@@ -160,6 +187,7 @@ export function CodePanel({
 					language="html"
 					label="Promotion HTML"
 					problems={htmlProblems}
+					viewRef={htmlView}
 					onReject={reject('html')}
 					{...editorProps}
 				/>

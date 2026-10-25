@@ -9,7 +9,7 @@
 import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StateMessage } from '@/components/inbox/states';
 import { PromotionFrame } from '@/components/promotion-frame';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -27,9 +27,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
 import { studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
-import { CodePanel } from './code-panel';
+import { CodePanel, type InsertHtml } from './code-panel';
 import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
+import { ImagesSheet } from './images-sheet';
 import { NameMenu } from './name-menu';
 import { SaveStatus } from './save-status';
 import { useLivePreview, type LivePreview } from './use-live-preview';
@@ -139,16 +140,18 @@ function Canvas({
 function CodeCard({
 	editor,
 	tailwind,
+	onInsertReady,
 	className
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
+	onInsertReady: (insert: InsertHtml | null) => void;
 	className?: string;
 }) {
 	return (
 		<div className={cn('h-full p-2', className)}>
 			<div className="h-full overflow-hidden rounded-2xl border bg-background">
-				<CodePanel editor={editor} tailwind={tailwind} />
+				<CodePanel editor={editor} tailwind={tailwind} onInsertReady={onInsertReady} />
 			</div>
 		</div>
 	);
@@ -158,6 +161,11 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const editor = useTemplateEditor(templateId);
 	// Runs whether or not the preview is showing, so Tailwind's problems reach the code too.
 	const preview = useLivePreview(editor.draft);
+	// Set while the code is showing, for the Images panel's Insert.
+	const insertHtml = useRef<InsertHtml | null>(null);
+	const onInsertReady = useCallback((insert: InsertHtml | null) => {
+		insertHtml.current = insert;
+	}, []);
 	// Code and Preview are independent toggles; at least one stays on. Phones start with the
 	// code alone: side by side, neither has room. (Rendered only in the browser, after sign-in.)
 	const [views, setViews] = useState<string[]>(() =>
@@ -215,8 +223,16 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 					{showPreview ? <WidthMenu value={previewWidth} onChange={setPreviewWidth} /> : null}
 				</div>
 
-				{/* Right: is it safe */}
-				<div className="flex items-center justify-end gap-3">
+				{/* Right: images, and is it safe */}
+				<div className="flex items-center justify-end gap-3 max-sm:gap-1.5">
+					<ImagesSheet
+						publisherId={editor.template.publisherId}
+						onInsert={(text, select) => {
+							if (insertHtml.current) insertHtml.current(text, select);
+							// With only the preview showing, the image goes at the top of the HTML.
+							else if (editor.draft) editor.setHtml(`${text}\n${editor.draft.html}`);
+						}}
+					/>
 					<SaveStatus status={editor.status} />
 				</div>
 			</header>
@@ -227,7 +243,12 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 				{showCode && showPreview ? (
 					<ResizablePanelGroup orientation="horizontal">
 						<ResizablePanel defaultSize="40" minSize="25">
-							<CodeCard editor={editor} tailwind={preview.tailwind} className="pe-1" />
+							<CodeCard
+								editor={editor}
+								tailwind={preview.tailwind}
+								onInsertReady={onInsertReady}
+								className="pe-1"
+							/>
 						</ResizablePanel>
 						<ResizableHandle aria-label="Resize panels" className="bg-transparent" />
 						<ResizablePanel defaultSize="60" minSize="25">
@@ -235,7 +256,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 						</ResizablePanel>
 					</ResizablePanelGroup>
 				) : showCode ? (
-					<CodeCard editor={editor} tailwind={preview.tailwind} />
+					<CodeCard editor={editor} tailwind={preview.tailwind} onInsertReady={onInsertReady} />
 				) : (
 					<Canvas promotion={preview.promotion} name={name} width={frameWidth} />
 				)}

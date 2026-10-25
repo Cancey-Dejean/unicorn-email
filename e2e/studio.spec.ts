@@ -244,6 +244,97 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 	await expect(css(page)).not.toContainText('@import "tailwindcss"');
 });
 
+// A 1×1 PNG.
+const tinyPng = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+	'base64'
+);
+
+test('Assets: upload an image, refuse an SVG, insert it from the editor, then delete it', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	await signIn(page, 'alderOakDesigner');
+	const name = `e2e-${Date.now()}.png`;
+	const picker = page.locator('input[type="file"]');
+	// Whether the walnut draft may still hold the inserted tag.
+	let draftChanged = false;
+
+	await page.goto('/studio/assets');
+	await page
+		.getByRole('navigation', { name: 'Studio' })
+		.getByRole('link', { name: 'Assets' })
+		.waitFor();
+	try {
+		await picker.setInputFiles([
+			{ name, mimeType: 'image/png', buffer: tinyPng },
+			{
+				name: 'menu.svg',
+				mimeType: 'image/svg+xml',
+				buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')
+			}
+		]);
+		const refusal = page.getByRole('alert').filter({ hasText: 'wasn’t uploaded' });
+		await expect(refusal).toContainText('menu.svg wasn’t uploaded');
+		await expect(refusal).toContainText('SVG isn’t supported');
+		await expect(page.getByText(name)).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/PNG · 1 KB · Not used yet/)).toBeVisible();
+
+		// The table shows the same image.
+		await page
+			.getByRole('radio', { name: 'Table' })
+			.or(page.getByRole('button', { name: 'Table' }))
+			.click();
+		await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Not used yet');
+
+		// Its URL serves the image.
+		const image = page.getByRole('row').filter({ hasText: name }).locator('img');
+		const src = await image.getAttribute('src');
+		expect(src).toMatch(/\/assets\/[a-z0-9]+$/);
+		const served = await page.request.get(src!);
+		expect(served.headers()['content-type']).toBe('image/png');
+
+		// Insert from the editor's Images panel puts an <img> at the cursor, then undo.
+		await openWalnut(page);
+		await html(page).click();
+		await page.keyboard.press('ControlOrMeta+Home');
+		await page.getByRole('button', { name: 'Images' }).click();
+		draftChanged = true;
+		await page.getByRole('button', { name: `Insert ${name}` }).click();
+		await expect(html(page)).toContainText(`<img src="${src}" alt="">`);
+		// The cursor is in the alt text, so typing describes the image.
+		await page.keyboard.insertText('e2e');
+		await expect(html(page)).toContainText(`<img src="${src}" alt="e2e">`);
+		await page.keyboard.press('ControlOrMeta+z');
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(html(page)).not.toContainText(src!);
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+		draftChanged = false;
+	} finally {
+		// A failure after Insert leaves the tag in the seeded draft: restore its first revision.
+		if (draftChanged) {
+			await openWalnut(page).catch(() => {});
+			await page.getByRole('button', { name: 'Revision history' }).click();
+			await page.getByRole('button', { name: 'Restore revision 1' }).click();
+			await page.keyboard.press('Escape');
+		}
+		// Delete every image a run of this test uploaded, however far it got.
+		await page.goto('/studio/assets');
+		await page.getByRole('searchbox').or(page.getByLabel('Search images')).waitFor();
+		const leftover = page.getByRole('button', { name: /^Actions for e2e-\d+\.png$/ });
+		while ((await leftover.count()) > 0) {
+			const before = await leftover.count();
+			await leftover.first().click();
+			await page.getByRole('menuitem', { name: 'Delete' }).click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+			// The dialog closes once the delete is done; while it's open the page is hidden from
+			// role queries, so count only after.
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			await expect(leftover).toHaveCount(before - 1);
+		}
+	}
+});
+
 test("another publisher's designer can't open the draft", async ({ page }) => {
 	await signIn(page, 'alderOakDesigner');
 	await openWalnut(page);

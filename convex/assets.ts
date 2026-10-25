@@ -37,6 +37,14 @@ const assetRow = v.object({
 	createdAt: v.number()
 });
 
+const listedAsset = v.object({
+	...assetRow.fields,
+	/** Templates and promotion drafts whose working copy uses it. */
+	usedIn: v.number(),
+	/** Whether a published promotion shows it, so it can't be deleted. */
+	published: v.boolean()
+});
+
 /** A URL the browser can POST one file to. The file is only an asset once registered. */
 export const generateUploadUrl = mutation({
 	args: { publisherId: v.id('publishers') },
@@ -131,18 +139,40 @@ function row(asset: Doc<'assets'>) {
 	};
 }
 
-/** The publisher's assets, newest first. */
+/**
+ * The publisher's assets, newest first, with where each is used: by the templates and drafts
+ * whose working copy has its path, and whether a published promotion shows it.
+ */
 export const list = query({
 	args: { publisherId: v.id('publishers') },
-	returns: v.array(assetRow),
+	returns: v.array(listedAsset),
 	handler: async (ctx, { publisherId }) => {
 		await requirePublisherMember(ctx, publisherId);
-		const assets = await ctx.db
-			.query('assets')
-			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
-			.order('desc')
-			.collect();
-		return assets.map(row);
+		const [assets, templates, artifacts] = await Promise.all([
+			ctx.db
+				.query('assets')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.order('desc')
+				.collect(),
+			ctx.db
+				.query('templates')
+				.withIndex('by_publisher_promotion', (q) => q.eq('publisherId', publisherId))
+				.collect(),
+			ctx.db
+				.query('renderArtifacts')
+				.withIndex('by_publisher_hash', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		]);
+		const uses = (path: string) => (doc: { html: string; css: string }) =>
+			doc.html.includes(path) || doc.css.includes(path);
+		return assets.map((asset) => {
+			const path = assetPath(asset._id);
+			return {
+				...row(asset),
+				usedIn: templates.filter(uses(path)).length,
+				published: artifacts.some(uses(path))
+			};
+		});
 	}
 });
 

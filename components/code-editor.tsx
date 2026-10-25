@@ -73,6 +73,8 @@ type CodeEditorProps = {
 	onSave?: () => void;
 	/** Shift-Alt-f. */
 	onFormat?: () => void;
+	/** Set to the CodeMirror view while it exists, for callers that insert text at the cursor. */
+	viewRef?: React.RefObject<EditorView | null>;
 };
 
 export function CodeEditor({
@@ -144,9 +146,12 @@ export function CodeEditor({
 			]
 		});
 		view.current = editor;
+		const outside = props.current.viewRef;
+		if (outside) outside.current = editor;
 		return () => {
 			editor.destroy();
 			view.current = null;
+			if (outside) outside.current = null;
 		};
 	}, [language, label]);
 

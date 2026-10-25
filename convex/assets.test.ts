@@ -93,7 +93,9 @@ describe('register', () => {
 			size: png.byteLength,
 			url: `/assets/${asset._id}`
 		});
-		expect(await as('designer').query(api.assets.list, { publisherId: alderOak })).toEqual([asset]);
+		expect(await as('designer').query(api.assets.list, { publisherId: alderOak })).toEqual([
+			{ ...asset, usedIn: 0, published: false }
+		]);
 	});
 
 	test('the type comes from the bytes, not the type the browser claimed', async () => {
@@ -216,12 +218,11 @@ describe('serving and deleting', () => {
 		const response = await t.fetch(asset.url);
 		expect(response.status).toBe(200);
 		expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
-		expect(Object.fromEntries(response.headers)).toMatchObject({
-			'content-type': 'image/png',
-			'x-content-type-options': 'nosniff',
-			'content-security-policy': "default-src 'none'; sandbox",
-			'cache-control': 'public, max-age=31536000, immutable'
-		});
+		const header = (name: string) => response.headers.get(name);
+		expect(header('content-type')).toBe('image/png');
+		expect(header('x-content-type-options')).toBe('nosniff');
+		expect(header('content-security-policy')).toBe("default-src 'none'; sandbox");
+		expect(header('cache-control')).toBe('public, max-age=31536000, immutable');
 		expect((await t.fetch('/assets/not-an-id')).status).toBe(404);
 	});
 
@@ -257,6 +258,25 @@ describe('serving and deleting', () => {
 				publishedBy: designer
 			});
 		});
+
+		// The list says where each is used: the published one, and a draft using the other.
+		await t.run((ctx) =>
+			ctx.db.insert('templates', {
+				publisherId: alderOak,
+				name: 'Draft',
+				html: `<img src="${unused.url}" alt="">`,
+				css: '',
+				version: 1,
+				createdBy: designer,
+				updatedBy: designer,
+				updatedAt: 0
+			})
+		);
+		const listed = await as('designer').query(api.assets.list, { publisherId: alderOak });
+		expect(listed.map((a) => [a.name, a.usedIn, a.published])).toEqual([
+			['unused', 1, false],
+			['used', 0, true]
+		]);
 
 		expect(await failure(as('designer').mutation(api.assets.remove, { assetId: used._id }))).toBe(
 			'IN_USE'
