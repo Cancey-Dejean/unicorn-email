@@ -884,7 +884,7 @@ export const groups: DesignGroup[] = [
 		title: 'Assets: uploaded images',
 		scope: 'Where a designer uploads, finds, copies and deletes the images promotions use.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 46,
 		options: [
 			{
@@ -957,6 +957,30 @@ export const groups: DesignGroup[] = [
 						app: 'Churnkey',
 						url: 'https://mobbin.com/screens/78e86280-2720-49ca-84e3-b0b079ce796b',
 						taken: 'The drop zone with a progress bar under it while the file uploads.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Gallery and table as two views, and the Images panel in the editor',
+				summary:
+					'One Assets page with option 1’s gallery and option 2’s table behind a view toggle, plus option 3’s Images panel in the editor.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/f8a82b31-ca38-43a9-8322-3613a8cf0a65',
+						taken: 'The image grid, and grid and list as two views behind small toggles.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/98251bcc-6a0d-4585-8ac8-7a3f081f9c13',
+						taken: 'The table view: a small thumbnail, size and type, search, Upload.'
+					},
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/e317e224-c24c-4532-8da1-68ea4d7536e2',
+						taken: 'An image panel over the email editor for picking and uploading.'
 					}
 				]
 			}

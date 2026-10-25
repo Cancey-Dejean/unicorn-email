@@ -15,11 +15,9 @@
 //   Taken: each uploading file shown with its own progress.
 import { UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { StudioShell } from '../06-studio-lists/parts/studio-shell';
-import { AssetImage } from './parts/asset-image';
-import { AssetMenu } from './parts/asset-menu';
-import { allowedTypesText, formatSize, usedIn, useAssetLibrary } from './parts/assets';
+import { AssetGrid } from './parts/asset-grid';
+import { allowedTypesText, useAssetLibrary } from './parts/assets';
 import { Copied, Refusals } from './parts/upload-feedback';
 
 export default function AssetGallery() {
@@ -46,31 +44,7 @@ export default function AssetGallery() {
 					Images for your promotions. Drop files anywhere here, or use Upload: {allowedTypesText}.
 				</p>
 				<Refusals library={library} />
-				<ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-					{library.uploads.map((u) => (
-						<li key={u.id}>
-							<div className="flex aspect-4/3 flex-col justify-end gap-2 rounded-md border border-dashed p-4">
-								<Progress value={u.progress} aria-label={`Uploading ${u.name}`} />
-							</div>
-							<p className="mt-2 truncate text-sm font-medium">{u.name}</p>
-							<p className="text-xs text-muted-foreground">Uploading…</p>
-						</li>
-					))}
-					{library.assets.map((asset) => (
-						<li key={asset.id}>
-							<AssetImage asset={asset} className="aspect-4/3 rounded-md border" />
-							<div className="mt-2 flex items-center gap-2">
-								<div className="min-w-0 flex-1">
-									<p className="truncate text-sm font-medium">{asset.name}</p>
-									<p className="text-xs text-muted-foreground">
-										{asset.type} · {formatSize(asset.size)} · {usedIn(asset)}
-									</p>
-								</div>
-								<AssetMenu asset={asset} library={library} />
-							</div>
-						</li>
-					))}
-				</ul>
+				<AssetGrid library={library} assets={library.assets} />
 			</div>
 			<Copied library={library} />
 		</StudioShell>

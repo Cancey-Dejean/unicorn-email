@@ -37,8 +37,9 @@ import TheLogIsThePage from './09-admin/option-3';
 import CentredAndBare from './10-auth-onboarding/option-1';
 import SplitWithPromotion from './10-auth-onboarding/option-2';
 import OneCardOnQuietCanvas from './10-auth-onboarding/option-3';
+import ChosenAssets from './11-studio-assets/chosen';
 import AssetGallery from './11-studio-assets/option-1';
-import AssetTable from './11-studio-assets/option-2';
+import AssetTableOption from './11-studio-assets/option-2';
 import ImagesInTheEditor from './11-studio-assets/option-3';
 import type { builtDesigns } from './built';
 
@@ -78,6 +79,7 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'10-auth-onboarding/option-2': SplitWithPromotion,
 	'10-auth-onboarding/option-3': OneCardOnQuietCanvas,
 	'11-studio-assets/option-1': AssetGallery,
-	'11-studio-assets/option-2': AssetTable,
-	'11-studio-assets/option-3': ImagesInTheEditor
+	'11-studio-assets/option-2': AssetTableOption,
+	'11-studio-assets/option-3': ImagesInTheEditor,
+	'11-studio-assets/chosen': ChosenAssets
 };
