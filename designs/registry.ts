@@ -878,5 +878,112 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '11-studio-assets',
+		title: 'Assets: uploaded images',
+		scope: 'Where a designer uploads, finds, copies and deletes the images promotions use.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 46,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Gallery',
+				summary:
+					'The Assets page as a grid of the images, like the Templates gallery; uploads join the front of the grid with their progress.',
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/f8a82b31-ca38-43a9-8322-3613a8cf0a65',
+						taken:
+							'A grid of image cards with the name and size under each, Upload at the top right.'
+					},
+					{
+						app: 'Squarespace',
+						url: 'https://mobbin.com/screens/21d22a54-ab22-4f51-ab9c-a72e59c4f8f2',
+						taken: 'The "…" menu on each image holding the less common actions, Delete last.'
+					},
+					{
+						app: 'Whop',
+						url: 'https://mobbin.com/screens/80459def-95d4-4909-9e7b-8d47d7807147',
+						taken: 'Each uploading file shown with its own progress.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Table',
+				summary:
+					'The Assets page as a table with search, like Promotions; Copy <img> on every row, uploads in a corner panel.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/98251bcc-6a0d-4585-8ac8-7a3f081f9c13',
+						taken:
+							'One row per image with a small thumbnail, size and type columns, search, Upload.'
+					},
+					{
+						app: 'Mailchimp',
+						url: 'https://mobbin.com/screens/1080d4ea-52b4-478e-941f-9e021a06f695',
+						taken: 'The date and size under the name, newest first.'
+					},
+					{
+						app: 'Proton Drive',
+						url: 'https://mobbin.com/screens/12f6528d-e78a-4540-9087-784c0baa9172',
+						taken: 'A panel in the corner listing files as they upload, out of the table’s way.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Images in the editor',
+				summary:
+					'An Images button in the editor opens a side panel with a drop zone and the images; Insert puts an <img> at the cursor.',
+				mobbin: [
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/e317e224-c24c-4532-8da1-68ea4d7536e2',
+						taken:
+							'A "Select image" panel over the email editor, recent images first, Upload at the foot.'
+					},
+					{
+						app: 'AutoSend',
+						url: 'https://mobbin.com/screens/b633c06d-dc0b-44a6-9e8d-f0e464a967d2',
+						taken:
+							'A drop zone above the image library with the formats and size limit, in a code-first email editor.'
+					},
+					{
+						app: 'Churnkey',
+						url: 'https://mobbin.com/screens/78e86280-2720-49ca-84e3-b0b079ce796b',
+						taken: 'The drop zone with a progress bar under it while the file uploads.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Gallery and table as two views, and the Images panel in the editor',
+				summary:
+					'One Assets page with option 1’s gallery and option 2’s table behind a view toggle, plus option 3’s Images panel in the editor.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/f8a82b31-ca38-43a9-8322-3613a8cf0a65',
+						taken: 'The image grid, and grid and list as two views behind small toggles.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/98251bcc-6a0d-4585-8ac8-7a3f081f9c13',
+						taken: 'The table view: a small thumbnail, size and type, search, Upload.'
+					},
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/e317e224-c24c-4532-8da1-68ea4d7536e2',
+						taken: 'An image panel over the email editor for picking and uploading.'
+					}
+				]
+			}
+		]
 	}
 ];

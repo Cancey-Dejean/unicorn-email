@@ -191,6 +191,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Changed when built (#45, approved by the owner on 2026-10-25):**
   - **Pane is 637 px, not 640.** The preset exists to show the promotion at the reading pane's width, and the pane's frame measures 637 px (the 672 px sheet less its edge, padding and the frame's border). `e2e/inbox.spec.ts` measures it so the two stay in step.
   - Choosing a preset closes the menu; choosing Custom keeps it open on its width field. The width control is hidden while the preview is, and on phones it shows the preset's icon only.
+- **Changed with the Assets pick (11, #46, approved by the owner on 2026-10-25):** an Images button joins the bar, opening the Images panel from design 11, option 3.
 - **Built in #43:**
   - **Use Tailwind CSS** in the name menu adds `@import "tailwindcss";` to the top of the CSS, or removes it. The import is what turns Tailwind on, as in any Tailwind v4 project, so history, edit conflicts and copies carry the setting with the CSS.
   - Tailwind's problems (`@plugin`, `@config`, other imports, an unknown class in `@apply`) are underlined in the CSS while typing, like the syntax problems from #42. While the CSS doesn't compile, the preview keeps the last version that did.
@@ -279,3 +280,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Application sent** says what happens next and offers the inbox in the meantime.
 - **To confirm before launch:** the "two working days" review time is a placeholder.
 - **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
+
+### 11 — Studio: assets
+
+- **Date:** 2026-10-25
+- **Issue:** #46. All three options share mock assets and working behaviour (`designs/11-studio-assets/parts/`): uploading with progress, a refused file with the reason, Copy `<img>` tag and URL, and Delete, refused while a published promotion shows the image.
+- **Options:**
+  1. [`designs/11-studio-assets/option-1.tsx`](../../designs/11-studio-assets/option-1.tsx) — Gallery: the Assets page as a grid of the images, like the Templates gallery; uploads join the front of the grid with their progress
+     - Mobbin: [Customer.io — assets](https://mobbin.com/screens/f8a82b31-ca38-43a9-8322-3613a8cf0a65) — a grid of image cards with the name and size under each, Upload at the top right
+     - Mobbin: [Squarespace — asset library](https://mobbin.com/screens/21d22a54-ab22-4f51-ab9c-a72e59c4f8f2) — the "…" menu on each image, Delete last
+     - Mobbin: [Whop — bulk upload](https://mobbin.com/screens/80459def-95d4-4909-9e7b-8d47d7807147) — each uploading file with its own progress
+  2. [`designs/11-studio-assets/option-2.tsx`](../../designs/11-studio-assets/option-2.tsx) — Table: the Assets page as a table with search, like Promotions; Copy `<img>` on every row, uploads in a corner panel
+     - Mobbin: [Klaviyo — media](https://mobbin.com/screens/98251bcc-6a0d-4585-8ac8-7a3f081f9c13) — one row per image with a small thumbnail, size and type, search, Upload
+     - Mobbin: [Mailchimp — my files](https://mobbin.com/screens/1080d4ea-52b4-478e-941f-9e021a06f695) — the date and size under the name, newest first
+     - Mobbin: [Proton Drive — uploads](https://mobbin.com/screens/12f6528d-e78a-4540-9087-784c0baa9172) — a panel in the corner listing files as they upload
+  3. [`designs/11-studio-assets/option-3.tsx`](../../designs/11-studio-assets/option-3.tsx) — Images in the editor: an Images button in the editor's bar opens a side panel with a drop zone and the images; Insert puts an `<img>` at the cursor
+     - Mobbin: [HubSpot — select image](https://mobbin.com/screens/e317e224-c24c-4532-8da1-68ea4d7536e2) — an image panel over the email editor, Upload at the foot
+     - Mobbin: [AutoSend — image library](https://mobbin.com/screens/b633c06d-dc0b-44a6-9e8d-f0e464a967d2) — a drop zone above the library with the formats and size limit, in a code-first email editor
+     - Mobbin: [Churnkey — upload an image](https://mobbin.com/screens/78e86280-2720-49ca-84e3-b0b079ce796b) — the drop zone with a progress bar while the file uploads
+- **Pick:** all three, as a mix. Built as: [`designs/11-studio-assets/chosen.tsx`](../../designs/11-studio-assets/chosen.tsx) for the Assets page, and option 3 as built for the editor.
+- **Reason:** Owner's words: "I want a general gallery that gives the user the gallery view and table view. I also want the images in the editor feature as well for quick access to upload/select assets."
+- **What this settles:**
+  - **The Assets page** (`/studio/assets`, the sidebar's Assets) has two views of the same images, Gallery and Table, switched by a toggle beside the search. Upload is in the header; files can also be dropped on the page.
+  - **Gallery** shows uploads at the front of the grid with their progress; **Table** shows them in a panel in the corner.
+  - **The editor gets an Images button** in its bar, opening a side panel: a drop zone, then the images, each with Insert (an `<img>` tag at the cursor in the HTML) and the same menu as the Assets page. This adds one control to the editor's bar (07).
+  - **Every image has the same menu:** Copy `<img>` tag, Copy URL, Delete. Delete asks first and says which drafts will show the image as missing; it is disabled, with the reason, while a published promotion shows it.
+  - **A refused file** is named with the reason in plain words, for example "SVG isn’t supported. Export it as PNG or WebP."
+- **Changed when built (#148, approved by the owner on 2026-10-25):**
+  - **Upload sits in the toolbar** beside the view toggle, not in the page header, as New template does on Templates: in the app the header holds the studio links (Dashboard, Promotions, Templates, now Assets) and New promotion.
+  - **Assets joins the studio links in the header**, as the app's sidebar has a single Studio entry. On phones the links scroll sideways, keeping the current one in view.
+  - **After Insert, the cursor sits in the image's `alt=""`**, so the designer can describe the image straight away.
