@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { StateMessage } from '@/components/inbox/states';
 import { PromotionFrame } from '@/components/promotion-frame';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
 	Dialog,
 	DialogContent,
@@ -64,27 +64,21 @@ function BackButton({ editor }: { editor: TemplateEditor }) {
 	const [asking, setAsking] = useState(false);
 	return (
 		<>
-			<Button
-				variant="ghost"
-				size="icon-sm"
+			<Link
+				href={studioHref}
 				aria-label="Back to the studio"
-				nativeButton={false}
-				render={
-					<Link
-						href={studioHref}
-						onNavigate={(event) => {
-							if (editor.status.kind === 'saved') return;
-							event.preventDefault();
-							void editor.flush().then((outcome) => {
-								if (outcome === 'saved') router.push(studioHref);
-								else setAsking(true);
-							});
-						}}
-					/>
-				}
+				className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+				onNavigate={(event) => {
+					if (editor.status.kind === 'saved') return;
+					event.preventDefault();
+					void editor.flush().then((outcome) => {
+						if (outcome === 'saved') router.push(studioHref);
+						else setAsking(true);
+					});
+				}}
 			>
 				<ChevronLeftIcon />
-			</Button>
+			</Link>
 			<Dialog open={asking} onOpenChange={setAsking}>
 				<DialogContent>
 					<DialogHeader>
@@ -224,10 +218,10 @@ export function EditorUnavailable({ children }: { children?: React.ReactNode }) 
 	return (
 		<div className="flex h-svh flex-col bg-background">
 			<header className="flex h-14 shrink-0 items-center px-3">
-				<Button variant="ghost" size="sm" nativeButton={false} render={<Link href={studioHref} />}>
+				<Link href={studioHref} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
 					<ChevronLeftIcon />
 					Studio
-				</Button>
+				</Link>
 			</header>
 			<main className="min-h-0 flex-1">
 				<StateMessage words={templateUnavailable}>{children}</StateMessage>

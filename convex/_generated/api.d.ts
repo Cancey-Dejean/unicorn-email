@@ -18,6 +18,7 @@ import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as memberships from "../memberships.js";
 import type * as promotions from "../promotions.js";
 import type * as seed from "../seed.js";
+import type * as studio from "../studio.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as templates from "../templates.js";
 import type * as users from "../users.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   memberships: typeof memberships;
   promotions: typeof promotions;
   seed: typeof seed;
+  studio: typeof studio;
   subscriptions: typeof subscriptions;
   templates: typeof templates;
   users: typeof users;

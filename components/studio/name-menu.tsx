@@ -42,16 +42,7 @@ function RenameDialog({
 	const [error, setError] = useState<string | null>(null);
 
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(next) => {
-				if (next) {
-					setName(editor.template?.name ?? '');
-					setError(null);
-				}
-				onOpenChange(next);
-			}}
-		>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<form
 					className="grid gap-6"
@@ -134,7 +125,13 @@ export function NameMenu({ editor }: { editor: TemplateEditor }) {
 					<DropdownMenuItem onClick={() => void duplicateTemplate()}>Duplicate</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<RenameDialog editor={editor} open={renaming} onOpenChange={setRenaming} />
+			{/* Keyed by `renaming`, so each opening starts from the current name. */}
+			<RenameDialog
+				key={String(renaming)}
+				editor={editor}
+				open={renaming}
+				onOpenChange={setRenaming}
+			/>
 		</>
 	);
 }

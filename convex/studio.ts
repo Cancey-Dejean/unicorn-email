@@ -1,0 +1,161 @@
+import { v } from 'convex/values';
+import type { Doc } from './_generated/dataModel';
+import { query, type QueryCtx } from './_generated/server';
+import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
+
+// The studio lists (issue 140): the dashboard, Promotions and Templates. Each acts for one
+// publisher and checks the caller's membership of it. Numbers are aggregates only; no list
+// names a subscriber (PLAN.md, "Privacy").
+
+/**
+ * Where a promotion is in its life. Only `draft` and `published` exist until publishing and
+ * campaigns arrive in Phase 5, which adds `scheduled`, `publishing`, `paused` and `failed`.
+ */
+export const publicationStatus = v.union(v.literal('draft'), v.literal('published'));
+
+/** The publishers the caller is a member of, by name. Empty for anyone else. */
+export const publishers = query({
+	args: {},
+	returns: v.array(v.object({ _id: v.id('publishers'), name: v.string() })),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return [];
+		const memberships = await ctx.db
+			.query('publisherMemberships')
+			.withIndex('by_user', (q) => q.eq('userId', user._id))
+			.collect();
+		const rows = await Promise.all(
+			memberships.map(async (m) => {
+				const publisher = await ctx.db.get(m.publisherId);
+				return publisher && { _id: publisher._id, name: publisher.name };
+			})
+		);
+		return rows.filter((r) => r !== null).sort((a, b) => a.name.localeCompare(b.name));
+	}
+});
+
+/** Deliveries made by a promotion's campaigns. */
+async function deliveredCount(ctx: QueryCtx, campaigns: Doc<'campaigns'>[]) {
+	let count = 0;
+	for (const campaign of campaigns) {
+		count += (
+			await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaign._id))
+				.collect()
+		).length;
+	}
+	return count;
+}
+
+const promotionRow = v.object({
+	_id: v.id('promotions'),
+	title: v.string(),
+	status: publicationStatus,
+	/** The promotion's own draft, opened by Edit. */
+	draftId: v.optional(v.id('templates')),
+	/** The draft's working copy, for the dashboard's thumbnails. */
+	preview: v.optional(v.object({ html: v.string(), css: v.string() })),
+	/** When the draft was last saved, or the promotion last published. */
+	updatedAt: v.number(),
+	delivered: v.number()
+});
+
+/**
+ * The publisher's promotions, most recently changed first. Removed promotions are left out;
+ * the admin's takedown notice reaches the publisher separately.
+ */
+export const promotions = query({
+	args: { publisherId: v.id('publishers') },
+	returns: v.array(promotionRow),
+	handler: async (ctx, { publisherId }) => {
+		await requirePublisherMember(ctx, publisherId);
+		const promotions = (
+			await ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		).filter((p) => p.status === 'active');
+		const campaigns = await ctx.db
+			.query('campaigns')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+			.collect();
+
+		const rows = await Promise.all(
+			promotions.map(async (promotion) => {
+				const draft = await ctx.db
+					.query('templates')
+					.withIndex('by_promotion', (q) => q.eq('promotionId', promotion._id))
+					.first();
+				const revision = promotion.currentRevisionId
+					? await ctx.db.get(promotion.currentRevisionId)
+					: null;
+				const published = revision !== null;
+				return {
+					_id: promotion._id,
+					title: promotion.title,
+					status: published ? ('published' as const) : ('draft' as const),
+					draftId: draft?._id,
+					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
+					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
+					delivered: await deliveredCount(
+						ctx,
+						campaigns.filter((c) => c.promotionId === promotion._id)
+					)
+				};
+			})
+		);
+		return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+	}
+});
+
+/** The line above the dashboard: followers, and promotions published this calendar month. */
+export const summary = query({
+	args: { publisherId: v.id('publishers') },
+	returns: v.object({ name: v.string(), followers: v.number(), publishedThisMonth: v.number() }),
+	handler: async (ctx, { publisherId }) => {
+		await requirePublisherMember(ctx, publisherId);
+		const publisher = (await ctx.db.get(publisherId))!;
+		const followers = (
+			await ctx.db
+				.query('subscriptions')
+				.withIndex('by_publisher_revoked', (q) =>
+					q.eq('publisherId', publisherId).eq('revokedAt', undefined)
+				)
+				.collect()
+		).length;
+		const now = new Date();
+		const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+		const promotions = await ctx.db
+			.query('promotions')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+			.collect();
+		let publishedThisMonth = 0;
+		for (const promotion of promotions) {
+			const revision = promotion.currentRevisionId
+				? await ctx.db.get(promotion.currentRevisionId)
+				: null;
+			if (revision && revision.publishedAt >= monthStart) publishedThisMonth++;
+		}
+		return { name: publisher.name, followers, publishedThisMonth };
+	}
+});
+
+/** A published promotion's current revision, for Preview. */
+export const published = query({
+	args: { promotionId: v.id('promotions') },
+	returns: v.union(v.null(), v.object({ title: v.string(), html: v.string(), css: v.string() })),
+	handler: async (ctx, { promotionId }) => {
+		const promotion = await ctx.db.get(promotionId);
+		if (promotion === null) return null;
+		await requirePublisherMember(ctx, promotion.publisherId);
+		const revision = promotion.currentRevisionId
+			? await ctx.db.get(promotion.currentRevisionId)
+			: null;
+		const artifact = revision && (await ctx.db.get(revision.artifactId));
+		if (!revision || !artifact) return null;
+		return { title: revision.title, html: artifact.html, css: artifact.css };
+	}
+});

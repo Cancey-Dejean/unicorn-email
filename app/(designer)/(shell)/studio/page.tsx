@@ -1,16 +1,23 @@
-import { LayoutDashboardIcon } from 'lucide-react';
 import type { Metadata } from 'next';
-import { AreaPlaceholder } from '@/components/area-placeholder';
+import { WhenAuthenticated } from '@/components/inbox/when-authenticated';
+import { SiteHeader } from '@/components/site-header';
+import { StudioDashboard } from '@/components/studio/lists/dashboard';
+import { StudioNav } from '@/components/studio/lists/studio-nav';
 
 export const metadata: Metadata = { title: 'Studio · Email Mark' };
 
 export default function StudioPage() {
 	return (
-		<AreaPlaceholder
-			title="Studio"
-			icon={<LayoutDashboardIcon />}
-			heading="No promotions yet"
-			description="Your publisher's promotions and templates will show up here."
-		/>
+		<>
+			{/* On phones the studio links say where you are, so the title makes room. */}
+			<SiteHeader title="Dashboard" titleClassName="max-sm:sr-only">
+				<StudioNav />
+			</SiteHeader>
+			<div className="min-h-0 flex-1 overflow-y-auto">
+				<WhenAuthenticated fallback={null}>
+					<StudioDashboard />
+				</WhenAuthenticated>
+			</div>
+		</>
 	);
 }

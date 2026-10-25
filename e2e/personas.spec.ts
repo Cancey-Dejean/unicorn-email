@@ -6,7 +6,7 @@ import { seedPeople, type SeedPerson } from '../convex/lib/seedData';
 // not open, which send them back to that landing page.
 const cases: { person: SeedPerson; landing: string; heading: string; denied: string[] }[] = [
 	{ person: 'admin', landing: '/admin', heading: 'Publishers', denied: ['/studio'] },
-	{ person: 'alderOakDesigner', landing: '/studio', heading: 'Studio', denied: ['/admin'] },
+	{ person: 'alderOakDesigner', landing: '/studio', heading: 'Dashboard', denied: ['/admin'] },
 	{ person: 'subscriberOne', landing: '/inbox', heading: 'Inbox', denied: ['/studio', '/admin'] }
 ];
 
