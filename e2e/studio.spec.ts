@@ -19,17 +19,14 @@ const html = (page: Page) => page.getByRole('textbox', { name: 'Promotion HTML' 
 const css = (page: Page) => page.getByRole('textbox', { name: 'Promotion CSS' });
 const saveStatus = (page: Page) => page.locator('header output');
 
-/** Opens the seeded walnut draft from the dashboard. */
-/** The first line of each file of the seeded walnut draft. Every test edits at the start. */
-const seededFirstLines = {
-	html: '<main class="bg-[#f6efe6] font-sans text-stone-900">',
-	css: '/*! tailwindcss v4.1.15 | MIT License | https://tailwindcss.com */'
-};
+/** The first line of the seeded walnut draft's HTML, to see the restored copy arrive. */
+const seededFirstLine = '<main class="bg-[#f6efe6] font-sans text-stone-900">';
 
 /**
- * Opens the seeded walnut draft from the dashboard. A run that stopped partway (CI cancels a run
- * when a newer commit arrives) can leave its edit in this shared draft, so it is put back to its
- * seeded revision first when it doesn't start as seeded.
+ * Opens the seeded walnut draft from the dashboard, put back to its seeded revision first. The
+ * draft is shared, and a run that stopped partway (CI cancels a run when a newer commit arrives)
+ * can leave its edit anywhere in it, not only where tests type, so it is always restored rather
+ * than checked. Each restore adds a revision to its history, which tests don't rely on.
  */
 async function openWalnut(page: Page) {
 	await page.goto('/studio');
@@ -37,19 +34,18 @@ async function openWalnut(page: Page) {
 	await expect(page).toHaveURL(/\/studio\/templates\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: walnut })).toBeAttached();
 	await expect(saveStatus(page)).toHaveText('Saved');
-	// By label: the CSS editor is hidden behind its tab, and role queries skip hidden elements.
-	const firstLine = (label: string) =>
-		page.locator(`[aria-label="${label}"] .cm-line`).first().textContent();
-	if (
-		(await firstLine('Promotion HTML')) !== seededFirstLines.html ||
-		(await firstLine('Promotion CSS')) !== seededFirstLines.css
-	) {
-		await page.getByRole('button', { name: 'Revision history' }).click();
-		await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
-		await page.keyboard.press('Escape');
-		await expect(html(page).locator('.cm-line').first()).toHaveText(seededFirstLines.html);
-		await expect(saveStatus(page)).toHaveText('Saved');
-	}
+	await page.getByRole('button', { name: 'Revision history' }).click();
+	const revisions = page
+		.getByRole('list', { name: 'Revisions, newest first' })
+		.getByRole('listitem');
+	await expect(revisions.first()).toBeVisible();
+	const before = await revisions.count();
+	await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+	// The restore has landed once it is in the history.
+	await expect(revisions).toHaveCount(before + 1);
+	await page.keyboard.press('Escape');
+	await expect(html(page).locator('.cm-line').first()).toHaveText(seededFirstLine);
+	await expect(saveStatus(page)).toHaveText('Saved');
 }
 
 test('the studio lists show only this publisher, and Edit opens the draft', async ({ page }) => {
