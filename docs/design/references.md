@@ -233,6 +233,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Built in #49, failed sends (approved by the owner on 2026-10-25):**
   - **Failed offers Try again** in place of Fix and retry: the revision is frozen, so there is nothing to fix in the send itself. Try again resumes it where it stopped, and nobody gets it twice. Back to promotions stays.
   - **It says what reached whom:** "Nothing was delivered." or "6,100 of 12,480 followers got it before it stopped.", and that trying again sends it only to the rest. It is announced as an alert, as designed; the reason stays in the logs.
+- **Built in #50, the test send and audience (approved by the owner on 2026-10-25):**
+  - **Send a test to my inbox first** sits in the "when" state, as designed, and sends the draft as it would be published (checked and sanitized on the server) to the sender's own inbox only. Then: "Test sent to your own inbox."
+  - **In the inbox a test is labelled Test**: an outlined badge before the subject in the list, the reading pane and the full-screen reader. It is otherwise an ordinary delivery, and in no campaign's counts.
+  - **The audience stays one total**, as designed.
 
 ### 09 — Admin: publishers, takedown and audit log
 

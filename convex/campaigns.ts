@@ -7,6 +7,7 @@ import {
 	internalQuery,
 	mutation,
 	query,
+	type ActionCtx,
 	type MutationCtx,
 	type QueryCtx
 } from './_generated/server';
@@ -77,22 +78,17 @@ export const publish = action({
 			idempotencyKey: args.idempotencyKey
 		});
 		if (draft.campaignId !== null) return draft.campaignId;
-		if (draft.version !== args.version) throw new ConvexError({ code: 'CHANGED' });
-
-		assertPublishable(await checkTemplate(ctx, args.templateId));
-		const compiled = await ctx.runAction(internal.tailwind.compileForPublish, {
-			html: draft.html,
-			css: draft.css
-		});
-		if (!compiled.ok) throw new ConvexError({ code: 'CHECKS_FAILED', blocking: ['Tailwind'] });
-
-		return await ctx.runMutation(internal.campaigns.start, { ...args, css: compiled.css });
+		const css = await checkedCss(ctx, args.templateId, args.version, draft);
+		return await ctx.runMutation(internal.campaigns.start, { ...args, css });
 	}
 });
 
-/** The draft as publishing will read it, or the campaign an earlier identical request made. */
+/**
+ * The draft as publishing will read it, and, given a key, the campaign an earlier identical
+ * request made.
+ */
 export const draftToPublish = internalQuery({
-	args: { templateId: v.id('templates'), idempotencyKey: v.string() },
+	args: { templateId: v.id('templates'), idempotencyKey: v.optional(v.string()) },
 	returns: v.object({
 		campaignId: v.union(v.id('campaigns'), v.null()),
 		html: v.string(),
@@ -103,13 +99,58 @@ export const draftToPublish = internalQuery({
 		const template = await ctx.db.get(templateId);
 		if (template === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		await requirePublisherMember(ctx, template.publisherId);
-		const existing = await byKey(ctx, template.publisherId, idempotencyKey);
+		const existing =
+			idempotencyKey === undefined ? null : await byKey(ctx, template.publisherId, idempotencyKey);
 		return {
 			campaignId: existing?._id ?? null,
 			html: template.html,
 			css: template.css,
 			version: template.version
 		};
+	}
+});
+
+/**
+ * The draft's CSS ready to store, once the server has run the prepublish checks on the saved
+ * draft and compiled Tailwind. Refuses with `CHANGED` when the draft isn't at `version`, the
+ * version the designer reviewed, and with `CHECKS_FAILED` when a check blocks.
+ */
+async function checkedCss(
+	ctx: ActionCtx,
+	templateId: Id<'templates'>,
+	version: number,
+	draft: { html: string; css: string; version: number }
+): Promise<string> {
+	if (draft.version !== version) throw new ConvexError({ code: 'CHANGED' });
+	assertPublishable(await checkTemplate(ctx, templateId));
+	const compiled = await ctx.runAction(internal.tailwind.compileForPublish, {
+		html: draft.html,
+		css: draft.css
+	});
+	if (!compiled.ok) throw new ConvexError({ code: 'CHECKS_FAILED', blocking: ['Tailwind'] });
+	return compiled.css;
+}
+
+/**
+ * Sends the draft, as publishing would freeze it, to the caller's own inbox only (issue 50). It
+ * goes through the same checks and sanitizer, as a test revision that is never the promotion's
+ * current one, and its delivery belongs to no campaign, so no campaign counts it. Refuses as
+ * `publish` does.
+ */
+export const sendTest = action({
+	args: {
+		templateId: v.id('templates'),
+		version: v.number(),
+		subject: v.string(),
+		preheader: v.string()
+	},
+	returns: v.id('inboxDeliveries'),
+	handler: async (ctx, args): Promise<Id<'inboxDeliveries'>> => {
+		const draft = await ctx.runQuery(internal.campaigns.draftToPublish, {
+			templateId: args.templateId
+		});
+		const css = await checkedCss(ctx, args.templateId, args.version, draft);
+		return await ctx.runMutation(internal.campaigns.deliverTest, { ...args, css });
 	}
 });
 
@@ -123,6 +164,22 @@ function checkSubject(subject: string, preheader: string) {
 		throw new ConvexError({ code: 'INVALID', field: 'preheader', max: maxPreheaderLength });
 	}
 	return { title, preheader: line };
+}
+
+/**
+ * The draft's promotion, when it may be sent: an active promotion of an approved publisher,
+ * with the draft still at the reviewed `version`.
+ */
+async function promotionToSend(ctx: MutationCtx, template: Doc<'templates'>, version: number) {
+	if (template.promotionId === undefined) throw new ConvexError({ code: 'NOT_A_PROMOTION' });
+	const promotion = await ctx.db.get(template.promotionId);
+	if (promotion === null || promotion.status !== 'active') {
+		throw new ConvexError({ code: 'NOT_FOUND' });
+	}
+	const publisher = (await ctx.db.get(template.publisherId))!;
+	if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
+	if (template.version !== version) throw new ConvexError({ code: 'CHANGED' });
+	return { promotion, publisher };
 }
 
 /**
@@ -151,14 +208,7 @@ export const start = internalMutation({
 		const existing = await byKey(ctx, publisherId, key);
 		if (existing) return existing._id;
 
-		if (template.promotionId === undefined) throw new ConvexError({ code: 'NOT_A_PROMOTION' });
-		const promotion = await ctx.db.get(template.promotionId);
-		if (promotion === null || promotion.status !== 'active') {
-			throw new ConvexError({ code: 'NOT_FOUND' });
-		}
-		const publisher = (await ctx.db.get(publisherId))!;
-		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
-		if (template.version !== args.version) throw new ConvexError({ code: 'CHANGED' });
+		const { promotion } = await promotionToSend(ctx, template, args.version);
 		const latest = (await campaignsOf(ctx, promotion._id))[0];
 		if (latest?.status === 'publishing') throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
@@ -197,6 +247,60 @@ export const start = internalMutation({
 		});
 		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
 		return campaignId;
+	}
+});
+
+/** The test send's revision and its one delivery, to the caller. */
+export const deliverTest = internalMutation({
+	args: {
+		templateId: v.id('templates'),
+		version: v.number(),
+		subject: v.string(),
+		preheader: v.string(),
+		css: v.string()
+	},
+	returns: v.id('inboxDeliveries'),
+	handler: async (ctx, args) => {
+		const template = await ctx.db.get(args.templateId);
+		if (template === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const { publisherId } = template;
+		const { user } = await requirePublisherMember(ctx, publisherId);
+		const { promotion, publisher } = await promotionToSend(ctx, template, args.version);
+		const { title, preheader } = checkSubject(args.subject, args.preheader);
+
+		const artifactId = await storeArtifact(ctx, {
+			publisherId,
+			html: template.html,
+			css: args.css
+		});
+		const now = Date.now();
+		const revisionId = await ctx.db.insert('publicationRevisions', {
+			promotionId: promotion._id,
+			publisherId,
+			number: 0,
+			title,
+			preheader,
+			artifactId,
+			publishedBy: user._id,
+			publishedAt: now,
+			test: true
+		});
+		return await ctx.db.insert('inboxDeliveries', {
+			subscriberId: user._id,
+			publisherId,
+			promotionId: promotion._id,
+			revisionId,
+			receivedAt: now,
+			title,
+			preheader,
+			publisherName: publisher.name,
+			searchText: `${title} ${publisher.name}`,
+			read: false,
+			favorite: false,
+			archived: false,
+			hidden: false,
+			test: true
+		});
 	}
 });
 

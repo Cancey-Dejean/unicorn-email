@@ -360,6 +360,43 @@ test('Continue leads on to when and confirm; closing the panel goes back to the 
 	await page.keyboard.press('Escape');
 });
 
+test('Send a test puts the draft in your own inbox, labelled Test', async ({ page }) => {
+	test.setTimeout(90_000);
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	const tests = page.getByRole('checkbox', { name: `Select ${walnut}` });
+	let sent = false;
+
+	try {
+		await page.getByRole('button', { name: 'Publish', exact: true }).click();
+		await expect(page.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
+		await page.getByRole('button', { name: 'Continue' }).click();
+		await page.getByRole('button', { name: 'Send a test to my inbox first' }).click();
+		await expect(page.getByText('Test sent to your own inbox.')).toBeVisible({ timeout: 20_000 });
+		sent = true;
+		await page.keyboard.press('Escape');
+
+		// Sam follows nobody, so the only walnut promotion in Sam's inbox is the test.
+		await page.goto('/inbox');
+		const row = page.getByRole('row').filter({ hasText: walnut }).first();
+		await expect(row).toContainText('Test');
+		await row.getByRole('button', { name: new RegExp(walnut) }).click();
+		await expect(page.getByRole('heading', { name: `Test ${walnut}` })).toBeVisible();
+		await page.keyboard.press('Escape');
+	} finally {
+		// Hide every test of the walnut draft, this run's and any a stopped run left.
+		await page.goto('/inbox');
+		await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
+		// Wait for the list: before it loads there is nothing to find.
+		if (sent) await expect(tests.first()).toBeVisible();
+		for (const box of await tests.all()) await box.check();
+		if (await tests.count()) {
+			await page.getByRole('button', { name: 'Hide' }).click();
+			await expect(tests).toHaveCount(0);
+		}
+	}
+});
+
 // A 1×1 PNG.
 const tinyPng = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',

@@ -57,6 +57,7 @@ import { cn } from '@/lib/utils';
 import { EmptyInbox } from './empty-inbox';
 import { readPosition, writePosition } from './list-position';
 import { PublisherAvatar } from './publisher-avatar';
+import { TestBadge } from './test-badge';
 import { emptyFolder, noResults, SkeletonTable, StateMessage } from './states';
 
 type Row = FunctionReturnType<typeof api.inbox.list>['page'][number];
@@ -416,8 +417,11 @@ function DeliveryRow({
 							<span className="ms-auto shrink-0">{received}</span>
 						</span>
 						<span className="block truncate">
+							{row.test ? <TestBadge className="me-1.5" /> : null}
 							<span className={cn(unread && 'font-semibold')}>{row.title}</span>
-							<span className="hidden text-muted-foreground md:inline"> — {row.preheader}</span>
+							{row.preheader ? (
+								<span className="hidden text-muted-foreground md:inline"> — {row.preheader}</span>
+							) : null}
 						</span>
 						<span className="block truncate text-muted-foreground md:hidden">{row.preheader}</span>
 					</span>

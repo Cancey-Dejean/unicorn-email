@@ -34,7 +34,7 @@ import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimit
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
-import { AudienceLine, CampaignStatus, ConfirmText, WhenChoice } from './publish-flow';
+import { AudienceLine, CampaignStatus, ConfirmText, TestSend, WhenChoice } from './publish-flow';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 
@@ -154,6 +154,7 @@ export function PublishPanel({
 	const info = useQuery(api.campaigns.forDraft, { templateId });
 	const publish = useAction(api.campaigns.publish);
 	const retry = useMutation(api.campaigns.retry);
+	const sendTest = useAction(api.campaigns.sendTest);
 	const draft = editor.draft;
 
 	// Checks need the publisher's images, and Tailwind's result for the CSS as it is now.
@@ -199,6 +200,22 @@ export function PublishPanel({
 						: !subjectText.trim()
 							? 'Add a subject to continue.'
 							: null;
+
+	/** The test send: null once it is in the designer's inbox, otherwise why not. */
+	const sendTestToMe = async () => {
+		try {
+			await sendTest({
+				templateId,
+				version: editor.version,
+				subject: subjectText,
+				preheader: preheaderText
+			});
+			return null;
+		} catch (error) {
+			const code = error instanceof ConvexError ? (error.data as { code?: string }).code : null;
+			return (code && refusals[code]) ?? 'Couldn’t send the test. Try again.';
+		}
+	};
 
 	const confirm = async () => {
 		idempotencyKey.current ??= crypto.randomUUID();
@@ -270,7 +287,8 @@ export function PublishPanel({
 						<h2 className="text-base font-semibold">When should it go out?</h2>
 						<WhenChoice />
 						<AudienceLine followers={info.followers} publisher={info.publisher} />
-						<div className="flex justify-end">
+						<div className="flex items-center justify-between gap-3">
+							<TestSend onSend={sendTestToMe} />
 							<Button onClick={() => setStage('confirm')}>Continue</Button>
 						</div>
 					</div>

@@ -18,6 +18,7 @@ import {
 import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
+import { TestBadge } from './test-badge';
 import { ReaderSkeleton, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
 
@@ -100,7 +101,10 @@ export function ReadingPane() {
 				</div>
 
 				<header className="border-b px-5 py-4">
-					<h2 className="text-lg font-semibold">{delivery.title}</h2>
+					<h2 className="text-lg font-semibold">
+						{delivery.test ? <TestBadge className="me-2" /> : null}
+						{delivery.title}
+					</h2>
 					<div className="mt-2 flex items-center gap-2 text-sm">
 						<PublisherAvatar name={delivery.publisherName} className="size-6" showName />
 						<span className="ms-auto text-xs text-muted-foreground">
