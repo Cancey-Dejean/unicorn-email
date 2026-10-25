@@ -12,3 +12,7 @@ export const maxNoteLength = 200;
  * longer than the source, and the stored artifact has to fit well inside a Convex document.
  */
 export const maxArtifactBytes = 600_000;
+/** Longest subject, which is the promotion's title in the inbox. */
+export const maxSubjectLength = 150;
+/** Longest preheader, the line shown beside the subject. */
+export const maxPreheaderLength = 200;

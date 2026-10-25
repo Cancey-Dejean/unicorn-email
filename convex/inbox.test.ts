@@ -65,7 +65,12 @@ async function seed() {
 					publisherId,
 					promotionId,
 					revisionId,
-					createdBy: designer
+					createdBy: designer,
+					status: 'published',
+					idempotencyKey: crypto.randomUUID(),
+					audience: 0,
+					delivered: 0,
+					startedAt: 0
 				});
 				minute += 1;
 				for (const subscriberId of [subscriber, other]) {

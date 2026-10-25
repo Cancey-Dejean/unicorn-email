@@ -215,7 +215,13 @@ async function seedInbox(
 				publisherId,
 				promotionId,
 				revisionId,
-				createdBy: (await ctx.db.get(promotionId))!.createdBy
+				createdBy: (await ctx.db.get(promotionId))!.createdBy,
+				status: 'published',
+				idempotencyKey: `seed:${promotion}:${nth}`,
+				audience: 0,
+				delivered: 0,
+				startedAt: now - hoursAgo * 3_600_000,
+				finishedAt: now - hoursAgo * 3_600_000
 			}));
 
 		for (const [subscriber, state] of Object.entries(to) as [
@@ -234,6 +240,14 @@ async function seedInbox(
 			if (deliveryId === null) continue;
 			await ctx.db.patch(deliveryId, { receivedAt: now - hoursAgo * 3_600_000, ...state });
 		}
+		// Totals as the fan-out would have counted them.
+		const delivered = (
+			await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaignId))
+				.collect()
+		).length;
+		await ctx.db.patch(campaignId, { audience: delivered, delivered });
 	}
 
 	for (const id of toRevoke) await ctx.db.patch(id, { revokedAt: now });

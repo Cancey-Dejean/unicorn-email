@@ -249,7 +249,12 @@ async function campaign(t: Awaited<ReturnType<typeof seed>>) {
 			publisherId: t.publisherA,
 			promotionId: t.promotion,
 			revisionId,
-			createdBy: t.designer
+			createdBy: t.designer,
+			status: 'published',
+			idempotencyKey: crypto.randomUUID(),
+			audience: 0,
+			delivered: 0,
+			startedAt: 0
 		});
 	});
 }

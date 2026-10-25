@@ -1,0 +1,51 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { Id } from '@/convex/_generated/dataModel';
+import { CampaignStatus, type Campaign } from './publish-flow';
+
+const startedAt = Date.parse('2026-10-25T10:12:00');
+const campaign: Campaign = {
+	_id: 'campaign' as Id<'campaigns'>,
+	status: 'publishing',
+	audience: 12480,
+	delivered: 5200,
+	revisionNumber: 1,
+	draftChanged: false,
+	startedAt,
+	finishedAt: undefined
+};
+
+const meta = {
+	title: 'Studio/CampaignStatus',
+	component: CampaignStatus,
+	args: { campaign, onPublishChanges: () => {} },
+	decorators: [
+		(Story) => (
+			<div className="w-96 rounded-lg border p-4">
+				<Story />
+			</div>
+		)
+	]
+} satisfies Meta<typeof CampaignStatus>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Publishing: Story = {};
+
+export const Published: Story = {
+	args: {
+		campaign: { ...campaign, status: 'published', delivered: 12480, finishedAt: startedAt + 9e5 }
+	}
+};
+
+export const PublishedWithChanges: Story = {
+	args: {
+		campaign: {
+			...campaign,
+			status: 'published',
+			delivered: 12480,
+			draftChanged: true,
+			finishedAt: startedAt + 9e5
+		}
+	}
+};

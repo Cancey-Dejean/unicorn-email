@@ -224,6 +224,12 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Status** covers scheduled, publishing (with progress), published, paused and failed, each with one primary action taken from `primaryAction` (06). Failed is announced as an alert and says nothing was delivered and why.
   - **With the panel closed**, a single line under the bar shows the status and delivered count.
 - **Joining it to the editor (07) in the app:** the editor panel's Continue button leads to the "when" state of the same panel.
+- **Built in #48, publishing (approved by the owner on 2026-10-25):**
+  - **Continue** leads to the "when" state once nothing must be fixed, the draft is saved and there is a subject. The subject starts from the last published one, or the promotion's title. Closing the panel goes back to its start, which is the way back from "when"; confirm has Back.
+  - **Later is shown but disabled**, with "Scheduling for later comes next.", until scheduling (#51). The test send arrives with #50.
+  - **Publishing has no button** until Pause comes with #51; it shows progress and that you can leave.
+  - **Published offers Publish changes** in place of View results, and only when the draft has changed since that send: it starts the panel over to publish the next revision. Back to promotions stays. View results waits for a results page.
+  - **A gallery template's panel** keeps its checks, with no subject or preheader, and says to start a promotion from it to publish.
 
 ### 09 — Admin: publishers, takedown and audit log
 
