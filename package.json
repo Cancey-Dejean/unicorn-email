@@ -50,7 +50,7 @@
 		"@playwright/test": "^1.64.0",
 		"@storybook/addon-a11y": "^10.6.1",
 		"@storybook/addon-themes": "^10.6.1",
-		"@storybook/nextjs-vite": "^10.6.1",
+		"@storybook/nextjs-vite": "^10.6.3",
 		"@tailwindcss/turbopack": "^4",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/css-tree": "^3.2.0",
