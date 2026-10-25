@@ -39,7 +39,8 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 					<SheetTitle>{title}</SheetTitle>
 					<SheetDescription>Promotion</SheetDescription>
 				</SheetHeader>
-				<div className="flex h-full flex-col pt-8">{children}</div>
+				{/* Starts below the sheet's close button (top-4, size-8), so the two never overlap. */}
+				<div className="flex h-full flex-col pt-14">{children}</div>
 			</SheetContent>
 		</Sheet>
 	);
