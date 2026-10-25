@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
 	SidebarGroup,
 	SidebarGroupContent,
@@ -14,12 +15,17 @@ export type NavItem = {
 	title: string;
 	url: string;
 	icon?: React.ReactNode;
+	/** Defaults to whether the current path is `url` or below it. */
 	isActive?: boolean;
 	badge?: string;
 };
 
 // Email Mark has no compose, so the block's "Quick Create" and mail buttons are gone.
 export function NavMain({ items }: { items: NavItem[] }) {
+	const pathname = usePathname();
+	const isActive = (item: NavItem) =>
+		item.isActive ??
+		(item.url !== '#' && (pathname === item.url || pathname.startsWith(`${item.url}/`)));
 	return (
 		<SidebarGroup>
 			<SidebarGroupContent>
@@ -27,7 +33,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
 					{items.map((item) => (
 						<SidebarMenuItem key={item.title}>
 							<SidebarMenuButton
-								isActive={item.isActive}
+								isActive={isActive(item)}
 								tooltip={item.title}
 								// The /design prototype uses '#' placeholders; real routes render as links.
 								render={item.url === '#' ? undefined : <Link href={item.url} />}

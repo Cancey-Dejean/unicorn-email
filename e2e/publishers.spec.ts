@@ -1,0 +1,82 @@
+import { clerk } from '@clerk/testing/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { seedPeople } from '../convex/lib/seedData';
+
+// Subscriptions and Discover on the seeded data (issue 135), as subscriber two, who follows
+// Alder & Oak and Northwind Coffee and unfollowed Tidewater Outdoors. Each test puts back what
+// it changes, so repeated runs leave the seeded follows as they were.
+
+async function signIn(page: Page) {
+	// Clerk has to load on a public page before it can sign in.
+	await page.goto('/');
+	await clerk.signIn({ page, emailAddress: seedPeople.subscriberTwo.email });
+}
+
+/** Next keeps a page you left mounted but hidden, so match only what is on screen. */
+const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
+	locator.filter({ visible: true });
+
+/** Flips a publisher's switch on Subscriptions and confirms in the dialog. */
+async function toggle(page: Page, name: string, action: 'Follow' | 'Unfollow') {
+	await page.getByRole('switch', { name: `Follow ${name}` }).click();
+	const dialog = page.getByRole('dialog', { name: `${action} ${name}?` });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: action }).click();
+	await expect(dialog).toBeHidden();
+}
+
+test('unfollowing in Subscriptions asks first and keeps what was received', async ({ page }) => {
+	await signIn(page);
+	await page.goto('/inbox');
+	await page.getByRole('link', { name: 'Subscriptions' }).click();
+	await expect(page).toHaveURL('/subscriptions');
+
+	const northwind = page.getByRole('switch', { name: 'Follow Northwind Coffee' });
+	await expect(northwind).toBeChecked();
+	// An unfollowed publisher whose promotion is still in the inbox is listed, switched off.
+	await expect(page.getByRole('switch', { name: 'Follow Tidewater Outdoors' })).not.toBeChecked();
+
+	// Cancelling changes nothing.
+	await northwind.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+	await expect(northwind).toBeChecked();
+
+	await toggle(page, 'Northwind Coffee', 'Unfollow');
+	await expect(northwind).not.toBeChecked();
+
+	await page.goto('/inbox?folder=archive');
+	await expect(
+		shown(page.locator('[data-row-open]')).filter({ hasText: 'New harvest: Ethiopia Guji is back' })
+	).toBeVisible();
+
+	await page.goto('/subscriptions');
+	await toggle(page, 'Northwind Coffee', 'Follow');
+	await expect(northwind).toBeChecked();
+});
+
+test('following in Discover states the consent and moves the publisher to Subscriptions', async ({
+	page
+}) => {
+	await signIn(page);
+	await page.goto('/inbox');
+	await page.getByRole('link', { name: 'Discover' }).click();
+	await expect(page).toHaveURL('/discover');
+
+	await page.getByRole('button', { name: 'Sport', exact: true }).click();
+	const lumen = page.getByRole('button', { name: 'Follow Lumen Running' });
+	await expect(lumen).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Follow Kiln Ceramics' })).toBeHidden();
+
+	await lumen.click();
+	const dialog = page.getByRole('dialog', { name: 'Follow Lumen Running?' });
+	await expect(dialog).toContainText('We record when you followed.');
+	await dialog.getByRole('button', { name: 'Follow' }).click();
+	await expect(lumen).toBeHidden();
+	await expect(page.getByText('You follow every publisher in this category.')).toBeVisible();
+
+	await page.goto('/subscriptions');
+	await expect(page.getByRole('switch', { name: 'Follow Lumen Running' })).toBeChecked();
+	await toggle(page, 'Lumen Running', 'Unfollow');
+	// Nothing from Lumen Running reached this inbox, so it leaves Subscriptions altogether.
+	await expect(page.getByRole('switch', { name: 'Follow Lumen Running' })).toHaveCount(0);
+});

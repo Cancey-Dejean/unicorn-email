@@ -51,7 +51,9 @@ export async function recordConsent(
 const followSource = v.union(
 	v.literal('publisher_page'),
 	v.literal('search'),
-	v.literal('onboarding')
+	v.literal('onboarding'),
+	v.literal('discover'),
+	v.literal('subscriptions')
 );
 
 /**
@@ -134,53 +136,125 @@ export const following = query({
 	}
 });
 
+/** A publisher as the follow screens show it. */
+const publisherCard = v.object({
+	_id: v.id('publishers'),
+	name: v.string(),
+	slug: v.string(),
+	category: v.string(),
+	description: v.string(),
+	cadence: v.optional(v.string())
+});
+
+function toCard(p: Doc<'publishers'>): Infer<typeof publisherCard> {
+	return {
+		_id: p._id,
+		name: p.name,
+		slug: p.slug,
+		category: p.category,
+		description: p.description,
+		cadence: p.cadence
+	};
+}
+
+/** IDs of the publishers `subscriberId` follows now. */
+async function followedIds(ctx: QueryCtx, subscriberId: Id<'users'>) {
+	const follows = await ctx.db
+		.query('subscriptions')
+		.withIndex('by_subscriber_revoked', (q) =>
+			q.eq('subscriberId', subscriberId).eq('revokedAt', undefined)
+		)
+		.collect();
+	return new Set(follows.map((s) => s.publisherId));
+}
+
+/**
+ * Every approved publisher, by name, and which of them the caller doesn't follow. No ranking
+ * or profiling: Discover and the suggestions are alphabetical.
+ */
+async function approvedAndUnfollowed(ctx: QueryCtx) {
+	// A caller whose `users` row is still being created follows nobody yet.
+	const user = await getUser(ctx);
+	const approved = (
+		await ctx.db
+			.query('publishers')
+			.withIndex('by_status', (q) => q.eq('status', 'approved'))
+			.collect()
+	).sort((a, b) => a.name.localeCompare(b.name));
+	const followed = user ? await followedIds(ctx, user._id) : new Set<Id<'publishers'>>();
+	return { approved, unfollowed: approved.filter((p) => !followed.has(p._id)) };
+}
+
 /** Most publishers `suggested` returns. */
 export const maxSuggested = 12;
 
-/**
- * Approved publishers the caller doesn't follow, by name, for the empty inbox's suggestions
- * (and Discover, issue 135). No ranking or profiling: an alphabetical slice.
- */
+/** Up to `limit` approved publishers the caller doesn't follow, for the empty inbox. */
 export const suggested = query({
 	args: { limit: v.optional(v.number()) },
-	returns: v.array(
-		v.object({
-			_id: v.id('publishers'),
-			name: v.string(),
-			slug: v.string(),
-			category: v.string(),
-			description: v.string(),
-			cadence: v.optional(v.string())
-		})
-	),
+	returns: v.array(publisherCard),
 	handler: async (ctx, { limit = maxSuggested }) => {
 		await requireIdentity(ctx);
-		// A caller whose `users` row is still being created follows nobody yet.
+		const { unfollowed } = await approvedAndUnfollowed(ctx);
+		return unfollowed.slice(0, Math.max(0, Math.min(limit, maxSuggested))).map(toCard);
+	}
+});
+
+/**
+ * Discover (issue 135): every approved publisher the caller doesn't follow, and the categories
+ * of all approved publishers, so a category whose publishers are all followed still shows.
+ */
+export const discover = query({
+	args: {},
+	returns: v.object({ publishers: v.array(publisherCard), categories: v.array(v.string()) }),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		const { approved, unfollowed } = await approvedAndUnfollowed(ctx);
+		const categories = [...new Set(approved.map((p) => p.category))].sort((a, b) =>
+			a.localeCompare(b)
+		);
+		return { publishers: unfollowed.map(toCard), categories };
+	}
+});
+
+/**
+ * Subscriptions (issue 135): the publishers the caller follows, and those they unfollowed whose
+ * promotions are still in their inbox, by name, with when the latest one arrived. Reads the
+ * caller's deliveries once, like `inbox.counts`.
+ */
+export const overview = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			publisher: publisherCard,
+			following: v.boolean(),
+			lastReceivedAt: v.optional(v.number())
+		})
+	),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
-		const approved = await ctx.db
-			.query('publishers')
-			.withIndex('by_status', (q) => q.eq('status', 'approved'))
+		if (user === null) return [];
+		const followed = await followedIds(ctx, user._id);
+		const lastReceived = new Map<Id<'publishers'>, number>();
+		const deliveries = await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_subscriber_archived', (q) =>
+				q.eq('subscriberId', user._id).eq('hidden', false)
+			)
 			.collect();
-		const follows = user
-			? await ctx.db
-					.query('subscriptions')
-					.withIndex('by_subscriber_revoked', (q) =>
-						q.eq('subscriberId', user._id).eq('revokedAt', undefined)
-					)
-					.collect()
-			: [];
-		const followed = new Set(follows.map((s) => s.publisherId));
-		return approved
-			.filter((p) => !followed.has(p._id))
+		for (const d of deliveries) {
+			lastReceived.set(d.publisherId, Math.max(lastReceived.get(d.publisherId) ?? 0, d.receivedAt));
+		}
+		const ids = new Set([...followed, ...lastReceived.keys()]);
+		const publishers = await Promise.all([...ids].map((id) => ctx.db.get(id)));
+		return publishers
+			.filter((p) => p !== null)
 			.sort((a, b) => a.name.localeCompare(b.name))
-			.slice(0, Math.max(0, Math.min(limit, maxSuggested)))
 			.map((p) => ({
-				_id: p._id,
-				name: p.name,
-				slug: p.slug,
-				category: p.category,
-				description: p.description,
-				cadence: p.cadence
+				publisher: toCard(p),
+				following: followed.has(p._id),
+				lastReceivedAt: lastReceived.get(p._id)
 			}));
 	}
 });

@@ -1,4 +1,4 @@
-import { InboxIcon, LayoutDashboardIcon, StoreIcon } from 'lucide-react';
+import { CompassIcon, InboxIcon, LayoutDashboardIcon, StoreIcon, UsersIcon } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -44,24 +44,17 @@ async function GuardedShell({ area, children }: { area: Area; children: React.Re
 	const access = await getAccess();
 	if (!allowed[area](access)) redirect(landingPath(access));
 
+	// Everyone is a subscriber; the active item follows the current path.
 	const navMain: NavItem[] = [
-		{ title: 'Inbox', url: '/inbox', icon: <InboxIcon />, isActive: area === 'inbox' }
+		{ title: 'Inbox', url: '/inbox', icon: <InboxIcon /> },
+		{ title: 'Discover', url: '/discover', icon: <CompassIcon /> },
+		{ title: 'Subscriptions', url: '/subscriptions', icon: <UsersIcon /> }
 	];
 	if (access.publisherMember) {
-		navMain.push({
-			title: 'Studio',
-			url: '/studio',
-			icon: <LayoutDashboardIcon />,
-			isActive: area === 'studio'
-		});
+		navMain.push({ title: 'Studio', url: '/studio', icon: <LayoutDashboardIcon /> });
 	}
 	if (access.superAdmin) {
-		navMain.push({
-			title: 'Admin',
-			url: '/admin',
-			icon: <StoreIcon />,
-			isActive: area === 'admin'
-		});
+		navMain.push({ title: 'Admin', url: '/admin', icon: <StoreIcon /> });
 	}
 
 	return (

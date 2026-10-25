@@ -22,6 +22,8 @@ export const consentSource = v.union(
 	v.literal('publisher_page'),
 	v.literal('search'),
 	v.literal('onboarding'),
+	v.literal('discover'),
+	v.literal('subscriptions'),
 	v.literal('seed')
 );
 

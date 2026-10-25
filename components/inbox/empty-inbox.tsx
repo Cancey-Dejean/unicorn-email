@@ -3,16 +3,17 @@
 // The empty inbox from the chosen states design (05): the message, then up to four publishers
 // to follow, each through the consent dialog. A followed publisher leaves the list.
 import { useQuery } from 'convex/react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/convex/_generated/api';
-import { FollowDialog, type FollowablePublisher } from './follow-dialog';
+import { FollowDialog, type Confirming } from './follow-dialog';
 import { PublisherAvatar } from './publisher-avatar';
 import { emptyInbox, StateMessage } from './states';
 
 export function EmptyInbox() {
 	const suggestions = useQuery(api.subscriptions.suggested, { limit: 4 });
-	const [confirming, setConfirming] = useState<FollowablePublisher | null>(null);
+	const [confirming, setConfirming] = useState<Confirming | null>(null);
 
 	return (
 		<>
@@ -38,7 +39,7 @@ export function EmptyInbox() {
 										variant="outline"
 										size="sm"
 										aria-label={`Follow ${publisher.name}`}
-										onClick={() => setConfirming(publisher)}
+										onClick={() => setConfirming({ publisher, action: 'follow' })}
 									>
 										Follow
 									</Button>
@@ -47,10 +48,12 @@ export function EmptyInbox() {
 						</ul>
 					</div>
 				) : null}
-				{/* "See all publishers in Discover" joins this list with Discover (issue 135). */}
+				<Button variant="link" nativeButton={false} render={<Link href="/discover" />}>
+					See all publishers in Discover
+				</Button>
 			</StateMessage>
 			<FollowDialog
-				publisher={confirming}
+				confirming={confirming}
 				source="onboarding"
 				onClose={() => setConfirming(null)}
 			/>
