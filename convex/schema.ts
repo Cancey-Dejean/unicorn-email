@@ -123,6 +123,55 @@ export default defineSchema({
 	}).index('by_publisher', ['publisherId']),
 
 	/**
+	 * Designer-authored HTML and CSS (issue 41). Without `promotionId` it is a template in the
+	 * publisher's gallery, a starting point. With one, it is that promotion's own draft: new
+	 * promotions copy a gallery template, so editing one never changes another. `html` and `css`
+	 * are the working copy, written by autosave; `templateRevisions` keeps the history.
+	 * Untrusted until sanitized at publish (Phase 4/5); never rendered outside the sandboxed frame.
+	 */
+	templates: defineTable({
+		publisherId: v.id('publishers'),
+		name: v.string(),
+		/** Set when this is a promotion's draft. */
+		promotionId: v.optional(v.id('promotions')),
+		/** The gallery template a promotion's draft was started from, for "used in" counts. */
+		startedFrom: v.optional(v.id('templates')),
+		html: v.string(),
+		css: v.string(),
+		/**
+		 * The concurrency token: bumped by every write to the working copy. A save names the
+		 * version it started from and is refused if someone else wrote since.
+		 */
+		version: v.number(),
+		createdBy: v.id('users'),
+		updatedBy: v.id('users'),
+		updatedAt: v.number()
+	})
+		// `promotionId` undefined: the gallery.
+		.index('by_publisher_promotion', ['publisherId', 'promotionId'])
+		.index('by_promotion', ['promotionId'])
+		.index('by_started_from', ['startedFrom']),
+
+	/**
+	 * A snapshot of a template's working copy, for its history. Inserted once and never patched
+	 * or deleted: restoring an old one makes a new one.
+	 */
+	templateRevisions: defineTable({
+		templateId: v.id('templates'),
+		/** Copied from the template, so tenant checks need no extra read. */
+		publisherId: v.id('publishers'),
+		/** 1, 2, 3… per template. */
+		number: v.number(),
+		/** The template's `version` this snapshot captured. */
+		version: v.number(),
+		html: v.string(),
+		css: v.string(),
+		/** What changed, in the author's or the app's words: "New headline", "Restored revision 2". */
+		note: v.string(),
+		createdBy: v.id('users')
+	}).index('by_template_number', ['templateId', 'number']),
+
+	/**
 	 * A published version of a promotion. Inserted once and never patched or deleted: edits
 	 * publish a new revision, and deliveries keep pointing at the one they were sent.
 	 */

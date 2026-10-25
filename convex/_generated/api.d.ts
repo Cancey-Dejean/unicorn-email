@@ -18,6 +18,7 @@ import type * as memberships from "../memberships.js";
 import type * as promotions from "../promotions.js";
 import type * as seed from "../seed.js";
 import type * as subscriptions from "../subscriptions.js";
+import type * as templates from "../templates.js";
 import type * as users from "../users.js";
 
 import type {
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   promotions: typeof promotions;
   seed: typeof seed;
   subscriptions: typeof subscriptions;
+  templates: typeof templates;
   users: typeof users;
 }>;
 
