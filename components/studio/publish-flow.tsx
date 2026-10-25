@@ -2,11 +2,11 @@
 
 // The publishing steps of the Publish panel, from the chosen design (08, option 3: stay in the
 // editor): when, confirm, and the campaign's status, with the design's wording. The audience is
-// only ever a total. A failed send (issue 49) offers Try again, which resumes it. Scheduling
-// (Later) and Pause come with issue 51, the test send with 50.
+// only ever a total. A test send goes to the designer's own inbox only (issue 50); a failed
+// send (issue 49) offers Try again, which resumes it. Scheduling (Later) and Pause come with 51.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { UsersIcon } from 'lucide-react';
+import { CheckIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -74,6 +74,44 @@ export function WhenChoice() {
 				Scheduling for later comes next.
 			</p>
 		</fieldset>
+	);
+}
+
+/** Sends the draft to the designer's own inbox first, as a test. */
+export function TestSend({ onSend }: { onSend: () => Promise<string | null> }) {
+	const [state, setState] = useState<'ready' | 'sending' | 'sent'>('ready');
+	const [problem, setProblem] = useState<string | null>(null);
+	if (state === 'sent') {
+		return (
+			<output className="flex items-center gap-1.5 text-sm text-muted-foreground">
+				<CheckIcon className="size-4 text-emerald-700 dark:text-emerald-400" /> Test sent to your
+				own inbox.
+			</output>
+		);
+	}
+	return (
+		<div className="grid gap-1">
+			<Button
+				variant="link"
+				className="h-auto justify-start p-0"
+				disabled={state === 'sending'}
+				onClick={() => {
+					setState('sending');
+					setProblem(null);
+					void onSend().then((refusal) => {
+						setProblem(refusal);
+						setState(refusal ? 'ready' : 'sent');
+					});
+				}}
+			>
+				{state === 'sending' ? 'Sending a test…' : 'Send a test to my inbox first'}
+			</Button>
+			{problem ? (
+				<p role="alert" className="text-xs text-destructive">
+					{problem}
+				</p>
+			) : null}
+		</div>
 	);
 }
 

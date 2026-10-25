@@ -17,6 +17,7 @@ import { api } from '@/convex/_generated/api';
 import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
+import { TestBadge } from './test-badge';
 import { ReaderSkeleton, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
 
@@ -104,7 +105,10 @@ export function ImmersiveReader() {
 				<Separator orientation="vertical" className="mx-1 hidden sm:block data-vertical:h-5" />
 				<PublisherAvatar name={delivery.publisherName} className="size-7" />
 				<div className="min-w-0">
-					<h1 className="truncate text-sm font-medium">{delivery.title}</h1>
+					<h1 className="truncate text-sm font-medium">
+						{delivery.test ? <TestBadge className="me-1.5" /> : null}
+						{delivery.title}
+					</h1>
 					<p className="flex items-center gap-1 text-xs text-muted-foreground">
 						<span className="truncate">{delivery.publisherName}</span>
 						<span className="shrink-0">· {formatReceived(delivery.receivedAt)}</span>
