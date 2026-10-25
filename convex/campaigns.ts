@@ -5,6 +5,7 @@ import {
 	action,
 	internalMutation,
 	internalQuery,
+	mutation,
 	query,
 	type MutationCtx,
 	type QueryCtx
@@ -190,10 +191,37 @@ export const start = internalMutation({
 			campaignId,
 			status: 'running',
 			cursor: null,
-			batches: 0
+			batches: 0,
+			attempts: 0,
+			updatedAt: Date.now()
 		});
-		await ctx.scheduler.runAfter(0, internal.fanout.batch, { jobId });
+		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
 		return campaignId;
+	}
+});
+
+/**
+ * Try again, for a failed campaign: resumes its fan-out where it stopped, with the same frozen
+ * revision. Followers who already have it are not sent it again.
+ */
+export const retry = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await ctx.db.get(campaignId);
+		if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		await requirePublisherMember(ctx, campaign.publisherId);
+		if (campaign.status !== 'failed') throw new ConvexError({ code: 'NOT_FAILED' });
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
+		const job = (await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+			.unique())!;
+		await ctx.db.patch(campaignId, { status: 'publishing' });
+		await ctx.db.patch(job._id, { status: 'running', attempts: 0, updatedAt: Date.now() });
+		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId: job._id });
+		return null;
 	}
 });
 

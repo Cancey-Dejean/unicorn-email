@@ -29,9 +29,14 @@ export const consentSource = v.union(
 
 /**
  * Where a campaign is. `publishing` while the fan-out runs, `published` once it has reached
- * every follower. Scheduling, pausing and failure add their own (issues 49 and 51).
+ * every follower, `failed` when a batch kept failing after its retries (issue 49): trying again
+ * resumes it. Scheduling and pausing add their own (issue 51).
  */
-export const campaignStatus = v.union(v.literal('publishing'), v.literal('published'));
+export const campaignStatus = v.union(
+	v.literal('publishing'),
+	v.literal('published'),
+	v.literal('failed')
+);
 
 /** `removed` is a SuperAdmin takedown (Phase 6); it is audited and can be restored. */
 export const promotionStatus = v.union(v.literal('active'), v.literal('removed'));
@@ -268,15 +273,24 @@ export default defineSchema({
 
 	/**
 	 * The fan-out of one campaign: batches of the publisher's active subscriptions, each batch a
-	 * scheduled mutation. `cursor` is where the next batch starts, saved by the batch before it.
+	 * scheduled mutation (`convex/fanout.ts`). `cursor` is where the next batch starts, saved by
+	 * the batch before it, so a retry or a resume carries on from there.
 	 */
 	deliveryJobs: defineTable({
 		campaignId: v.id('campaigns'),
-		status: v.union(v.literal('running'), v.literal('done')),
+		status: v.union(v.literal('running'), v.literal('done'), v.literal('failed')),
 		/** A pagination cursor over `subscriptions.by_publisher_revoked`; null before the first. */
 		cursor: v.union(v.string(), v.null()),
-		batches: v.number()
-	}).index('by_campaign', ['campaignId']),
+		batches: v.number(),
+		/** Failed tries of the current batch, reset by each batch that succeeds. */
+		attempts: v.number(),
+		/** Why the last try failed, for the logs and the admin. Never shown to the publisher. */
+		lastError: v.optional(v.string()),
+		/** When a batch last ran or failed, so the watchdog can tell a stalled job. */
+		updatedAt: v.number()
+	})
+		.index('by_campaign', ['campaignId'])
+		.index('by_status_updated', ['status', 'updatedAt']),
 
 	/**
 	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown
