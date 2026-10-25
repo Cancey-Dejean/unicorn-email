@@ -1,0 +1,398 @@
+import { ConvexError, v, type Infer } from 'convex/values';
+import type { Doc, Id } from './_generated/dataModel';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { requirePublisherMember } from './lib/auth';
+
+// Templates and their revision history (issue 41). Every function acts for one publisher and
+// checks the caller's membership of it (PLAN.md, "Authorization rules" 3): a template of
+// another publisher is refused with `FORBIDDEN`, whatever ID the client sends. The HTML and CSS
+// stored here are untrusted designer input; only the sanitized artifact made at publish is ever
+// shown to subscribers.
+
+/** Longest `html` or `css` a template may hold, in characters, well inside a Convex document. */
+export const maxSourceLength = 200_000;
+const maxNameLength = 120;
+const maxNoteLength = 200;
+
+type Ctx = QueryCtx | MutationCtx;
+
+/** The template, if it exists. Throws `NOT_FOUND` otherwise; callers then check membership. */
+async function getTemplate(ctx: Ctx, templateId: Id<'templates'>): Promise<Doc<'templates'>> {
+	const template = await ctx.db.get(templateId);
+	if (template === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	return template;
+}
+
+function checkSource(html: string, css: string) {
+	if (html.length > maxSourceLength || css.length > maxSourceLength) {
+		throw new ConvexError({ code: 'TOO_LARGE', limit: maxSourceLength });
+	}
+}
+
+function checkText(text: string, max: number) {
+	const trimmed = text.trim();
+	if (!trimmed || trimmed.length > max) throw new ConvexError({ code: 'INVALID', max });
+	return trimmed;
+}
+
+async function nameOf(ctx: Ctx, userId: Id<'users'>) {
+	return (await ctx.db.get(userId))?.name;
+}
+
+/** Records the template's working copy as its next revision. */
+async function snapshot(
+	ctx: MutationCtx,
+	template: Doc<'templates'>,
+	note: string,
+	createdBy: Id<'users'>
+): Promise<Id<'templateRevisions'>> {
+	const latest = await ctx.db
+		.query('templateRevisions')
+		.withIndex('by_template_number', (q) => q.eq('templateId', template._id))
+		.order('desc')
+		.first();
+	return await ctx.db.insert('templateRevisions', {
+		templateId: template._id,
+		publisherId: template.publisherId,
+		number: (latest?.number ?? 0) + 1,
+		version: template.version,
+		html: template.html,
+		css: template.css,
+		note,
+		createdBy
+	});
+}
+
+/** Inserts a template with its first revision. */
+async function insertTemplate(
+	ctx: MutationCtx,
+	fields: Pick<Doc<'templates'>, 'publisherId' | 'name' | 'html' | 'css'> &
+		Partial<Pick<Doc<'templates'>, 'promotionId' | 'startedFrom'>>,
+	note: string,
+	userId: Id<'users'>
+): Promise<Id<'templates'>> {
+	const templateId = await ctx.db.insert('templates', {
+		...fields,
+		version: 1,
+		createdBy: userId,
+		updatedBy: userId,
+		updatedAt: Date.now()
+	});
+	await snapshot(ctx, (await ctx.db.get(templateId))!, note, userId);
+	return templateId;
+}
+
+const saveResult = v.union(
+	v.object({ status: v.literal('saved'), version: v.number() }),
+	v.object({
+		status: v.literal('conflict'),
+		/** The newer working copy someone else saved, for Compare / Load theirs / Keep mine. */
+		theirs: v.object({
+			version: v.number(),
+			html: v.string(),
+			css: v.string(),
+			updatedAt: v.number(),
+			updatedByName: v.optional(v.string())
+		})
+	})
+);
+type SaveResult = Infer<typeof saveResult>;
+
+/**
+ * Writes the working copy if nobody has written since `expectedVersion`; otherwise writes
+ * nothing and returns theirs. To keep your own copy after a conflict, save again with their
+ * version as `expectedVersion`.
+ */
+async function writeIfCurrent(
+	ctx: MutationCtx,
+	template: Doc<'templates'>,
+	userId: Id<'users'>,
+	expectedVersion: number,
+	html: string,
+	css: string
+): Promise<{ result: SaveResult; written: Doc<'templates'> | null }> {
+	if (template.version !== expectedVersion) {
+		const theirs = {
+			version: template.version,
+			html: template.html,
+			css: template.css,
+			updatedAt: template.updatedAt,
+			updatedByName: await nameOf(ctx, template.updatedBy)
+		};
+		return { result: { status: 'conflict', theirs }, written: null };
+	}
+	checkSource(html, css);
+	const change = {
+		html,
+		css,
+		version: template.version + 1,
+		updatedBy: userId,
+		updatedAt: Date.now()
+	};
+	await ctx.db.patch(template._id, change);
+	return {
+		result: { status: 'saved', version: change.version },
+		written: { ...template, ...change }
+	};
+}
+
+/** The publisher's template gallery, by name, with how many promotions started from each. */
+export const gallery = query({
+	args: { publisherId: v.id('publishers') },
+	returns: v.array(
+		v.object({
+			_id: v.id('templates'),
+			name: v.string(),
+			html: v.string(),
+			css: v.string(),
+			updatedAt: v.number(),
+			usedIn: v.number()
+		})
+	),
+	handler: async (ctx, { publisherId }) => {
+		await requirePublisherMember(ctx, publisherId);
+		const templates = await ctx.db
+			.query('templates')
+			.withIndex('by_publisher_promotion', (q) =>
+				q.eq('publisherId', publisherId).eq('promotionId', undefined)
+			)
+			.collect();
+		const rows = await Promise.all(
+			templates.map(async (t) => ({
+				_id: t._id,
+				name: t.name,
+				html: t.html,
+				css: t.css,
+				updatedAt: t.updatedAt,
+				usedIn: (
+					await ctx.db
+						.query('templates')
+						.withIndex('by_started_from', (q) => q.eq('startedFrom', t._id))
+						.collect()
+				).length
+			}))
+		);
+		return rows.sort((a, b) => a.name.localeCompare(b.name));
+	}
+});
+
+/** A template's working copy and its concurrency token, for the editor. */
+export const get = query({
+	args: { templateId: v.id('templates') },
+	returns: v.object({
+		_id: v.id('templates'),
+		publisherId: v.id('publishers'),
+		name: v.string(),
+		promotionId: v.optional(v.id('promotions')),
+		html: v.string(),
+		css: v.string(),
+		version: v.number(),
+		updatedAt: v.number(),
+		updatedByName: v.optional(v.string())
+	}),
+	handler: async (ctx, { templateId }) => {
+		const template = await getTemplate(ctx, templateId);
+		await requirePublisherMember(ctx, template.publisherId);
+		return {
+			_id: template._id,
+			publisherId: template.publisherId,
+			name: template.name,
+			promotionId: template.promotionId,
+			html: template.html,
+			css: template.css,
+			version: template.version,
+			updatedAt: template.updatedAt,
+			updatedByName: await nameOf(ctx, template.updatedBy)
+		};
+	}
+});
+
+/** A template's revisions, newest first, for the History panel. */
+export const history = query({
+	args: { templateId: v.id('templates') },
+	returns: v.array(
+		v.object({
+			_id: v.id('templateRevisions'),
+			number: v.number(),
+			note: v.string(),
+			createdAt: v.number(),
+			authorName: v.optional(v.string())
+		})
+	),
+	handler: async (ctx, { templateId }) => {
+		const template = await getTemplate(ctx, templateId);
+		await requirePublisherMember(ctx, template.publisherId);
+		const revisions = await ctx.db
+			.query('templateRevisions')
+			.withIndex('by_template_number', (q) => q.eq('templateId', templateId))
+			.order('desc')
+			.collect();
+		return await Promise.all(
+			revisions.map(async (r) => ({
+				_id: r._id,
+				number: r.number,
+				note: r.note,
+				createdAt: r._creationTime,
+				authorName: await nameOf(ctx, r.createdBy)
+			}))
+		);
+	}
+});
+
+/** One revision's HTML and CSS, for History's Preview. */
+export const revision = query({
+	args: { revisionId: v.id('templateRevisions') },
+	returns: v.object({ number: v.number(), html: v.string(), css: v.string() }),
+	handler: async (ctx, { revisionId }) => {
+		const revision = await ctx.db.get(revisionId);
+		if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		await requirePublisherMember(ctx, revision.publisherId);
+		return { number: revision.number, html: revision.html, css: revision.css };
+	}
+});
+
+/** A new, empty template in the publisher's gallery. */
+export const create = mutation({
+	args: { publisherId: v.id('publishers'), name: v.string() },
+	returns: v.id('templates'),
+	handler: async (ctx, { publisherId, name }) => {
+		const { user } = await requirePublisherMember(ctx, publisherId);
+		return await insertTemplate(
+			ctx,
+			{ publisherId, name: checkText(name, maxNameLength), html: '', css: '' },
+			'Created',
+			user._id
+		);
+	}
+});
+
+/** A copy of a template's working copy as a new gallery template. */
+export const duplicate = mutation({
+	args: { templateId: v.id('templates') },
+	returns: v.id('templates'),
+	handler: async (ctx, { templateId }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		return await insertTemplate(
+			ctx,
+			{
+				publisherId: template.publisherId,
+				name: `Copy of ${template.name}`.slice(0, maxNameLength),
+				html: template.html,
+				css: template.css
+			},
+			`Duplicated from “${template.name}”`,
+			user._id
+		);
+	}
+});
+
+/**
+ * Starts a promotion from a gallery template: a new promotion with its own draft, copied from
+ * the template's working copy. Later edits to either never reach the other.
+ */
+export const startPromotion = mutation({
+	args: { templateId: v.id('templates'), title: v.string() },
+	returns: v.object({ promotionId: v.id('promotions'), templateId: v.id('templates') }),
+	handler: async (ctx, { templateId, title }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		if (template.promotionId !== undefined) throw new ConvexError({ code: 'NOT_A_TEMPLATE' });
+		const name = checkText(title, maxNameLength);
+		const promotionId = await ctx.db.insert('promotions', {
+			publisherId: template.publisherId,
+			title: name,
+			createdBy: user._id,
+			status: 'active'
+		});
+		const draftId = await insertTemplate(
+			ctx,
+			{
+				publisherId: template.publisherId,
+				name,
+				html: template.html,
+				css: template.css,
+				promotionId,
+				startedFrom: template._id
+			},
+			`Started from “${template.name}”`,
+			user._id
+		);
+		return { promotionId, templateId: draftId };
+	}
+});
+
+/** Autosave: writes the working copy without adding to the history. */
+export const autosave = mutation({
+	args: {
+		templateId: v.id('templates'),
+		expectedVersion: v.number(),
+		html: v.string(),
+		css: v.string()
+	},
+	returns: saveResult,
+	handler: async (ctx, { templateId, expectedVersion, html, css }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		const { result } = await writeIfCurrent(ctx, template, user._id, expectedVersion, html, css);
+		return result;
+	}
+});
+
+/** Save: writes the working copy and records it in the history with a note. */
+export const save = mutation({
+	args: {
+		templateId: v.id('templates'),
+		expectedVersion: v.number(),
+		html: v.string(),
+		css: v.string(),
+		note: v.string()
+	},
+	returns: saveResult,
+	handler: async (ctx, { templateId, expectedVersion, html, css, note }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		const text = checkText(note, maxNoteLength);
+		const { result, written } = await writeIfCurrent(
+			ctx,
+			template,
+			user._id,
+			expectedVersion,
+			html,
+			css
+		);
+		if (written) await snapshot(ctx, written, text, user._id);
+		return result;
+	}
+});
+
+/**
+ * Restore: makes an old revision the working copy, recorded as a new revision, so nothing is
+ * lost. Refused like a save if someone wrote since `expectedVersion`.
+ */
+export const restore = mutation({
+	args: {
+		templateId: v.id('templates'),
+		revisionId: v.id('templateRevisions'),
+		expectedVersion: v.number()
+	},
+	returns: saveResult,
+	handler: async (ctx, { templateId, revisionId, expectedVersion }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		const old = await ctx.db.get(revisionId);
+		if (old === null || old.templateId !== templateId) {
+			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		const { result, written } = await writeIfCurrent(
+			ctx,
+			template,
+			user._id,
+			expectedVersion,
+			old.html,
+			old.css
+		);
+		if (written) await snapshot(ctx, written, `Restored revision ${old.number}`, user._id);
+		return result;
+	}
+});
