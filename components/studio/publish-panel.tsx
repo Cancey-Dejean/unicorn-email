@@ -34,7 +34,20 @@ import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimit
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
-import { AudienceLine, CampaignStatus, ConfirmText, TestSend, WhenChoice } from './publish-flow';
+import {
+	atLabel,
+	AudienceLine,
+	CampaignStatus,
+	ConfirmText,
+	confirmTitle,
+	defaultWhen,
+	inputsOf,
+	laterAt,
+	stoppedNote,
+	TestSend,
+	WhenChoice,
+	type When
+} from './publish-flow';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 
@@ -59,8 +72,22 @@ const refusals: Record<string, string> = {
 	CHECKS_FAILED: 'Something must be fixed first. Go back and review the checks.',
 	ALREADY_PUBLISHING: 'This promotion is already going out.',
 	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
-	INVALID: 'Check the subject and preheader, then try again.'
+	INVALID: 'Check the subject, preheader and time, then try again.',
+	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.'
 };
+
+/** Why `error` refused the publish (`publish`) or the test send (`test`), for the panel. */
+function refusalOf(error: unknown, kind: 'publish' | 'test', fallback: string) {
+	if (!(error instanceof ConvexError)) return fallback;
+	const data = error.data as { code?: string; limit?: number; retryAt?: number };
+	if (data.code === 'RATE_LIMITED' && data.retryAt) {
+		const when = atLabel(data.retryAt);
+		return kind === 'publish'
+			? `Your publisher has published ${data.limit} times in the last 24 hours. You can publish again ${when}.`
+			: `You’ve sent ${data.limit} tests in the last hour. You can send another ${when}.`;
+	}
+	return (data.code && refusals[data.code]) ?? fallback;
+}
 
 /** How many places to list under one check before "and n more". */
 const shownPlaces = 5;
@@ -143,6 +170,9 @@ export function PublishPanel({
 	// Null until edited: the panel starts from the last published subject and preheader.
 	const [subject, setSubject] = useState<string | null>(null);
 	const [preheader, setPreheader] = useState<string | null>(null);
+	const [when, setWhen] = useState<When>(defaultWhen);
+	/** Set while Reschedule is choosing a new time for this scheduled campaign. */
+	const [rescheduling, setRescheduling] = useState<Id<'campaigns'> | null>(null);
 	const [publishing, setPublishing] = useState(false);
 	const [refusal, setRefusal] = useState<string | null>(null);
 	// One key per Publish request, kept until it is answered, so retrying after a lost
@@ -154,6 +184,10 @@ export function PublishPanel({
 	const info = useQuery(api.campaigns.forDraft, { templateId });
 	const publish = useAction(api.campaigns.publish);
 	const retry = useMutation(api.campaigns.retry);
+	const pause = useMutation(api.campaigns.pause);
+	const resume = useMutation(api.campaigns.resume);
+	const cancel = useMutation(api.campaigns.cancel);
+	const reschedule = useMutation(api.campaigns.reschedule);
 	const sendTest = useAction(api.campaigns.sendTest);
 	const draft = editor.draft;
 
@@ -175,7 +209,17 @@ export function PublishPanel({
 	const preheaderText = preheader ?? info?.preheader ?? '';
 
 	const latest = info?.latest ?? null;
-	const showStatus = latest !== null && (latest.status === 'publishing' || !again);
+	// A published campaign's status gives way to Publish changes; a stopped one to the start.
+	const showStatus =
+		latest !== null &&
+		latest.status !== 'canceled' &&
+		rescheduling === null &&
+		(latest.status !== 'published' || !again);
+	/** The time Later means, or null for Now. */
+	const at = when.when === 'later' ? laterAt(when) : null;
+	/** Why Continue can't go on from the when step yet. */
+	const [whenWhy, setWhenWhy] = useState<string | null>(null);
+	const incomplete = when.when === 'later' && at === null;
 
 	const badge = !count
 		? { text: 'Checking…', variant: 'secondary' as const }
@@ -212,8 +256,7 @@ export function PublishPanel({
 			});
 			return null;
 		} catch (error) {
-			const code = error instanceof ConvexError ? (error.data as { code?: string }).code : null;
-			return (code && refusals[code]) ?? 'Couldn’t send the test. Try again.';
+			return refusalOf(error, 'test', 'Couldn’t send the test. Try again.');
 		}
 	};
 
@@ -222,21 +265,26 @@ export function PublishPanel({
 		setPublishing(true);
 		setRefusal(null);
 		try {
-			await publish({
-				templateId,
-				version: editor.version,
-				subject: subjectText,
-				preheader: preheaderText,
-				idempotencyKey: idempotencyKey.current
-			});
-			idempotencyKey.current = null;
-			setAgain(false);
+			if (rescheduling) {
+				await reschedule({ campaignId: rescheduling, scheduledFor: at ?? undefined });
+				setRescheduling(null);
+			} else {
+				await publish({
+					templateId,
+					version: editor.version,
+					subject: subjectText,
+					preheader: preheaderText,
+					idempotencyKey: idempotencyKey.current,
+					scheduledFor: at ?? undefined
+				});
+				idempotencyKey.current = null;
+				setAgain(false);
+			}
 			setStage('review');
 		} catch (error) {
-			const code = error instanceof ConvexError ? (error.data as { code?: string }).code : null;
 			// A refusal made nothing, so the next try is a new request.
-			if (code) idempotencyKey.current = null;
-			setRefusal((code && refusals[code]) ?? 'Couldn’t publish. Try again.');
+			if (error instanceof ConvexError) idempotencyKey.current = null;
+			setRefusal(refusalOf(error, 'publish', 'Couldn’t publish. Try again.'));
 		} finally {
 			setPublishing(false);
 		}
@@ -251,6 +299,7 @@ export function PublishPanel({
 				// Closing goes back to the start, which is also the way back from when and confirm.
 				setStage('review');
 				setAgain(false);
+				setRescheduling(null);
 				setRefusal(null);
 			}}
 			onOpenChangeComplete={(isOpen) => {
@@ -273,29 +322,71 @@ export function PublishPanel({
 					<div className="p-4">
 						<CampaignStatus
 							campaign={latest}
-							onPublishChanges={() => {
-								setAgain(true);
-								setStage('review');
-							}}
-							onTryAgain={async () => {
-								await retry({ campaignId: latest._id });
+							actions={{
+								publishChanges: () => {
+									setAgain(true);
+									setStage('review');
+								},
+								reschedule: () => {
+									setRescheduling(latest._id);
+									setWhen({
+										when: 'later',
+										...inputsOf(latest.scheduledFor ?? latest.startedAt)
+									});
+									setStage('when');
+								},
+								tryAgain: async () => {
+									await retry({ campaignId: latest._id });
+								},
+								pause: async () => {
+									await pause({ campaignId: latest._id });
+								},
+								resume: async () => {
+									await resume({ campaignId: latest._id });
+								},
+								cancel: async () => {
+									await cancel({ campaignId: latest._id });
+								}
 							}}
 						/>
 					</div>
 				) : stage === 'when' && info ? (
 					<div className="grid gap-4 p-4">
 						<h2 className="text-base font-semibold">When should it go out?</h2>
-						<WhenChoice />
+						<WhenChoice
+							value={when}
+							onChange={(next) => {
+								setWhen(next);
+								setWhenWhy(null);
+							}}
+						/>
 						<AudienceLine followers={info.followers} publisher={info.publisher} />
 						<div className="flex items-center justify-between gap-3">
-							<TestSend onSend={sendTestToMe} />
-							<Button onClick={() => setStage('confirm')}>Continue</Button>
+							{/* A reschedule sends what was frozen when it was scheduled, not the draft. */}
+							{rescheduling ? <span /> : <TestSend onSend={sendTestToMe} />}
+							<Button
+								disabled={incomplete}
+								aria-describedby={whenWhy ? 'publish-when-why' : undefined}
+								onClick={() => {
+									// The server refuses a time this soon too; say so before confirming.
+									if (at !== null && at < Date.now() + 60_000) {
+										setWhenWhy('Choose a time at least a minute from now.');
+									} else setStage('confirm');
+								}}
+							>
+								Continue
+							</Button>
 						</div>
+						{whenWhy ? (
+							<p id="publish-when-why" role="alert" className="text-xs text-destructive">
+								{whenWhy}
+							</p>
+						) : null}
 					</div>
 				) : stage === 'confirm' && info ? (
 					<div className="grid gap-4 p-4">
-						<h2 className="text-base font-semibold">Publish now?</h2>
-						<ConfirmText followers={info.followers} />
+						<h2 className="text-base font-semibold">{confirmTitle(at)}</h2>
+						<ConfirmText followers={info.followers} at={at} />
 						{refusal ? (
 							<p role="alert" className="text-sm text-destructive">
 								{refusal}
@@ -313,7 +404,13 @@ export function PublishPanel({
 								Back
 							</Button>
 							<Button disabled={publishing} onClick={() => void confirm()}>
-								{publishing ? 'Publishing…' : 'Publish now'}
+								{at === null
+									? publishing
+										? 'Publishing…'
+										: 'Publish now'
+									: publishing
+										? 'Scheduling…'
+										: 'Schedule'}
 							</Button>
 						</div>
 					</div>
@@ -321,6 +418,9 @@ export function PublishPanel({
 					<>
 						<div className="grid gap-4 p-4">
 							<h2 className="text-base font-semibold">Publish this promotion</h2>
+							{latest?.status === 'canceled' ? (
+								<p className="text-sm text-muted-foreground">{stoppedNote(latest)}</p>
+							) : null}
 							{info ? (
 								<>
 									<div className="grid gap-1.5">

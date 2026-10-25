@@ -3,13 +3,15 @@
 // The publishing steps of the Publish panel, from the chosen design (08, option 3: stay in the
 // editor): when, confirm, and the campaign's status, with the design's wording. The audience is
 // only ever a total. A test send goes to the designer's own inbox only (issue 50); a failed
-// send (issue 49) offers Try again, which resumes it. Scheduling (Later) and Pause come with 51.
+// send (issue 49) offers Try again, which resumes it; scheduling, pause and stop are issue 51.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { CheckIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { formatCount } from '@/lib/studio';
@@ -20,6 +22,55 @@ export type Publishing = NonNullable<FunctionReturnType<typeof api.campaigns.for
 export type Campaign = NonNullable<Publishing['latest']>;
 
 const followersOf = (n: number) => `${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
+
+const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
+const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
+
+/** "Oct 14 at 9:30 AM", or "today at…" and "tomorrow at…" when it is. */
+export function atLabel(at: number) {
+	const day = new Date(at).toDateString();
+	const today = new Date();
+	const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+	const date =
+		day === today.toDateString()
+			? 'today'
+			: day === tomorrow.toDateString()
+				? 'tomorrow'
+				: dateFormat.format(at);
+	return `${date} at ${timeFormat.format(at)}`;
+}
+
+/** The reader's time zone by name, such as "Eastern Time". */
+const timeZoneName =
+	new Intl.DateTimeFormat('en', { timeZoneName: 'longGeneric' })
+		.formatToParts(new Date())
+		.find((part) => part.type === 'timeZoneName')?.value ?? 'local time';
+
+/** `yyyy-mm-dd` and `hh:mm` of a time, in the reader's zone, for date and time inputs. */
+export function inputsOf(at: number) {
+	const d = new Date(at);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return {
+		date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+		time: `${pad(d.getHours())}:${pad(d.getMinutes())}`
+	};
+}
+
+/** Now or Later, with the date and time when Later is chosen. */
+export type When = { when: 'now' | 'later'; date: string; time: string };
+
+/** The time Later means, or null when the date or time isn't complete. */
+export function laterAt({ date, time }: When) {
+	const at = Date.parse(`${date}T${time}`);
+	return Number.isNaN(at) ? null : at;
+}
+
+/** Tomorrow at 9:00 AM, where Later starts. */
+export function defaultWhen(): When {
+	const now = new Date();
+	const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9).getTime();
+	return { when: 'now', ...inputsOf(at) };
+}
 
 /** The audience, as one total, counted again when it goes out. */
 export function AudienceLine({ followers, publisher }: { followers: number; publisher: string }) {
@@ -37,12 +88,13 @@ export function AudienceLine({ followers, publisher }: { followers: number; publ
 	);
 }
 
-/** Now, or Later once scheduling exists (issue 51). */
-export function WhenChoice() {
-	const choices = [
-		{ value: 'now', title: 'Now', hint: 'Starts as soon as you confirm', disabled: false },
-		{ value: 'later', title: 'Later', hint: 'Pick a date and time', disabled: true }
-	];
+const choices = [
+	{ value: 'now', title: 'Now', hint: 'Starts as soon as you confirm' },
+	{ value: 'later', title: 'Later', hint: 'Pick a date and time' }
+] as const;
+
+/** Now or later, as two plain choices; the date and time appear only when they are needed. */
+export function WhenChoice({ value, onChange }: { value: When; onChange: (next: When) => void }) {
 	return (
 		<fieldset className="grid gap-3">
 			<legend className="sr-only">When to publish</legend>
@@ -51,9 +103,8 @@ export function WhenChoice() {
 					<label
 						key={choice.value}
 						className={cn(
-							'rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring',
-							choice.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-							choice.value === 'now' && 'border-primary bg-accent/50'
+							'cursor-pointer rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring',
+							value.when === choice.value && 'border-primary bg-accent/50'
 						)}
 					>
 						<input
@@ -61,18 +112,39 @@ export function WhenChoice() {
 							name="publish-when"
 							className="sr-only"
 							value={choice.value}
-							defaultChecked={choice.value === 'now'}
-							disabled={choice.disabled}
-							aria-describedby={choice.disabled ? 'publish-later-why' : undefined}
+							checked={value.when === choice.value}
+							onChange={() => onChange({ ...value, when: choice.value })}
 						/>
 						<span className="block font-medium">{choice.title}</span>
 						<span className="block text-muted-foreground">{choice.hint}</span>
 					</label>
 				))}
 			</div>
-			<p id="publish-later-why" className="text-xs text-muted-foreground">
-				Scheduling for later comes next.
-			</p>
+			{value.when === 'later' ? (
+				<>
+					<div className="grid grid-cols-2 gap-2">
+						<div className="grid gap-1.5">
+							<Label htmlFor="publish-date">Date</Label>
+							<Input
+								id="publish-date"
+								type="date"
+								value={value.date}
+								onChange={(event) => onChange({ ...value, date: event.target.value })}
+							/>
+						</div>
+						<div className="grid gap-1.5">
+							<Label htmlFor="publish-time">Time</Label>
+							<Input
+								id="publish-time"
+								type="time"
+								value={value.time}
+								onChange={(event) => onChange({ ...value, time: event.target.value })}
+							/>
+						</div>
+					</div>
+					<p className="text-xs text-muted-foreground">Your time zone, {timeZoneName}.</p>
+				</>
+			) : null}
 		</fieldset>
 	);
 }
@@ -115,28 +187,39 @@ export function TestSend({ onSend }: { onSend: () => Promise<string | null> }) {
 	);
 }
 
-/** States plainly what cannot be undone. */
-export function ConfirmText({ followers }: { followers: number }) {
+/** The confirm step's title, which names the action. */
+export const confirmTitle = (at: number | null) =>
+	at === null ? 'Publish now?' : `Schedule for ${atLabel(at)}?`;
+
+/** States plainly what cannot be undone. `at` is the time chosen with Later, or null for now. */
+export function ConfirmText({ followers, at }: { followers: number; at: number | null }) {
+	const total = <span className="font-medium tabular-nums">{followersOf(followers)}</span>;
 	return (
 		<div>
 			<p className="text-sm">
-				This starts delivering straight away to{' '}
-				<span className="font-medium tabular-nums">{followersOf(followers)}</span>.
+				{at === null ? (
+					<>This starts delivering straight away to {total}.</>
+				) : (
+					<>
+						This goes out {atLabel(at)} to everyone following then, about {total}.
+					</>
+				)}
 			</p>
 			<p className="mt-2 text-sm text-muted-foreground">
-				A copy that has been delivered cannot be changed or taken back. You can pause the rest while
-				it is still going out.
+				{at === null
+					? 'A copy that has been delivered cannot be changed or taken back. You can pause the rest while it is still going out.'
+					: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
 			</p>
 		</div>
 	);
 }
 
-const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
-const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
-
+/** "Oct 14 at 10:31 AM", as "today…" when it is. */
 function finished(at: number) {
-	const day = new Date(at).toDateString() === new Date().toDateString();
-	return `${day ? 'today' : `on ${dateFormat.format(at)}`} at ${timeFormat.format(at)}`;
+	const today = new Date(at).toDateString() === new Date().toDateString();
+	return today
+		? `today at ${timeFormat.format(at)}`
+		: `on ${dateFormat.format(at)} at ${timeFormat.format(at)}`;
 }
 
 /** "x of y delivered". More can follow than were counted at the start. */
@@ -145,20 +228,72 @@ function deliveredOf(campaign: Campaign) {
 	return { total, text: `${formatCount(campaign.delivered)} of ${formatCount(total)} delivered` };
 }
 
-/** What happened after publishing, with the one action that matters. */
+/** The status card's actions. Each resolves once done, and rejects when it was refused. */
+export type CampaignActions = {
+	/** Starts the panel over to publish the changed draft as the next revision. */
+	publishChanges: () => void;
+	/** Opens the when step to pick a new time for a scheduled campaign. */
+	reschedule: () => void;
+	tryAgain: () => Promise<void>;
+	pause: () => Promise<void>;
+	resume: () => Promise<void>;
+	/** Cancel schedule, or Stop for good. */
+	cancel: () => Promise<void>;
+};
+
+/** One button of the status card, with its own busy state. */
+function ActionButton({
+	label,
+	busyLabel,
+	variant,
+	run
+}: {
+	label: string;
+	busyLabel: string;
+	variant?: 'default' | 'ghost';
+	run: () => Promise<void> | void;
+}) {
+	const [busy, setBusy] = useState(false);
+	const [refused, setRefused] = useState(false);
+	return (
+		<>
+			<Button
+				variant={variant}
+				disabled={busy}
+				onClick={() => {
+					setBusy(true);
+					setRefused(false);
+					void Promise.resolve(run())
+						.catch(() => setRefused(true))
+						.finally(() => setBusy(false));
+				}}
+			>
+				{busy ? busyLabel : label}
+			</Button>
+			{refused ? (
+				<p role="alert" className="basis-full text-sm text-destructive">
+					That didn’t work. Close the panel, open it again and try once more.
+				</p>
+			) : null}
+		</>
+	);
+}
+
+const backToPromotions = (
+	<Link href="/studio/promotions" className={buttonVariants({ variant: 'ghost' })}>
+		Back to promotions
+	</Link>
+);
+
+/** What happened after publishing, with the one action that matters. Never for a cancelled one. */
 export function CampaignStatus({
 	campaign,
-	onPublishChanges,
-	onTryAgain
+	actions
 }: {
 	campaign: Campaign;
-	/** Starts the panel over to publish the changed draft as the next revision. */
-	onPublishChanges: () => void;
-	/** Resumes a failed campaign where it stopped. Rejects when it can't. */
-	onTryAgain: () => Promise<void>;
+	actions: CampaignActions;
 }) {
-	const [trying, setTrying] = useState(false);
-	const [refused, setRefused] = useState(false);
+	if (campaign.status === 'canceled') return null;
 	const { total, text } = deliveredOf(campaign);
 	const percent = total ? Math.round((campaign.delivered / total) * 100) : 100;
 
@@ -177,77 +312,105 @@ export function CampaignStatus({
 					Something went wrong while it was going out. Trying again sends it only to those who
 					haven’t got it yet.
 				</p>
-				{refused ? (
-					<p className="mt-2 text-sm text-destructive">Couldn’t try again. Try once more.</p>
-				) : null}
 				<div className="mt-4 flex flex-wrap gap-2">
-					<Button
-						disabled={trying}
-						onClick={() => {
-							setTrying(true);
-							setRefused(false);
-							onTryAgain()
-								.catch(() => setRefused(true))
-								.finally(() => setTrying(false));
-						}}
-					>
-						{trying ? 'Trying again…' : 'Try again'}
-					</Button>
-					<Link href="/studio/promotions" className={buttonVariants({ variant: 'ghost' })}>
-						Back to promotions
-					</Link>
+					<ActionButton label="Try again" busyLabel="Trying again…" run={actions.tryAgain} />
+					{backToPromotions}
 				</div>
 			</div>
 		);
 	}
 
-	const copy =
-		campaign.status === 'publishing'
-			? {
-					title: `Publishing to ${followersOf(campaign.audience)}`,
-					text: 'You can leave this page. Publishing carries on without you.'
-				}
-			: {
-					title: `Published to ${followersOf(campaign.audience)}`,
-					text: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
-				};
+	const copy = {
+		scheduled: {
+			title: `Scheduled for ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`,
+			text: 'Nothing has gone out yet. You can change or cancel it until it starts.'
+		},
+		publishing: {
+			title: `Publishing to ${followersOf(campaign.audience)}`,
+			text: 'You can leave this page. Publishing carries on without you.'
+		},
+		paused: {
+			title: 'Paused',
+			text: 'Followers who already have it keep it. Resume to deliver to the rest, or leave it here.'
+		},
+		published: {
+			title: `Published to ${followersOf(campaign.audience)}`,
+			text: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
+		}
+	}[campaign.status];
+
 	return (
 		<output className="block">
 			<StatusBadge status={campaign.status} />
 			<h2 className="mt-2 font-semibold">{copy.title}</h2>
-			<progress
-				className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
-				aria-label="Delivered"
-				value={percent}
-				max={100}
-			/>
-			<p className="mt-1.5 text-sm tabular-nums">{text}</p>
-			<p className="mt-2 text-sm text-muted-foreground">{copy.text}</p>
-			{campaign.status === 'published' ? (
-				<div className="mt-4 flex flex-wrap gap-2">
-					{campaign.draftChanged ? (
-						<Button onClick={onPublishChanges}>Publish changes</Button>
-					) : null}
-					<Link href="/studio/promotions" className={buttonVariants({ variant: 'ghost' })}>
-						Back to promotions
-					</Link>
-				</div>
+			{campaign.status !== 'scheduled' ? (
+				<>
+					<progress
+						className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
+						aria-label="Delivered"
+						value={percent}
+						max={100}
+					/>
+					<p className="mt-1.5 text-sm tabular-nums">{text}</p>
+				</>
 			) : null}
+			<p className="mt-2 text-sm text-muted-foreground">{copy.text}</p>
+			<div className="mt-4 flex flex-wrap gap-2">
+				{campaign.status === 'scheduled' ? (
+					<>
+						<Button onClick={actions.reschedule}>Reschedule</Button>
+						<ActionButton
+							variant="ghost"
+							label="Cancel schedule"
+							busyLabel="Cancelling…"
+							run={actions.cancel}
+						/>
+					</>
+				) : campaign.status === 'publishing' ? (
+					<ActionButton label="Pause" busyLabel="Pausing…" run={actions.pause} />
+				) : campaign.status === 'paused' ? (
+					<>
+						<ActionButton label="Resume" busyLabel="Resuming…" run={actions.resume} />
+						<ActionButton
+							variant="ghost"
+							label="Stop for good"
+							busyLabel="Stopping…"
+							run={actions.cancel}
+						/>
+					</>
+				) : (
+					<>
+						{campaign.draftChanged ? (
+							<Button onClick={actions.publishChanges}>Publish changes</Button>
+						) : null}
+						{backToPromotions}
+					</>
+				)}
+			</div>
 		</output>
 	);
+}
+
+/** After a cancelled schedule or a stop, the one line above the panel's start. */
+export function stoppedNote(campaign: Campaign) {
+	return campaign.delivered
+		? `Stopped after ${formatCount(campaign.delivered)} of ${formatCount(deliveredOf(campaign).total)} were delivered.`
+		: 'The scheduled send was cancelled.';
 }
 
 /** With the panel closed, one quiet line under the bar keeps the status in view. */
 export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> }) {
 	const campaign = useQuery(api.campaigns.forDraft, { templateId })?.latest;
-	if (!campaign) return null;
+	if (!campaign || campaign.status === 'canceled') return null;
 	return (
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
 			<StatusBadge status={campaign.status} className="bg-background" />
 			<span className="text-muted-foreground tabular-nums">
-				{campaign.status === 'failed' && !campaign.delivered
-					? 'Nothing was delivered'
-					: deliveredOf(campaign).text}
+				{campaign.status === 'scheduled'
+					? `Goes out ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`
+					: campaign.status === 'failed' && !campaign.delivered
+						? 'Nothing was delivered'
+						: deliveredOf(campaign).text}
 			</span>
 		</output>
 	);

@@ -11,13 +11,24 @@ const campaign: Campaign = {
 	revisionNumber: 1,
 	draftChanged: false,
 	startedAt,
+	scheduledFor: undefined,
 	finishedAt: undefined
 };
 
 const meta = {
 	title: 'Studio/CampaignStatus',
 	component: CampaignStatus,
-	args: { campaign, onPublishChanges: () => {}, onTryAgain: async () => {} },
+	args: {
+		campaign,
+		actions: {
+			publishChanges: () => {},
+			reschedule: () => {},
+			tryAgain: async () => {},
+			pause: async () => {},
+			resume: async () => {},
+			cancel: async () => {}
+		}
+	},
 	decorators: [
 		(Story) => (
 			<div className="w-96 rounded-lg border p-4">
@@ -56,4 +67,14 @@ export const Failed: Story = {
 
 export const FailedBeforeAnyDelivery: Story = {
 	args: { campaign: { ...campaign, status: 'failed', delivered: 0 } }
+};
+
+export const Scheduled: Story = {
+	args: {
+		campaign: { ...campaign, status: 'scheduled', delivered: 0, scheduledFor: startedAt + 864e5 }
+	}
+};
+
+export const Paused: Story = {
+	args: { campaign: { ...campaign, status: 'paused', delivered: 6100 } }
 };
