@@ -1,0 +1,59 @@
+'use client';
+
+// The empty inbox from the chosen states design (05): the message, then up to four publishers
+// to follow, each through the consent dialog. A followed publisher leaves the list.
+import { useQuery } from 'convex/react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { api } from '@/convex/_generated/api';
+import { FollowDialog, type FollowablePublisher } from './follow-dialog';
+import { PublisherAvatar } from './publisher-avatar';
+import { emptyInbox, StateMessage } from './states';
+
+export function EmptyInbox() {
+	const suggestions = useQuery(api.subscriptions.suggested, { limit: 4 });
+	const [confirming, setConfirming] = useState<FollowablePublisher | null>(null);
+
+	return (
+		<>
+			<StateMessage
+				words={emptyInbox}
+				className="mx-auto h-auto max-w-xl"
+				contentClassName="max-w-none"
+			>
+				{suggestions?.length ? (
+					<div className="w-full text-start">
+						<h3 className="text-sm font-medium">Suggested for you</h3>
+						<ul className="mt-2 divide-y rounded-lg border">
+							{suggestions.map((publisher) => (
+								<li key={publisher._id} className="flex items-center gap-3 p-3 text-sm">
+									<PublisherAvatar name={publisher.name} className="size-9" />
+									<div className="min-w-0 flex-1">
+										<p className="truncate font-medium">{publisher.name}</p>
+										<p className="truncate text-muted-foreground">
+											{[publisher.category, publisher.cadence].filter(Boolean).join(' · ')}
+										</p>
+									</div>
+									<Button
+										variant="outline"
+										size="sm"
+										aria-label={`Follow ${publisher.name}`}
+										onClick={() => setConfirming(publisher)}
+									>
+										Follow
+									</Button>
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
+				{/* "See all publishers in Discover" joins this list with Discover (issue 135). */}
+			</StateMessage>
+			<FollowDialog
+				publisher={confirming}
+				source="onboarding"
+				onClose={() => setConfirming(null)}
+			/>
+		</>
+	);
+}

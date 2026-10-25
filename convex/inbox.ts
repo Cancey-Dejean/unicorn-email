@@ -1,8 +1,12 @@
-import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+	type OrderedQuery
+} from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
-import type { Doc, Id } from './_generated/dataModel';
+import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { requireUser } from './lib/auth';
+import { getUser, requireIdentity, requireUser } from './lib/auth';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
 // a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
@@ -15,6 +19,11 @@ export const folder = v.union(
 	v.literal('favorites'),
 	v.literal('archive')
 );
+type Folder = Infer<typeof folder>;
+
+/** An empty page, for a caller with nothing to list. */
+const noPage = { page: [], isDone: true, continueCursor: '' };
+
 /** A delivery as a list row shows it. */
 const row = v.object({
 	_id: v.id('inboxDeliveries'),
@@ -42,22 +51,78 @@ function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
 	};
 }
 
-/** The caller's delivery, or null when it is someone else's, hidden or doesn't exist. */
+/**
+ * The caller's delivery, or null when it is someone else's, hidden or doesn't exist. Takes any
+ * string, as the reader's comes from the URL: one that isn't a delivery ID is simply not found.
+ */
 async function ownDelivery(
 	ctx: QueryCtx,
 	subscriberId: Id<'users'>,
-	deliveryId: Id<'inboxDeliveries'>
+	deliveryId: string
 ): Promise<Doc<'inboxDeliveries'> | null> {
-	const delivery = await ctx.db.get(deliveryId);
+	const id = ctx.db.normalizeId('inboxDeliveries', deliveryId);
+	const delivery = id && (await ctx.db.get(id));
 	if (delivery === null || delivery.subscriberId !== subscriberId || delivery.hidden) return null;
 	return delivery;
 }
 
 /**
- * One page of a folder, newest first, optionally from one publisher only. Each folder reads
- * its own index. With a publisher, Inbox and Archive read the publisher index, Unread filters
- * within it, and Favorites filters the caller's favorites by publisher.
+ * The caller's deliveries in a folder, newest first, optionally from one publisher only. Each
+ * folder reads its own index. With a publisher, Inbox and Archive read the publisher index,
+ * Unread filters within it, and Favorites filters the caller's favorites by publisher.
  */
+function inFolder(
+	ctx: QueryCtx,
+	subscriberId: Id<'users'>,
+	folder: Folder,
+	publisherId: Id<'publishers'> | undefined
+): OrderedQuery<DataModel['inboxDeliveries']> {
+	const deliveries = ctx.db.query('inboxDeliveries');
+	const archived = folder === 'archive';
+
+	if (folder === 'favorites') {
+		// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
+		// favorites to keep them newest first.
+		const favorites = deliveries
+			.withIndex('by_subscriber_favorite', (q) =>
+				q.eq('subscriberId', subscriberId).eq('hidden', false).eq('favorite', true)
+			)
+			.order('desc');
+		if (publisherId === undefined) return favorites;
+		return favorites.filter((q) => q.eq(q.field('publisherId'), publisherId));
+	}
+	if (publisherId !== undefined) {
+		const fromPublisher = deliveries
+			.withIndex('by_subscriber_publisher', (q) =>
+				q
+					.eq('subscriberId', subscriberId)
+					.eq('publisherId', publisherId)
+					.eq('hidden', false)
+					.eq('archived', archived)
+			)
+			.order('desc');
+		if (folder !== 'unread') return fromPublisher;
+		return fromPublisher.filter((q) => q.eq(q.field('read'), false));
+	}
+	if (folder === 'unread') {
+		return deliveries
+			.withIndex('by_subscriber_unread', (q) =>
+				q
+					.eq('subscriberId', subscriberId)
+					.eq('hidden', false)
+					.eq('archived', false)
+					.eq('read', false)
+			)
+			.order('desc');
+	}
+	return deliveries
+		.withIndex('by_subscriber_archived', (q) =>
+			q.eq('subscriberId', subscriberId).eq('hidden', false).eq('archived', archived)
+		)
+		.order('desc');
+}
+
+/** One page of a folder, newest first, optionally from one publisher only. */
 export const list = query({
 	args: {
 		folder,
@@ -66,49 +131,89 @@ export const list = query({
 	},
 	returns: paginationResultValidator(row),
 	handler: async (ctx, { folder, publisherId, paginationOpts }) => {
-		const user = await requireUser(ctx);
-		const deliveries = ctx.db.query('inboxDeliveries');
-		const archived = folder === 'archive';
-
-		let ordered;
-		if (folder === 'favorites') {
-			// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
-			// favorites to keep them newest first.
-			ordered = deliveries
-				.withIndex('by_subscriber_favorite', (q) =>
-					q.eq('subscriberId', user._id).eq('hidden', false).eq('favorite', true)
-				)
-				.order('desc');
-			if (publisherId !== undefined) {
-				ordered = ordered.filter((q) => q.eq(q.field('publisherId'), publisherId));
-			}
-		} else if (publisherId !== undefined) {
-			ordered = deliveries
-				.withIndex('by_subscriber_publisher', (q) =>
-					q
-						.eq('subscriberId', user._id)
-						.eq('publisherId', publisherId)
-						.eq('hidden', false)
-						.eq('archived', archived)
-				)
-				.order('desc');
-			if (folder === 'unread') ordered = ordered.filter((q) => q.eq(q.field('read'), false));
-		} else if (folder === 'unread') {
-			ordered = deliveries
-				.withIndex('by_subscriber_unread', (q) =>
-					q.eq('subscriberId', user._id).eq('hidden', false).eq('archived', false).eq('read', false)
-				)
-				.order('desc');
-		} else {
-			ordered = deliveries
-				.withIndex('by_subscriber_archived', (q) =>
-					q.eq('subscriberId', user._id).eq('hidden', false).eq('archived', archived)
-				)
-				.order('desc');
-		}
-
-		const page = await ordered.paginate(paginationOpts);
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return noPage;
+		const page = await inFolder(ctx, user._id, folder, publisherId).paginate(paginationOpts);
 		return { ...page, page: page.page.map(toRow) };
+	}
+});
+
+/**
+ * How many of the caller's deliveries each folder holds, for the folder tabs. Reads every
+ * delivery the caller can see once; fine at inbox sizes, revisit with the scale work (Phase 12).
+ */
+export const counts = query({
+	args: {},
+	returns: v.object({
+		inbox: v.number(),
+		unread: v.number(),
+		favorites: v.number(),
+		archive: v.number()
+	}),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return { inbox: 0, unread: 0, favorites: 0, archive: 0 };
+		const visible = await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_subscriber_archived', (q) =>
+				q.eq('subscriberId', user._id).eq('hidden', false)
+			)
+			.collect();
+		const count = (keep: (d: Doc<'inboxDeliveries'>) => boolean) => visible.filter(keep).length;
+		return {
+			inbox: count((d) => !d.archived),
+			unread: count((d) => !d.archived && !d.read),
+			favorites: count((d) => d.favorite),
+			archive: count((d) => d.archived)
+		};
+	}
+});
+
+/**
+ * Where a delivery sits in a folder, for the reader's "3 of 8" and previous / next. A delivery
+ * that has just left the folder (Unread, once opening marks it read) keeps the place it had, so
+ * paging carries on from it. Null when the delivery isn't the caller's to read.
+ */
+export const neighbors = query({
+	args: {
+		deliveryId: v.string(),
+		folder,
+		publisherId: v.optional(v.id('publishers'))
+	},
+	returns: v.union(
+		v.null(),
+		v.object({
+			position: v.number(),
+			total: v.number(),
+			previousId: v.union(v.id('inboxDeliveries'), v.null()),
+			nextId: v.union(v.id('inboxDeliveries'), v.null())
+		})
+	),
+	handler: async (ctx, { deliveryId, folder, publisherId }) => {
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return null;
+		const current = await ownDelivery(ctx, user._id, deliveryId);
+		if (current === null) return null;
+		const items = await inFolder(ctx, user._id, folder, publisherId).collect();
+		let index = items.findIndex((d) => d._id === current._id);
+		const missing = index === -1;
+		if (missing) {
+			// Newest first, so its place is before the first older delivery.
+			index = items.findIndex((d) => d.receivedAt < current.receivedAt);
+			if (index === -1) index = items.length;
+		}
+		return {
+			position: index + 1,
+			total: items.length + (missing ? 1 : 0),
+			previousId: items[index - 1]?._id ?? null,
+			nextId: items[missing ? index : index + 1]?._id ?? null
+		};
 	}
 });
 
@@ -122,7 +227,10 @@ export const search = query({
 	},
 	returns: paginationResultValidator(row),
 	handler: async (ctx, { text, folder, publisherId, paginationOpts }) => {
-		const user = await requireUser(ctx);
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return noPage;
 		const page = await ctx.db
 			.query('inboxDeliveries')
 			.withSearchIndex('search_title_publisher', (q) => {
@@ -142,7 +250,7 @@ export const search = query({
  * ones the delivery was sent with. Null when the delivery isn't the caller's to read.
  */
 export const get = query({
-	args: { deliveryId: v.id('inboxDeliveries') },
+	args: { deliveryId: v.string() },
 	returns: v.union(
 		v.null(),
 		v.object({
@@ -154,7 +262,10 @@ export const get = query({
 		})
 	),
 	handler: async (ctx, { deliveryId }) => {
-		const user = await requireUser(ctx);
+		await requireIdentity(ctx);
+		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
+		const user = await getUser(ctx);
+		if (user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null) return null;
 		const revision = await ctx.db.get(delivery.revisionId);
