@@ -1,7 +1,23 @@
-// Studio URLs (issue 42).
+// Studio URLs and shared types (issues 42 and 140).
+import type { FunctionReturnType } from 'convex/server';
+import type { api } from '@/convex/_generated/api';
 
 /** The editor for a template or a promotion's draft. */
 export const editorHref = (templateId: string) => `/studio/templates/${templateId}`;
 
-/** Where the editor's Back goes until the studio lists exist. */
+/** The studio dashboard, where the editor's Back goes. */
 export const studioHref = '/studio';
+
+/** The studio's three lists, in the order the header shows them. */
+export const studioSurfaces = [
+	{ title: 'Dashboard', href: '/studio' },
+	{ title: 'Promotions', href: '/studio/promotions' },
+	{ title: 'Templates', href: '/studio/templates' }
+] as const;
+
+export type StudioPromotion = FunctionReturnType<typeof api.studio.promotions>[number];
+export type PublicationStatus = StudioPromotion['status'];
+export type GalleryTemplate = FunctionReturnType<typeof api.templates.gallery>[number];
+
+/** "1,284". */
+export const formatCount = (n: number) => n.toLocaleString('en-US');

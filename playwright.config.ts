@@ -10,8 +10,8 @@ try {
 const port = 5180;
 
 /**
- * Smoke tests (issue 35). `signed-out` needs only the app. `personas`, `inbox` (issue 38) and
- * `publishers` (issue 135) sign in as the people `vp run seed` creates, so they need real Clerk
+ * Smoke tests (issue 35). `signed-out` needs only the app. `personas`, `inbox` (issue 38),
+ * `publishers` (issue 135) and `studio` (issues 42 and 140) sign in as the people `vp run seed` creates, so they need real Clerk
  * development keys and a seeded Convex deployment.
  */
 export default defineConfig({
@@ -41,6 +41,12 @@ export default defineConfig({
 		{
 			name: 'publishers',
 			testMatch: 'publishers.spec.ts',
+			dependencies: ['clerk-setup'],
+			use: devices['Desktop Chrome']
+		},
+		{
+			name: 'studio',
+			testMatch: 'studio.spec.ts',
 			dependencies: ['clerk-setup'],
 			use: devices['Desktop Chrome']
 		}
