@@ -191,13 +191,18 @@ export default defineSchema({
 		promotionId: v.id('promotions'),
 		/** Copied from the promotion, so tenant checks need no extra read. */
 		publisherId: v.id('publishers'),
-		/** 1, 2, 3… per promotion: see `promotions.publishRevision`. */
+		/** 1, 2, 3… per promotion: see `promotions.publishRevision`. 0 for a test send. */
 		number: v.number(),
 		title: v.string(),
 		preheader: v.string(),
 		artifactId: v.id('renderArtifacts'),
 		publishedBy: v.id('users'),
-		publishedAt: v.number()
+		publishedAt: v.number(),
+		/**
+		 * A test send's frozen copy (issue 50), delivered only to the member who sent it. Never a
+		 * promotion's current revision, and never part of a campaign.
+		 */
+		test: v.optional(v.literal(true))
 	}).index('by_promotion_number', ['promotionId', 'number']),
 
 	/**
@@ -295,12 +300,14 @@ export default defineSchema({
 	/**
 	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown
 	 * is always this row's `revisionId`, never one the client supplies. Title, preheader and
-	 * publisher name are copied in at delivery, for list rows and search.
+	 * publisher name are copied in at delivery, for list rows and search. A test send (issue 50)
+	 * has no campaign, so it is in no campaign's counts, and is labelled Test in the inbox.
 	 */
 	inboxDeliveries: defineTable({
 		subscriberId: v.id('users'),
 		publisherId: v.id('publishers'),
-		campaignId: v.id('campaigns'),
+		/** The campaign that sent it. None for a test send. */
+		campaignId: v.optional(v.id('campaigns')),
 		promotionId: v.id('promotions'),
 		revisionId: v.id('publicationRevisions'),
 		receivedAt: v.number(),
@@ -313,7 +320,9 @@ export default defineSchema({
 		favorite: v.boolean(),
 		archived: v.boolean(),
 		/** Hidden by the subscriber: in no folder, but the record stays. */
-		hidden: v.boolean()
+		hidden: v.boolean(),
+		/** A test send to the member who made it. */
+		test: v.optional(v.literal(true))
 	})
 		.index('by_subscriber_received', ['subscriberId', 'receivedAt'])
 		// One delivery per campaign and subscriber: see `deliveries.deliver`.

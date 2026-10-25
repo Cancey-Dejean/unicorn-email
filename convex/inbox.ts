@@ -34,7 +34,9 @@ const row = v.object({
 	receivedAt: v.number(),
 	read: v.boolean(),
 	favorite: v.boolean(),
-	archived: v.boolean()
+	archived: v.boolean(),
+	/** A test send from the caller's own publisher (issue 50). */
+	test: v.boolean()
 });
 
 function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
@@ -47,7 +49,8 @@ function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
 		receivedAt: d.receivedAt,
 		read: d.read,
 		favorite: d.favorite,
-		archived: d.archived
+		archived: d.archived,
+		test: d.test === true
 	};
 }
 

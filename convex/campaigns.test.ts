@@ -464,6 +464,135 @@ describe('fan-out', () => {
 	});
 });
 
+const testArgs = (templateId: Id<'templates'>, version = 1) => {
+	const { idempotencyKey: _, ...args } = publishArgs(templateId, version);
+	return args;
+};
+
+const inboxOf = (who: ReturnType<Fixture['as']>) =>
+	who.query(api.inbox.list, { folder: 'inbox', paginationOpts: { numItems: 50, cursor: null } });
+
+describe('test send', () => {
+	test('goes to the sender only, flagged, with no campaign and no published revision', async () => {
+		const { t, as, designer, templateId, promotionId, subscribers } = await seed();
+		const deliveryId = await designer.action(api.campaigns.sendTest, testArgs(templateId));
+		await fanOut(t);
+
+		const sent = await t.run(async (ctx) => {
+			const delivery = (await ctx.db.get(deliveryId))!;
+			return {
+				delivery,
+				revision: (await ctx.db.get(delivery.revisionId))!,
+				promotion: (await ctx.db.get(promotionId))!,
+				designer: (await ctx.db
+					.query('users')
+					.withIndex('by_clerk_id', (q) => q.eq('clerkId', 'designer'))
+					.unique())!
+			};
+		});
+		expect(sent.delivery).toMatchObject({
+			subscriberId: sent.designer._id,
+			test: true,
+			title: 'The autumn table'
+		});
+		expect(sent.delivery.campaignId).toBeUndefined();
+		expect(sent.revision).toMatchObject({ number: 0, test: true });
+		expect(sent.promotion.currentRevisionId).toBeUndefined();
+		expect(await counts(t)).toEqual({ campaigns: 0, revisions: 1, deliveries: 1 });
+		expect((await inboxOf(designer)).page).toMatchObject([{ _id: deliveryId, test: true }]);
+		for (const subscriber of subscribers.keys()) {
+			expect((await inboxOf(as(`subscriber-${subscriber}`))).page).toEqual([]);
+		}
+		// The draft can still be published, as revision 1.
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect((await t.run((ctx) => ctx.db.get(promotionId)))!.currentRevisionId).not.toBeUndefined();
+		expect(
+			await t.run(async (ctx) =>
+				(await ctx.db.query('publicationRevisions').collect())
+					.map((r) => r.number)
+					.sort((a, b) => a - b)
+			)
+		).toEqual([0, 1]);
+	});
+
+	test('is in no campaign or studio count, even when the sender also follows', async () => {
+		const { t, designer, alderOak, templateId } = await seed();
+		await t.run(async (ctx) => {
+			const me = (await ctx.db
+				.query('users')
+				.withIndex('by_clerk_id', (q) => q.eq('clerkId', 'designer'))
+				.unique())!;
+			await ctx.db.insert('subscriptions', {
+				subscriberId: me._id,
+				publisherId: alderOak,
+				consentedAt: 0,
+				source: 'seed'
+			});
+		});
+		await designer.action(api.campaigns.sendTest, testArgs(templateId));
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+
+		// Two followers and the sender: three real deliveries, and the sender's test besides.
+		expect((await state(t, campaignId)).campaign).toMatchObject({ audience: 3, delivered: 3 });
+		expect(
+			(await designer.query(api.studio.promotions, { publisherId: alderOak }))[0]
+		).toMatchObject({ delivered: 3 });
+		expect(new Set((await inboxOf(designer)).page.map((row) => row.test))).toEqual(
+			new Set([false, true])
+		);
+	});
+
+	test('is refused as publishing is', async () => {
+		const { t, as, designer, galleryId, templateId } = await seed();
+		expect(
+			await errorCode(as('other-designer').action(api.campaigns.sendTest, testArgs(templateId)))
+		).toBe('FORBIDDEN');
+		expect(
+			await errorCode(as('subscriber-0').action(api.campaigns.sendTest, testArgs(templateId)))
+		).toBe('FORBIDDEN');
+		expect(await errorCode(designer.action(api.campaigns.sendTest, testArgs(galleryId, 2)))).toBe(
+			'NOT_A_PROMOTION'
+		);
+		await designer.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 1,
+			html: '<a href="http://example.com">Shop</a>',
+			css: ''
+		});
+		expect(await errorCode(designer.action(api.campaigns.sendTest, testArgs(templateId)))).toBe(
+			'CHANGED'
+		);
+		expect(await errorCode(designer.action(api.campaigns.sendTest, testArgs(templateId, 2)))).toBe(
+			'CHECKS_FAILED'
+		);
+		expect(await counts(t)).toEqual({ campaigns: 0, revisions: 0, deliveries: 0 });
+	});
+});
+
+describe('audience', () => {
+	test('designers see totals only: nothing they can read names a subscriber', async () => {
+		const { t, designer, alderOak, templateId, subscribers, unfollowed } = await seed({
+			followers: 3
+		});
+		await designer.action(api.campaigns.sendTest, testArgs(templateId));
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+
+		const seen = JSON.stringify([
+			await designer.query(api.campaigns.forDraft, { templateId }),
+			await designer.query(api.studio.promotions, { publisherId: alderOak }),
+			await designer.query(api.studio.summary, { publisherId: alderOak })
+		]);
+		expect(await designer.query(api.campaigns.forDraft, { templateId })).toMatchObject({
+			followers: 3,
+			latest: { _id: campaignId, audience: 3, delivered: 3 }
+		});
+		for (const id of [...subscribers, unfollowed]) expect(seen).not.toContain(id);
+		expect(seen).not.toContain('subscriber-');
+	});
+});
+
 describe('the Publish panel', () => {
 	test('shows the follower total, the subject to start from and the latest campaign', async () => {
 		const { t, designer, templateId } = await seed();
