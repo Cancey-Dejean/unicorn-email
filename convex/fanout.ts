@@ -1,9 +1,10 @@
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation } from './_generated/server';
+import { followerCount } from './campaigns';
 import { deliver } from './deliveries';
 
-// The fan-out of a campaign (issues 48 and 49). Each batch is one mutation over the next page
+// The fan-out of a campaign (issues 48, 49 and 51). Each batch is one mutation over the next page
 // of the publisher's active subscriptions: it delivers to each, saves the cursor and schedules
 // the next. A batch is a transaction, so one that fails delivers nothing and leaves the cursor
 // where it was; `run` catches that and tries again with backoff, and after `maxAttempts` the
@@ -48,6 +49,14 @@ export const batch = internalMutation({
 		const campaign = (await ctx.db.get(job.campaignId))!;
 		// Checked at each batch, so a campaign that stops going out stops here.
 		if (campaign.status !== 'publishing') return null;
+		// A publisher suspended mid fan-out sends nothing more: the campaign is paused, to be
+		// resumed if the publisher is reinstated.
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		if (publisher.status !== 'approved') {
+			await ctx.db.patch(campaign._id, { status: 'paused' });
+			await ctx.db.patch(jobId, { status: 'paused', updatedAt: Date.now() });
+			return null;
+		}
 
 		const page = await ctx.db
 			.query('subscriptions')
@@ -85,6 +94,46 @@ export const batch = internalMutation({
 			...(page.isDone ? { status: 'done' as const } : {})
 		});
 		if (!page.isDone) await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
+		return null;
+	}
+});
+
+/**
+ * A scheduled campaign's time has come (issue 51): its revision becomes the promotion's
+ * current one, the audience is counted again, and the fan-out starts. A cancelled or
+ * rescheduled start finds the campaign no longer due and does nothing. A publisher that isn't
+ * approved by then sends nothing: the campaign fails, and Try again stays refused until it is.
+ */
+export const begin = internalMutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await ctx.db.get(campaignId);
+		if (campaign === null || campaign.status !== 'scheduled') return null;
+		const job = (await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+			.unique())!;
+		const now = Date.now();
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		if (publisher.status !== 'approved') {
+			await ctx.db.patch(campaignId, { status: 'failed' });
+			await ctx.db.patch(job._id, {
+				status: 'failed',
+				lastError: `Publisher is ${publisher.status}`,
+				updatedAt: now
+			});
+			return null;
+		}
+		await ctx.db.patch(campaign.promotionId, { currentRevisionId: campaign.revisionId });
+		await ctx.db.patch(campaignId, {
+			status: 'publishing',
+			startedAt: now,
+			audience: await followerCount(ctx, campaign.publisherId),
+			scheduledStart: undefined
+		});
+		await ctx.db.patch(job._id, { status: 'running', updatedAt: now });
+		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId: job._id });
 		return null;
 	}
 });

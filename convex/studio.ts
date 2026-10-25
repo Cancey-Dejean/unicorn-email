@@ -8,13 +8,14 @@ import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 // names a subscriber (PLAN.md, "Privacy").
 
 /**
- * Where a promotion is in its life: `publishing` while its latest campaign is going out,
- * `failed` when that campaign failed. Scheduling and pausing add `scheduled` and `paused`
- * (issue 51).
+ * Where a promotion is in its life: its latest campaign's status while that is scheduled, going
+ * out, paused or failed; otherwise `published` once anyone has received it, or `draft`.
  */
 export const publicationStatus = v.union(
 	v.literal('draft'),
+	v.literal('scheduled'),
 	v.literal('publishing'),
+	v.literal('paused'),
 	v.literal('published'),
 	v.literal('failed')
 );
@@ -87,9 +88,13 @@ export const promotions = query({
 				const published = revision !== null;
 				const own = campaigns.filter((c) => c.promotionId === promotion._id);
 				// Campaigns come oldest first, so the last is the latest.
-				const latest = own.at(-1)?.status;
+				// A cancelled schedule that delivered nothing leaves the promotion as it was.
+				const latest = own.findLast((c) => c.status !== 'canceled' || c.delivered > 0)?.status;
 				const status =
-					latest === 'publishing' || latest === 'failed'
+					latest === 'scheduled' ||
+					latest === 'publishing' ||
+					latest === 'paused' ||
+					latest === 'failed'
 						? latest
 						: published
 							? ('published' as const)

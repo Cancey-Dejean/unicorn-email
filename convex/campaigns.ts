@@ -25,6 +25,17 @@ import { campaignStatus } from './schema';
 /** Longest idempotency key; clients send a UUID. */
 const maxKeyLength = 64;
 
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+/** Publishes and schedules per publisher in any 24 hours (issue 51). */
+export const publishLimit = 10;
+/** Test sends per member in any hour. */
+export const testLimit = 20;
+/** How far ahead Later may be, and how soon. */
+export const maxScheduleAhead = 365 * day;
+export const minScheduleAhead = minute;
+
 type Ctx = QueryCtx | MutationCtx;
 
 /** Active followers of a publisher, right now. */
@@ -69,7 +80,9 @@ export const publish = action({
 		version: v.number(),
 		subject: v.string(),
 		preheader: v.string(),
-		idempotencyKey: v.string()
+		idempotencyKey: v.string(),
+		/** Later: when it should start going out. Omitted for Now. */
+		scheduledFor: v.optional(v.number())
 	},
 	returns: v.id('campaigns'),
 	handler: async (ctx, args): Promise<Id<'campaigns'>> => {
@@ -182,6 +195,54 @@ async function promotionToSend(ctx: MutationCtx, template: Doc<'templates'>, ver
 	return { promotion, publisher };
 }
 
+/** A campaign in one of these is under way; the promotion can't be published again meanwhile. */
+const active = new Set<Doc<'campaigns'>['status']>(['scheduled', 'publishing', 'paused']);
+
+function checkSchedule(scheduledFor: number, now: number) {
+	if (scheduledFor < now + minScheduleAhead || scheduledFor > now + maxScheduleAhead) {
+		throw new ConvexError({ code: 'INVALID', field: 'scheduledFor' });
+	}
+}
+
+/**
+ * Refuses with `RATE_LIMITED` once the publisher has published or scheduled `publishLimit`
+ * times in the last 24 hours, saying when the oldest of those drops out of the window.
+ */
+async function checkPublishRate(ctx: MutationCtx, publisherId: Id<'publishers'>, now: number) {
+	const recent = await ctx.db
+		.query('campaigns')
+		.withIndex('by_publisher', (q) =>
+			q.eq('publisherId', publisherId).gt('_creationTime', now - day)
+		)
+		.take(publishLimit);
+	if (recent.length >= publishLimit) {
+		throw new ConvexError({
+			code: 'RATE_LIMITED',
+			limit: publishLimit,
+			retryAt: recent[0]._creationTime + day
+		});
+	}
+}
+
+/** Like `checkPublishRate`, for one member's test sends in the last hour. */
+async function checkTestRate(ctx: MutationCtx, userId: Id<'users'>, now: number) {
+	const recent = (
+		await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_subscriber_received', (q) =>
+				q.eq('subscriberId', userId).gt('receivedAt', now - hour)
+			)
+			.collect()
+	).filter((d) => d.test);
+	if (recent.length >= testLimit) {
+		throw new ConvexError({
+			code: 'RATE_LIMITED',
+			limit: testLimit,
+			retryAt: recent[0].receivedAt + hour
+		});
+	}
+}
+
 /**
  * Freezes the draft as the promotion's next revision and starts the fan-out, in one
  * transaction. `css` is the draft's CSS as compiled for publishing; the HTML is read here.
@@ -193,6 +254,7 @@ export const start = internalMutation({
 		subject: v.string(),
 		preheader: v.string(),
 		idempotencyKey: v.string(),
+		scheduledFor: v.optional(v.number()),
 		css: v.string()
 	},
 	returns: v.id('campaigns'),
@@ -210,8 +272,12 @@ export const start = internalMutation({
 
 		const { promotion } = await promotionToSend(ctx, template, args.version);
 		const latest = (await campaignsOf(ctx, promotion._id))[0];
-		if (latest?.status === 'publishing') throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
+		if (latest && active.has(latest.status)) throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
+		const now = Date.now();
+		const scheduledFor = args.scheduledFor;
+		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
+		await checkPublishRate(ctx, publisherId, now);
 
 		const artifactId = await storeArtifact(ctx, {
 			publisherId,
@@ -223,29 +289,40 @@ export const start = internalMutation({
 			artifactId,
 			title,
 			preheader,
-			publishedBy: user._id
+			publishedBy: user._id,
+			// A scheduled send becomes the promotion's current revision when it starts.
+			current: scheduledFor === undefined
 		});
 		const campaignId = await ctx.db.insert('campaigns', {
 			publisherId,
 			promotionId: promotion._id,
 			revisionId,
 			createdBy: user._id,
-			status: 'publishing',
+			status: scheduledFor === undefined ? 'publishing' : 'scheduled',
 			idempotencyKey: key,
 			draftVersion: template.version,
+			// Counted again when a scheduled send starts.
 			audience: await followerCount(ctx, publisherId),
 			delivered: 0,
-			startedAt: Date.now()
+			startedAt: scheduledFor ?? now,
+			scheduledFor
 		});
 		const jobId = await ctx.db.insert('deliveryJobs', {
 			campaignId,
-			status: 'running',
+			status: scheduledFor === undefined ? 'running' : 'waiting',
 			cursor: null,
 			batches: 0,
 			attempts: 0,
-			updatedAt: Date.now()
+			updatedAt: now
 		});
-		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
+		if (scheduledFor === undefined) {
+			await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
+		} else {
+			const scheduledStart = await ctx.scheduler.runAt(scheduledFor, internal.fanout.begin, {
+				campaignId
+			});
+			await ctx.db.patch(campaignId, { scheduledStart });
+		}
 		return campaignId;
 	}
 });
@@ -267,13 +344,14 @@ export const deliverTest = internalMutation({
 		const { user } = await requirePublisherMember(ctx, publisherId);
 		const { promotion, publisher } = await promotionToSend(ctx, template, args.version);
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
+		const now = Date.now();
+		await checkTestRate(ctx, user._id, now);
 
 		const artifactId = await storeArtifact(ctx, {
 			publisherId,
 			html: template.html,
 			css: args.css
 		});
-		const now = Date.now();
 		const revisionId = await ctx.db.insert('publicationRevisions', {
 			promotionId: promotion._id,
 			publisherId,
@@ -304,6 +382,40 @@ export const deliverTest = internalMutation({
 	}
 });
 
+/** The campaign. Throws `NOT_FOUND` otherwise; callers then check membership. */
+async function getCampaign(ctx: MutationCtx, campaignId: Id<'campaigns'>) {
+	const campaign = await ctx.db.get(campaignId);
+	if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	return campaign;
+}
+
+async function jobOf(ctx: MutationCtx, campaignId: Id<'campaigns'>) {
+	return (await ctx.db
+		.query('deliveryJobs')
+		.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+		.unique())!;
+}
+
+/** Refuses with `WRONG_STATUS` unless the campaign is in one of `statuses`. */
+function expectStatus(campaign: Doc<'campaigns'>, ...statuses: Doc<'campaigns'>['status'][]) {
+	if (!statuses.includes(campaign.status)) {
+		throw new ConvexError({ code: 'WRONG_STATUS', status: campaign.status });
+	}
+}
+
+async function requireApproved(ctx: MutationCtx, publisherId: Id<'publishers'>) {
+	const publisher = (await ctx.db.get(publisherId))!;
+	if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
+}
+
+/** Sets the fan-out going again from where it stopped. */
+async function resumeFanOut(ctx: MutationCtx, campaign: Doc<'campaigns'>) {
+	const job = await jobOf(ctx, campaign._id);
+	await ctx.db.patch(campaign._id, { status: 'publishing' });
+	await ctx.db.patch(job._id, { status: 'running', attempts: 0, updatedAt: Date.now() });
+	await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId: job._id });
+}
+
 /**
  * Try again, for a failed campaign: resumes its fan-out where it stopped, with the same frozen
  * revision. Followers who already have it are not sent it again.
@@ -312,19 +424,80 @@ export const retry = mutation({
 	args: { campaignId: v.id('campaigns') },
 	returns: v.null(),
 	handler: async (ctx, { campaignId }) => {
-		const campaign = await ctx.db.get(campaignId);
-		if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const campaign = await getCampaign(ctx, campaignId);
 		await requirePublisherMember(ctx, campaign.publisherId);
-		if (campaign.status !== 'failed') throw new ConvexError({ code: 'NOT_FAILED' });
-		const publisher = (await ctx.db.get(campaign.publisherId))!;
-		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
-		const job = (await ctx.db
-			.query('deliveryJobs')
-			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
-			.unique())!;
-		await ctx.db.patch(campaignId, { status: 'publishing' });
-		await ctx.db.patch(job._id, { status: 'running', attempts: 0, updatedAt: Date.now() });
-		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId: job._id });
+		expectStatus(campaign, 'failed');
+		await requireApproved(ctx, campaign.publisherId);
+		await resumeFanOut(ctx, campaign);
+		return null;
+	}
+});
+
+/** Pause: the batch under way finishes, and no more follow until Resume. */
+export const pause = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		expectStatus(campaign, 'publishing');
+		await ctx.db.patch(campaignId, { status: 'paused' });
+		const job = await jobOf(ctx, campaignId);
+		await ctx.db.patch(job._id, { status: 'paused', updatedAt: Date.now() });
+		return null;
+	}
+});
+
+/** Resume a paused campaign where it stopped. */
+export const resume = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		expectStatus(campaign, 'paused');
+		await requireApproved(ctx, campaign.publisherId);
+		await resumeFanOut(ctx, campaign);
+		return null;
+	}
+});
+
+/**
+ * Cancel schedule, or Stop for good for a paused campaign. Nothing more goes out; followers who
+ * already have it keep it.
+ */
+export const cancel = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		expectStatus(campaign, 'scheduled', 'paused');
+		if (campaign.status === 'scheduled' && campaign.scheduledStart) {
+			await ctx.scheduler.cancel(campaign.scheduledStart);
+		}
+		const now = Date.now();
+		await ctx.db.patch(campaignId, { status: 'canceled', finishedAt: now });
+		const job = await jobOf(ctx, campaignId);
+		await ctx.db.patch(job._id, { status: 'canceled', updatedAt: now });
+		return null;
+	}
+});
+
+/** Reschedule: a new time for a scheduled campaign, or now when `scheduledFor` is omitted. */
+export const reschedule = mutation({
+	args: { campaignId: v.id('campaigns'), scheduledFor: v.optional(v.number()) },
+	returns: v.null(),
+	handler: async (ctx, { campaignId, scheduledFor }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		expectStatus(campaign, 'scheduled');
+		const now = Date.now();
+		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
+		if (campaign.scheduledStart) await ctx.scheduler.cancel(campaign.scheduledStart);
+		const at = scheduledFor ?? now;
+		const scheduledStart = await ctx.scheduler.runAt(at, internal.fanout.begin, { campaignId });
+		await ctx.db.patch(campaignId, { scheduledFor: at, startedAt: at, scheduledStart });
 		return null;
 	}
 });
@@ -338,6 +511,7 @@ const campaignRow = v.object({
 	/** The draft has changed since this campaign's revision was taken from it. */
 	draftChanged: v.boolean(),
 	startedAt: v.number(),
+	scheduledFor: v.optional(v.number()),
 	finishedAt: v.optional(v.number())
 });
 
@@ -351,6 +525,7 @@ async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'temp
 		revisionNumber: revision.number,
 		draftChanged: campaign.draftVersion !== draft.version,
 		startedAt: campaign.startedAt,
+		scheduledFor: campaign.scheduledFor,
 		finishedAt: campaign.finishedAt
 	};
 }
@@ -379,10 +554,10 @@ export const forDraft = query({
 		if (template.promotionId === undefined) return null;
 		const promotion = await ctx.db.get(template.promotionId);
 		if (promotion === null) return null;
-		const revision = promotion.currentRevisionId
-			? await ctx.db.get(promotion.currentRevisionId)
-			: null;
 		const latest = (await campaignsOf(ctx, promotion._id))[0];
+		// The last subject and preheader sent or scheduled, to start from.
+		const revisionId = latest?.revisionId ?? promotion.currentRevisionId;
+		const revision = revisionId ? await ctx.db.get(revisionId) : null;
 		const publisher = (await ctx.db.get(template.publisherId))!;
 		return {
 			publisher: publisher.name,

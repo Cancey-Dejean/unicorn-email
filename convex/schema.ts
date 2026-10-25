@@ -28,14 +28,18 @@ export const consentSource = v.union(
 );
 
 /**
- * Where a campaign is. `publishing` while the fan-out runs, `published` once it has reached
- * every follower, `failed` when a batch kept failing after its retries (issue 49): trying again
- * resumes it. Scheduling and pausing add their own (issue 51).
+ * Where a campaign is (issues 48, 49 and 51). `scheduled` until its time, `publishing` while the
+ * fan-out runs, `published` once it has reached every follower. `paused` stops the remaining
+ * batches until resumed; `failed` when a batch kept failing, resumed by Try again; `canceled`
+ * when a schedule was cancelled or a paused send stopped for good. Delivered copies are kept.
  */
 export const campaignStatus = v.union(
+	v.literal('scheduled'),
 	v.literal('publishing'),
+	v.literal('paused'),
 	v.literal('published'),
-	v.literal('failed')
+	v.literal('failed'),
+	v.literal('canceled')
 );
 
 /** `removed` is a SuperAdmin takedown (Phase 6); it is audited and can be restored. */
@@ -269,7 +273,12 @@ export default defineSchema({
 		audience: v.number(),
 		/** Deliveries made so far, counted by the fan-out. */
 		delivered: v.number(),
+		/** When it started going out, or, while scheduled, when it is due to. */
 		startedAt: v.number(),
+		/** The time chosen with Later, for a scheduled campaign. */
+		scheduledFor: v.optional(v.number()),
+		/** The scheduled start, so rescheduling or cancelling can call it off. */
+		scheduledStart: v.optional(v.id('_scheduled_functions')),
 		finishedAt: v.optional(v.number())
 	})
 		.index('by_publisher', ['publisherId'])
@@ -283,7 +292,18 @@ export default defineSchema({
 	 */
 	deliveryJobs: defineTable({
 		campaignId: v.id('campaigns'),
-		status: v.union(v.literal('running'), v.literal('done'), v.literal('failed')),
+		/**
+		 * `waiting` until a scheduled campaign starts; `running` while batches go out; `paused`
+		 * and `canceled` follow the campaign; `done` or `failed` at the end.
+		 */
+		status: v.union(
+			v.literal('waiting'),
+			v.literal('running'),
+			v.literal('paused'),
+			v.literal('done'),
+			v.literal('failed'),
+			v.literal('canceled')
+		),
 		/** A pagination cursor over `subscriptions.by_publisher_revoked`; null before the first. */
 		cursor: v.union(v.string(), v.null()),
 		batches: v.number(),

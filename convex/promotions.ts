@@ -38,9 +38,9 @@ export async function storeArtifact(
 }
 
 /**
- * Publishes a new immutable revision of a promotion, numbered one past the latest, and makes it
- * the promotion's current revision. Earlier revisions are never changed. The artifact must
- * belong to the promotion's publisher.
+ * Publishes a new immutable revision of a promotion, numbered one past the latest, and, unless
+ * `current` is false, makes it the promotion's current revision. Earlier revisions are never
+ * changed. The artifact must belong to the promotion's publisher.
  */
 export async function publishRevision(
 	ctx: MutationCtx,
@@ -49,13 +49,16 @@ export async function publishRevision(
 		artifactId,
 		title,
 		preheader,
-		publishedBy
+		publishedBy,
+		current = true
 	}: {
 		promotionId: Id<'promotions'>;
 		artifactId: Id<'renderArtifacts'>;
 		title: string;
 		preheader: string;
 		publishedBy: Id<'users'>;
+		/** False for a scheduled send, which becomes current when it starts going out. */
+		current?: boolean;
 	}
 ): Promise<Id<'publicationRevisions'>> {
 	const promotion = await ctx.db.get(promotionId);
@@ -79,6 +82,6 @@ export async function publishRevision(
 		publishedBy,
 		publishedAt: Date.now()
 	});
-	await ctx.db.patch(promotionId, { currentRevisionId: revisionId });
+	if (current) await ctx.db.patch(promotionId, { currentRevisionId: revisionId });
 	return revisionId;
 }
