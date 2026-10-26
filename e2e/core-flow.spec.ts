@@ -1,0 +1,158 @@
+import { clerk } from '@clerk/testing/playwright';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedData';
+
+// The core flow (issue 52): a designer creates a draft and previews it, a subscriber follows,
+// the designer publishes, and the subscriber receives it, reads it in the pane and full screen,
+// favorites it and archives it. It runs on the core-flow test's own publisher and people from
+// the seed, which nothing else reads, and names its promotion uniquely, so runs never meet. The
+// subscriber follows before publishing, as only followers at that moment receive it. Cleanup
+// unfollows; each run's promotion and archived delivery stay, as its own record.
+
+const shop = seedPublishers.find((p) => p.slug === 'core-flow-test-shop')!.name;
+
+/** A browser of its own, signed in as `person`. */
+async function signedIn(browser: Browser, person: SeedPerson): Promise<Page> {
+	const page = await (await browser.newContext()).newPage();
+	// Clerk has to load on a public page before it can sign in.
+	await page.goto('/');
+	await clerk.signIn({ page, emailAddress: seedPeople[person].email });
+	return page;
+}
+
+/** Unfollows the shop in Subscriptions, waiting until it is saved. */
+async function unfollow(subscriber: Page) {
+	await subscriber.goto('/subscriptions');
+	const followSwitch = subscriber.getByRole('switch', { name: `Follow ${shop}` });
+	await expect(followSwitch).toBeChecked();
+	await followSwitch.click();
+	const dialog = subscriber.getByRole('dialog', { name: `Unfollow ${shop}?` });
+	await dialog.getByRole('button', { name: 'Unfollow' }).click();
+	await expect(dialog).toBeHidden();
+	// The row stays, switched off, if anything was received; otherwise it leaves.
+	await expect(
+		subscriber.getByRole('switch', { name: `Follow ${shop}`, checked: true })
+	).toHaveCount(0);
+}
+
+/** Next keeps a page you left mounted but hidden, so match only what is on screen. */
+const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
+	locator.filter({ visible: true });
+
+test('create, preview, publish, follow, receive, read, favorite and archive', async ({
+	browser
+}) => {
+	test.setTimeout(180_000);
+	const title = `Core flow ${new Date().toISOString().slice(0, 19)}`;
+	const designer = await signedIn(browser, 'coreFlowDesigner');
+	const subscriber = await signedIn(browser, 'coreFlowSubscriber');
+	let following = false;
+
+	try {
+		// The subscriber follows the shop from Discover, where it is alone in its category. A run
+		// stopped before its cleanup leaves them following: unfollow first.
+		const follow = subscriber.getByRole('button', { name: `Follow ${shop}` });
+		const followSwitch = subscriber.getByRole('switch', { name: `Follow ${shop}` });
+		const testing = async () => {
+			await subscriber.goto('/discover');
+			await subscriber.getByRole('button', { name: 'Testing', exact: true }).click();
+		};
+		await testing();
+		const allFollowed = subscriber.getByText('You follow every publisher in this category.');
+		await expect(follow.or(allFollowed)).toBeVisible();
+		if (await allFollowed.isVisible()) {
+			await unfollow(subscriber);
+			await testing();
+		}
+		await follow.click();
+		const consent = subscriber.getByRole('dialog', { name: `Follow ${shop}?` });
+		await consent.getByRole('button', { name: 'Follow' }).click();
+		// The dialog closes once the follow is saved. While it is open the page behind it is out
+		// of the accessibility tree, so the button reads as hidden before anything is saved.
+		await expect(consent).toBeHidden();
+		following = true;
+		await expect(follow).toBeHidden();
+		await subscriber.goto('/subscriptions');
+		await expect(followSwitch).toBeChecked();
+
+		// The designer creates a draft from the shop's template, and it shows in the preview.
+		await designer.goto('/studio');
+		await designer.getByRole('button', { name: 'New promotion' }).click();
+		const create = designer.getByRole('dialog', { name: 'New promotion' });
+		await create.getByLabel('Name').fill(title);
+		await expect(create).toContainText('Core flow template');
+		await create.getByRole('button', { name: 'Create and edit' }).click();
+		await expect(designer).toHaveURL(/\/studio\/templates\/[^/]+$/);
+		await expect(designer.locator('header output')).toHaveText('Saved');
+		const preview = designer.locator(`iframe[title="Live preview of ${title}"]`);
+		await expect(preview).toBeVisible();
+		await expect.poll(() => preview.getAttribute('srcdoc')).toContain('The Autumn Table');
+
+		// It publishes now, to the shop's followers.
+		await designer.getByRole('button', { name: 'Publish', exact: true }).click();
+		await expect(designer.getByRole('textbox', { name: 'Subject' })).toHaveValue(title);
+		await expect(designer.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
+		await designer.getByRole('button', { name: 'Continue' }).click();
+		await designer.getByRole('button', { name: 'Continue' }).click();
+		await designer.getByRole('button', { name: 'Publish now' }).click();
+		await expect(
+			designer.getByRole('heading', { name: /^Published to \d+ followers?$/ })
+		).toBeVisible({ timeout: 30_000 });
+		await designer.keyboard.press('Escape');
+		await expect(
+			designer
+				.locator('main')
+				.locator('..')
+				.getByText(/delivered$/)
+		).toBeVisible();
+
+		// The subscriber receives it, unread, in the inbox.
+		await subscriber.goto('/inbox');
+		const row = subscriber.locator('[data-row-open]').filter({ hasText: title, visible: true });
+		await expect(row).toBeVisible({ timeout: 30_000 });
+		await expect(row).toContainText(shop);
+
+		// Opens it in the pane, then full screen: the same promotion in both.
+		await row.click();
+		const pane = subscriber.getByRole('dialog');
+		const paneFrame = pane.locator('iframe');
+		await expect(paneFrame).toBeVisible();
+		const content = await paneFrame.getAttribute('srcdoc');
+		expect(content).toContain('The Autumn Table');
+		await pane.getByRole('button', { name: 'Expand' }).click();
+		await expect(subscriber).toHaveURL(/\/inbox\/[^/?]+\/expand$/);
+		const immersive = shown(subscriber.locator('iframe'));
+		await expect(immersive).toBeVisible();
+		expect(await immersive.getAttribute('srcdoc')).toBe(content);
+
+		// Favorites it, then archives it.
+		await shown(subscriber.getByRole('button', { name: 'Favorite', exact: true })).click();
+		await expect(shown(subscriber.getByRole('button', { name: 'Favorited' }))).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await shown(subscriber.getByRole('button', { name: 'Archive', exact: true })).click();
+		await expect(shown(subscriber.getByRole('button', { name: 'Unarchive' }))).toBeVisible();
+
+		// It has left the inbox for Archive, and is in Favorites.
+		for (const folder of ['archive', 'favorites']) {
+			await subscriber.goto(`/inbox?folder=${folder}`);
+			await expect(row).toBeVisible();
+		}
+		await subscriber.goto('/inbox?folder=inbox');
+		// Loaded once it shows a row or says it is empty.
+		await expect(
+			subscriber
+				.locator('[data-row-open]')
+				.filter({ visible: true })
+				.first()
+				.or(subscriber.getByText('Your inbox is empty'))
+		).toBeVisible();
+		await expect(row).toHaveCount(0);
+	} finally {
+		// Unfollow, so the next run follows again.
+		if (following) await unfollow(subscriber);
+		await designer.context().close();
+		await subscriber.context().close();
+	}
+});

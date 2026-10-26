@@ -33,7 +33,7 @@ The app needs the Clerk and Convex keys to start.
 3. Run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
 4. In the Clerk dashboard, add a webhook endpoint at `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribed to `user.created` and `user.updated`. Then run `bunx convex env set CLERK_WEBHOOK_SECRET <its signing secret>`. This keeps the Convex `users` table in step with Clerk; without it, a user's row is still created the first time they sign in.
 
-To get one person per persona, run `vp run seed`. It creates five users in your Clerk development instance (it refuses a live key) and writes them, six approved publishers, their roles and an inbox for each subscriber (six reviewed promotions from the Phase 1 designs, in every folder) to the Convex dev deployment. Running it again changes nothing.
+To get one person per persona, run `vp run seed`. It creates seven users in your Clerk development instance (it refuses a live key) and writes them, seven approved publishers, their roles and an inbox for each subscriber (six reviewed promotions from the Phase 1 designs, in every folder) to the Convex dev deployment. Running it again changes nothing. Run it again after the seed changes, so the e2e tests find what they expect.
 
 | Sign in as                      | Persona                    |
 | ------------------------------- | -------------------------- |
@@ -42,6 +42,8 @@ To get one person per persona, run `vp run seed`. It creates five users in your 
 | `priya+clerk_test@example.com`  | Designer, Northwind Coffee |
 | `jordan+clerk_test@example.com` | Subscriber                 |
 | `riley+clerk_test@example.com`  | Subscriber                 |
+
+Two more belong to the core-flow e2e test (issue 52), with their own publisher, Core Flow Test Shop, which nobody else follows: `avery-core+clerk_test@example.com` (its designer) and `quinn-flow+clerk_test@example.com` (a subscriber). Each run of the test publishes one promotion there.
 
 Clerk accepts the verification code `424242` for these addresses. Who and what gets seeded is in `convex/lib/seedData.ts`.
 
