@@ -14,7 +14,19 @@ export const seedPeople = {
 		email: 'priya+clerk_test@example.com'
 	},
 	subscriberOne: { firstName: 'Jordan', lastName: 'Lee', email: 'jordan+clerk_test@example.com' },
-	subscriberTwo: { firstName: 'Riley', lastName: 'Chen', email: 'riley+clerk_test@example.com' }
+	subscriberTwo: { firstName: 'Riley', lastName: 'Chen', email: 'riley+clerk_test@example.com' },
+	// The core-flow e2e test's own designer and subscriber (issue 52), so it never touches the
+	// people the other tests read.
+	coreFlowDesigner: {
+		firstName: 'Avery',
+		lastName: 'Core',
+		email: 'avery-core+clerk_test@example.com'
+	},
+	coreFlowSubscriber: {
+		firstName: 'Quinn',
+		lastName: 'Flow',
+		email: 'quinn-flow+clerk_test@example.com'
+	}
 } as const;
 
 export type SeedPerson = keyof typeof seedPeople;
@@ -67,8 +79,19 @@ export const seedPublishers = [
 		category: 'Outdoors',
 		description: 'Guided coastal walks and the kit our guides actually carry.',
 		cadence: 'Twice a month'
+	},
+	{
+		slug: 'core-flow-test-shop',
+		name: 'Core Flow Test Shop',
+		category: 'Testing',
+		description: 'Publishes once per run of the core-flow e2e test. Nobody seeded follows it.',
+		cadence: 'Every test run',
+		owner: 'coreFlowDesigner'
 	}
 ] as const satisfies ReadonlyArray<{ owner?: SeedPerson } & Record<string, string>>;
+
+/** The core-flow test's publisher, and its daily publish limit in place of the default. */
+export const coreFlowPublisher = { slug: 'core-flow-test-shop', publishLimit: 1000 } as const;
 
 type SeedPublisher = (typeof seedPublishers)[number]['slug'];
 
@@ -132,6 +155,12 @@ export const seedTemplates = [
 		name: 'Single origin release',
 		source: 'guji',
 		draft: 'Holiday blend preorder'
+	},
+	{
+		publisher: 'core-flow-test-shop',
+		name: 'Core flow template',
+		source: 'autumn-table',
+		draft: 'Core flow starter'
 	}
 ] as const satisfies ReadonlyArray<
 	{ publisher: SeedPublisher; source: (typeof seedPromotions)[number]['source'] } & Record<
@@ -150,7 +179,10 @@ export const seedSubscriptions: Record<
 	SeedSubscriber,
 	ReadonlyArray<{ publisher: SeedPublisher; unfollowed?: true }>
 > = {
-	subscriberOne: seedPublishers.map((p) => ({ publisher: p.slug })),
+	// Every publisher but the core-flow test's, whose sends would land in this inbox.
+	subscriberOne: seedPublishers
+		.filter((p) => p.slug !== coreFlowPublisher.slug)
+		.map((p) => ({ publisher: p.slug })),
 	subscriberTwo: [
 		{ publisher: 'alder-oak' },
 		{ publisher: 'northwind-coffee' },

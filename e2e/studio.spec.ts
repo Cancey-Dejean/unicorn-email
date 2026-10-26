@@ -1,5 +1,5 @@
 import { clerk } from '@clerk/testing/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seedPeople, type SeedPerson } from '../convex/lib/seedData';
 import { paneFrameWidth } from '../lib/preview-width';
 
@@ -18,6 +18,28 @@ async function signIn(page: Page, person: SeedPerson) {
 const html = (page: Page) => page.getByRole('textbox', { name: 'Promotion HTML' });
 const css = (page: Page) => page.getByRole('textbox', { name: 'Promotion CSS' });
 const saveStatus = (page: Page) => page.locator('header output');
+
+/**
+ * Puts the cursor at the very start of an editor's file, and checks it got there: in CI a
+ * Ctrl+Home pressed as the editor takes focus has been lost, and the text typed after it went
+ * wherever the click left the cursor.
+ */
+async function toStart(page: Page, editor: Locator) {
+	await editor.focus();
+	await expect(editor).toBeFocused();
+	await expect(async () => {
+		await page.keyboard.press('ControlOrMeta+Home');
+		const atStart = await editor.evaluate((content) => {
+			const selection = getSelection();
+			if (!selection?.isCollapsed || !selection.anchorNode) return false;
+			const before = document.createRange();
+			before.setStart(content, 0);
+			before.setEnd(selection.anchorNode, selection.anchorOffset);
+			return before.toString() === '';
+		});
+		expect(atStart).toBe(true);
+	}).toPass({ timeout: 5_000 });
+}
 
 /** The first line of the seeded walnut draft's HTML, to see the restored copy arrive. */
 const seededFirstLine = '<main class="bg-[#f6efe6] font-sans text-stone-900">';
@@ -73,16 +95,14 @@ test('an edit autosaves and survives reload; Back saves it first', async ({ page
 	await signIn(page, 'alderOakDesigner');
 	await openWalnut(page);
 
-	await html(page).click();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	await page.keyboard.insertText('<!-- e2e -->');
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 	await page.reload();
 	await expect(html(page)).toContainText('<!-- e2e -->');
 
 	// Undo it, and leave straight away: Back saves before it goes.
-	await html(page).click();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	for (let i = 0; i < '<!-- e2e -->'.length; i++) await page.keyboard.press('Delete');
 	await page.getByRole('link', { name: 'Back to the studio' }).click();
 	await expect(page).toHaveURL(/\/studio$/);
@@ -127,11 +147,10 @@ test('the editor is keyboard operable and refuses oversized input with a message
 
 	// An unclosed CSS block isn't saved, and says why. Typed at the very start: a typed newline
 	// at the end of the CSS took the draft's final newline with it when undone.
-	await css(page).click();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, css(page));
 	await page.keyboard.insertText('.e2e {');
 	await expect(page.getByText('Not saved: the CSS has an error')).toBeVisible();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, css(page));
 	for (let i = 0; i < '.e2e {'.length; i++) await page.keyboard.press('Delete');
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 });
@@ -167,11 +186,10 @@ test('the live preview follows edits once typing pauses, at the chosen width', a
 	await page.keyboard.press('Escape');
 
 	// An edit reaches the preview after a pause, and is taken out again.
-	await html(page).click();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	await page.keyboard.insertText('<p>e2e preview</p>');
 	await expect(frame).toHaveAttribute('srcdoc', /e2e preview/);
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	for (let i = 0; i < '<p>e2e preview</p>'.length; i++) await page.keyboard.press('Delete');
 	await expect(frame).not.toHaveAttribute('srcdoc', /e2e preview/);
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
@@ -183,13 +201,12 @@ test('the preview shows the draft sanitized, as readers would get it', async ({ 
 	const frame = page.locator(`iframe[title="Live preview of ${walnut}"]`);
 
 	const hostile = '<p onclick="alert(1)">e2e sanitized</p><script>alert(1)</script>';
-	await html(page).click();
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	await page.keyboard.insertText(hostile);
 	await expect(frame).toHaveAttribute('srcdoc', /<p>e2e sanitized<\/p>/);
 	expect(await frame.getAttribute('srcdoc')).not.toMatch(/onclick|<script/);
 
-	await page.keyboard.press('ControlOrMeta+Home');
+	await toStart(page, html(page));
 	for (let i = 0; i < hostile.length; i++) await page.keyboard.press('Delete');
 	await expect(frame).not.toHaveAttribute('srcdoc', /e2e sanitized/);
 	await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
@@ -221,16 +238,14 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 
 		// A utility nowhere in the app's own build, compiled in the browser for the preview.
 		await page.getByRole('tab', { name: 'HTML' }).click();
-		await html(page).click();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, html(page));
 		await page.keyboard.insertText(added);
 		await expect(frame).toHaveAttribute('srcdoc', /\.text-fuchsia-700\{/);
 		await expect(frame).toHaveAttribute('srcdoc', /letter-spacing:0?\.42em/);
 
 		// @plugin is refused, underlined where it is written, with the reason.
 		await page.getByRole('tab', { name: 'CSS' }).click();
-		await css(page).click();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, css(page));
 		await page.keyboard.insertText(plugin);
 		// The mark may be split where it overlaps the CSS parser's warning on "e2e".
 		const underline = cssEditor.locator('.cm-lintRange-error').first();
@@ -243,8 +258,7 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 		await page.mouse.move(0, 0);
 		await page.keyboard.press('Escape');
 		await page.getByRole('tab', { name: 'CSS' }).click();
-		await css(page).focus();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, css(page));
 		if ((await css(page).textContent())?.startsWith(plugin)) {
 			for (let i = 0; i < plugin.length; i++) await page.keyboard.press('Delete');
 		}
@@ -252,8 +266,7 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 		if ((await useTailwind.getAttribute('aria-checked')) === 'true') await useTailwind.click();
 		await page.keyboard.press('Escape');
 		await page.getByRole('tab', { name: 'HTML' }).click();
-		await html(page).focus();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, html(page));
 		if ((await html(page).textContent())?.startsWith(added)) {
 			for (let i = 0; i < added.length; i++) await page.keyboard.press('Delete');
 		}
@@ -283,8 +296,7 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 
 		// A script must be fixed.
 		draftChanged = true;
-		await html(page).click();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, html(page));
 		await page.keyboard.insertText(script);
 		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
 		await publish.click();
@@ -473,8 +485,7 @@ test('Assets: upload an image, refuse an SVG, insert it from the editor, then de
 
 		// Insert from the editor's Images panel puts an <img> at the cursor, then undo.
 		await openWalnut(page);
-		await html(page).click();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await toStart(page, html(page));
 		await page.getByRole('button', { name: 'Images' }).click();
 		draftChanged = true;
 		await page.getByRole('button', { name: `Insert ${name}` }).click();

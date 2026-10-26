@@ -40,36 +40,37 @@ function setup() {
 	return { t, counts, as };
 }
 
-test('seeds one admin, six publishers, two with a designer each, and two subscribers', async () => {
+test('seeds one admin, seven publishers, three with a designer each, and three subscribers', async () => {
 	const { t, counts, as } = setup();
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
 	expect(await counts()).toEqual({
-		users: 5,
-		publishers: 6,
-		memberships: 2,
+		users: 7,
+		publishers: 7,
+		memberships: 3,
 		platformRoles: 1,
+		// Nobody seeded follows the core-flow test's publisher.
 		subscriptions: 9,
-		promotions: 8,
+		promotions: 9,
 		revisions: 6,
 		artifacts: 6,
 		campaigns: 8,
 		deliveries: 11,
-		templates: 4,
-		templateRevisions: 4
+		templates: 6,
+		templateRevisions: 6
 	});
 	expect(await as('admin').query(api.users.access, {})).toEqual({
 		superAdmin: true,
 		publisherMember: false
 	});
-	for (const designer of ['alderOakDesigner', 'northwindDesigner'] as const) {
+	for (const designer of ['alderOakDesigner', 'northwindDesigner', 'coreFlowDesigner'] as const) {
 		expect(await as(designer).query(api.users.access, {})).toEqual({
 			superAdmin: false,
 			publisherMember: true
 		});
 	}
-	for (const subscriber of ['subscriberOne', 'subscriberTwo'] as const) {
+	for (const subscriber of ['subscriberOne', 'subscriberTwo', 'coreFlowSubscriber'] as const) {
 		expect(await as(subscriber).query(api.users.access, {})).toEqual({
 			superAdmin: false,
 			publisherMember: false
@@ -93,7 +94,7 @@ test('keeps a user the Clerk webhook already created', async () => {
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
-	expect((await counts()).users).toBe(5);
+	expect((await counts()).users).toBe(7);
 });
 
 /** Titles in one of the caller's folders, newest first. */
@@ -195,7 +196,11 @@ test('seeding again keeps what a tester changed in the inbox', async () => {
 test('each designer gets a gallery template and a draft started from it, and only their own', async () => {
 	const { t, as } = setup();
 	const drafts = await t.mutation(internal.seed.run, { clerkIds });
-	expect(drafts.map((d) => d.draft)).toEqual(['New: walnut side table', 'Holiday blend preorder']);
+	expect(drafts.map((d) => d.draft)).toEqual([
+		'New: walnut side table',
+		'Holiday blend preorder',
+		'Core flow starter'
+	]);
 
 	const alderOak = as('alderOakDesigner');
 	const walnut = await alderOak.query(api.templates.get, { templateId: drafts[0].templateId });

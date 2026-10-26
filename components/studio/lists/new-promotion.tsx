@@ -36,7 +36,8 @@ export function NewPromotionDialog({
 	startFrom?: Id<'templates'>;
 }) {
 	const router = useRouter();
-	// Rendered in the header, outside `WhenAuthenticated`: it asks only once opened.
+	// Rendered in the header, outside `WhenAuthenticated`: it asks only once opened, and once
+	// Convex has the caller's token.
 	const publisher = useStudioPublisher(open);
 	const gallery = useQuery(
 		api.templates.gallery,

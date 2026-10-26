@@ -79,7 +79,12 @@ export default defineSchema({
 		createdBy: v.id('users'),
 		/** Why, when suspended. */
 		statusReason: v.optional(v.string()),
-		statusChangedAt: v.optional(v.number())
+		statusChangedAt: v.optional(v.number()),
+		/**
+		 * Publishes and schedules allowed in any 24 hours, in place of `campaigns.publishLimit`.
+		 * Set only by the seed, for the core-flow e2e test's publisher; plan limits come later.
+		 */
+		publishLimit: v.optional(v.number())
 	})
 		.index('by_slug', ['slug'])
 		.index('by_status', ['status']),
