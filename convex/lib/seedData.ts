@@ -93,6 +93,40 @@ export const seedPublishers = [
 /** The core-flow test's publisher, and its daily publish limit in place of the default. */
 export const coreFlowPublisher = { slug: 'core-flow-test-shop', publishLimit: 1000 } as const;
 
+/**
+ * Publisher applications waiting for approval (issue 53), so the admin has some to review.
+ * Nobody is a member or follows them. The seed adds them once and leaves them as the admin left
+ * them, so the e2e tests only look at them.
+ */
+export const seedApplications = [
+	{
+		slug: 'copper-pot',
+		name: 'Copper Pot',
+		category: 'Food & drink',
+		description: 'Cookware that lasts, plus one good recipe with every launch.',
+		cadence: 'Monthly'
+	},
+	{
+		slug: 'paper-lantern-books',
+		name: 'Paper Lantern Books',
+		category: 'Books',
+		description: 'Translated fiction in small, well-made editions.',
+		cadence: 'Occasionally'
+	}
+] as const;
+
+/**
+ * The admin e2e test's publisher (issue 53): approved, with no members, followers or
+ * promotions, so suspending and reinstating it touches nobody else's data.
+ */
+export const adminTestPublisher = {
+	slug: 'admin-test-shop',
+	name: 'Admin Test Shop',
+	category: 'Testing',
+	description: 'Suspended and reinstated by the admin e2e test. Nobody follows it.',
+	cadence: 'Never'
+} as const;
+
 type SeedPublisher = (typeof seedPublishers)[number]['slug'];
 
 /**

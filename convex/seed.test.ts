@@ -40,14 +40,15 @@ function setup() {
 	return { t, counts, as };
 }
 
-test('seeds one admin, seven publishers, three with a designer each, and three subscribers', async () => {
+test('seeds one admin, seven publishers, three with a designer each, and three subscribers, plus three for the admin', async () => {
 	const { t, counts, as } = setup();
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
 	expect(await counts()).toEqual({
 		users: 7,
-		publishers: 7,
+		// Two applications waiting for approval and the admin e2e test's publisher.
+		publishers: 10,
 		memberships: 3,
 		platformRoles: 1,
 		// Nobody seeded follows the core-flow test's publisher.
@@ -64,6 +65,15 @@ test('seeds one admin, seven publishers, three with a designer each, and three s
 		superAdmin: true,
 		publisherMember: false
 	});
+	expect(
+		(await as('admin').query(api.admin.publishers, {}))
+			.filter((p) => p.status !== 'approved' || p.slug === 'admin-test-shop')
+			.map((p) => [p.name, p.status])
+	).toEqual([
+		['Copper Pot', 'pending'],
+		['Paper Lantern Books', 'pending'],
+		['Admin Test Shop', 'approved']
+	]);
 	for (const designer of ['alderOakDesigner', 'northwindDesigner', 'coreFlowDesigner'] as const) {
 		expect(await as(designer).query(api.users.access, {})).toEqual({
 			superAdmin: false,

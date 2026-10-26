@@ -11,8 +11,9 @@ const port = 5180;
 
 /**
  * Smoke tests (issue 35). `signed-out` needs only the app. `personas`, `inbox` (issue 38),
- * `publishers` (issue 135), `studio` (issues 42 and 140) and `core-flow` (issue 52) sign in as the people `vp run seed` creates, so they need real Clerk
- * development keys and a seeded Convex deployment.
+ * `publishers` (issue 135), `studio` (issues 42 and 140), `core-flow` (issue 52) and `admin`
+ * (issue 53) sign in as the people `vp run seed` creates, so they need real Clerk development
+ * keys and a seeded Convex deployment.
  */
 export default defineConfig({
 	testDir: './e2e',
@@ -47,6 +48,12 @@ export default defineConfig({
 		{
 			name: 'studio',
 			testMatch: 'studio.spec.ts',
+			dependencies: ['clerk-setup'],
+			use: devices['Desktop Chrome']
+		},
+		{
+			name: 'admin',
+			testMatch: 'admin.spec.ts',
 			dependencies: ['clerk-setup'],
 			use: devices['Desktop Chrome']
 		},

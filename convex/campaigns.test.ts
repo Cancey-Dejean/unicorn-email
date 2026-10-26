@@ -738,6 +738,61 @@ describe('scheduling', () => {
 	});
 });
 
+describe('suspended by an admin', () => {
+	/** Suspends Alder & Oak as a SuperAdmin, and returns that admin. */
+	const suspend = async ({ t, as, alderOak }: Fixture) => {
+		await t.run(async (ctx) => {
+			const userId = await ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|admin',
+				clerkId: 'admin'
+			});
+			await ctx.db.insert('platformRoles', { userId, role: 'superadmin' });
+		});
+		const admin = as('admin');
+		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' });
+		return admin;
+	};
+
+	test('a scheduled send is cancelled at once, and stays cancelled after reinstating', async () => {
+		const fixture = await seed();
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: Date.now() + hourMs
+		});
+		const admin = await suspend(fixture);
+		expect((await state(t, campaignId)).campaign.status).toBe('canceled');
+
+		await admin.mutation(api.admin.reinstate, { publisherId: fixture.alderOak });
+		await fanOut(t);
+		const result = await state(t, campaignId);
+		expect(result.campaign.status).toBe('canceled');
+		expect(result.job.status).toBe('canceled');
+		expect(result.deliveries).toEqual([]);
+	});
+
+	test('a send going out pauses at once and resumes once reinstated', async () => {
+		const fixture = await seed({ followers: batchSize + 5 });
+		const { t, designer, templateId } = fixture;
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await step(t);
+		const admin = await suspend(fixture);
+		const paused = await state(t, campaignId);
+		expect(paused.campaign).toMatchObject({ status: 'paused', delivered: batchSize });
+		expect(paused.job.status).toBe('paused');
+		await fanOut(t);
+		expect((await state(t, campaignId)).deliveries).toHaveLength(batchSize);
+
+		await admin.mutation(api.admin.reinstate, { publisherId: fixture.alderOak });
+		await designer.mutation(api.campaigns.resume, { campaignId });
+		await fanOut(t);
+		expect((await state(t, campaignId)).campaign).toMatchObject({
+			status: 'published',
+			delivered: batchSize + 5
+		});
+	});
+});
+
 describe('pause and stop', () => {
 	test('pausing stops the remaining batches; resume finishes without resending', async () => {
 		const followers = batchSize * 2 + 5;
