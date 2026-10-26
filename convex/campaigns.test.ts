@@ -838,6 +838,18 @@ describe('rate limit', () => {
 		await designer.action(api.campaigns.publish, publishArgs(templateId));
 	});
 
+	test("a publisher's own limit replaces the default", async () => {
+		const { t, designer, alderOak, templateId } = await seed();
+		await t.run((ctx) => ctx.db.patch(alderOak, { publishLimit: publishLimit + 2 }));
+		for (let i = 0; i < publishLimit + 2; i++) {
+			await designer.action(api.campaigns.publish, publishArgs(templateId));
+			await fanOut(t);
+		}
+		expect(await errorCode(designer.action(api.campaigns.publish, publishArgs(templateId)))).toBe(
+			'RATE_LIMITED'
+		);
+	});
+
 	test(`${testLimit} test sends an hour per member`, async () => {
 		const { designer, templateId } = await seed();
 		for (let i = 0; i < testLimit; i++) {

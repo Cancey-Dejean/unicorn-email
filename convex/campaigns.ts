@@ -205,20 +205,22 @@ function checkSchedule(scheduledFor: number, now: number) {
 }
 
 /**
- * Refuses with `RATE_LIMITED` once the publisher has published or scheduled `publishLimit`
- * times in the last 24 hours, saying when the oldest of those drops out of the window.
+ * Refuses with `RATE_LIMITED` once the publisher has published or scheduled its limit
+ * (`publishLimit` unless the publisher has its own) in the last 24 hours, saying when the
+ * oldest of those drops out of the window.
  */
-async function checkPublishRate(ctx: MutationCtx, publisherId: Id<'publishers'>, now: number) {
+async function checkPublishRate(ctx: MutationCtx, publisher: Doc<'publishers'>, now: number) {
+	const limit = publisher.publishLimit ?? publishLimit;
 	const recent = await ctx.db
 		.query('campaigns')
 		.withIndex('by_publisher', (q) =>
-			q.eq('publisherId', publisherId).gt('_creationTime', now - day)
+			q.eq('publisherId', publisher._id).gt('_creationTime', now - day)
 		)
-		.take(publishLimit);
-	if (recent.length >= publishLimit) {
+		.take(limit);
+	if (recent.length >= limit) {
 		throw new ConvexError({
 			code: 'RATE_LIMITED',
-			limit: publishLimit,
+			limit,
 			retryAt: recent[0]._creationTime + day
 		});
 	}
@@ -270,14 +272,14 @@ export const start = internalMutation({
 		const existing = await byKey(ctx, publisherId, key);
 		if (existing) return existing._id;
 
-		const { promotion } = await promotionToSend(ctx, template, args.version);
+		const { promotion, publisher } = await promotionToSend(ctx, template, args.version);
 		const latest = (await campaignsOf(ctx, promotion._id))[0];
 		if (latest && active.has(latest.status)) throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
 		const now = Date.now();
 		const scheduledFor = args.scheduledFor;
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
-		await checkPublishRate(ctx, publisherId, now);
+		await checkPublishRate(ctx, publisher, now);
 
 		const artifactId = await storeArtifact(ctx, {
 			publisherId,

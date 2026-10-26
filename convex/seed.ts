@@ -4,6 +4,7 @@ import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { deliver } from './deliveries';
 import {
+	coreFlowPublisher,
 	seedPeople,
 	seedPromotions,
 	seedPublishers,
@@ -24,7 +25,9 @@ const clerkIds = v.object({
 	alderOakDesigner: v.string(),
 	northwindDesigner: v.string(),
 	subscriberOne: v.string(),
-	subscriberTwo: v.string()
+	subscriberTwo: v.string(),
+	coreFlowDesigner: v.string(),
+	coreFlowSubscriber: v.string()
 } satisfies Record<SeedPerson, unknown>);
 
 /**
@@ -66,6 +69,9 @@ export const run = internalMutation({
 					createdBy: ids[owner ?? 'admin']
 				}));
 			if (owner) await addMembership(ctx, { publisherId, userId: ids[owner], role: 'owner' });
+			if (fields.slug === coreFlowPublisher.slug) {
+				await ctx.db.patch(publisherId, { publishLimit: coreFlowPublisher.publishLimit });
+			}
 			publisherIds[fields.slug] = publisherId;
 		}
 
