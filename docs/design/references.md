@@ -336,3 +336,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Upload sits in the toolbar** beside the view toggle, not in the page header, as New template does on Templates: in the app the header holds the studio links (Dashboard, Promotions, Templates, now Assets) and New promotion.
   - **Assets joins the studio links in the header**, as the app's sidebar has a single Studio entry. On phones the links scroll sideways, keeping the current one in view.
   - **After Insert, the cursor sits in the image's `alt=""`**, so the designer can describe the image straight away.
+
+### 12 — Public brands: directory, brand page and email visibility
+
+- **Date:** 2026-10-28
+- **Issue:** #161, part of the Public brand pages epic (#169). All three options share mock brands and their public emails and working behaviour (`designs/12-public-brands/parts/`): Sign up to follow for a visitor, which asks them to make an account and brings them back following; Follow and Following once signed in; Copy link on every email; and the studio's choice of who can see a promotion, where making one public from the list asks first. Two controls at the bottom right switch the screen (`?screen=directory|brand|email|studio`) and who is looking (`?as=visitor|reader`). They are for review only. Brands with more than one email reuse their one reviewed promotion under other titles, so some miniatures repeat.
+- **Shared in all three:** the sidebar for a visitor holds only Brands, with Sign in and Sign up at its foot; signed in, Brands takes Discover's place. Brand pages show only public emails, with one line saying followers also get subscribers-only ones in their inbox. Emails render through `PromotionFrame`.
+- **Options:**
+  1. [`designs/12-public-brands/option-1.tsx`](../../designs/12-public-brands/option-1.tsx) — A list, then the brand like an inbox: Brands as plain rows ending in Follow; a brand opens with its details and emails down the left and the chosen email in the reading pane; a shared link opens the same page with the email chosen (on phones, the email first). Studio: two radio choices.
+     - Mobbin: [Record Club — users](https://mobbin.com/screens/b1f25329-c946-472e-97c9-7821665104c0) — a centred list of avatar-and-name rows, Follow at the end
+     - Mobbin: [WhatsApp — find channels](https://mobbin.com/screens/ee96648f-f0c6-4623-8049-64c699b5e547) — the list on the left and what you picked filling the right
+     - Mobbin: [Matter — source profile](https://mobbin.com/screens/026a6d38-6e0a-47d0-bb40-e174715d67bb) — a large avatar, the name and Follow above the source's posts
+     - Mobbin: [Basecamp — who can see this](https://mobbin.com/screens/47bc6978-7b08-4431-b3b7-521fc26d9438) — two plain choices, each saying who it reaches
+  2. [`designs/12-public-brands/option-2.tsx`](../../designs/12-public-brands/option-2.tsx) — A storefront of their emails: Brands as cards led by a miniature of the latest email; a brand is a profile with a gallery of email miniatures, each opening large in a dialog with Newer and Older; a shared link opens the email on a page of its own with more from the brand below. Studio: one select.
+     - Mobbin: [Canva — creators](https://mobbin.com/screens/ca0799af-5e59-482b-83f4-642271f58a63) — cards led by a picture of their work, avatar overlapping, Follow under
+     - Mobbin: [Kit — creator directory](https://mobbin.com/screens/bc0367fa-f5ec-47af-8f19-172a4ab4bfe6) — a card grid with filters above
+     - Mobbin: [Dribbble — profile](https://mobbin.com/screens/7395c153-1745-4a68-9a8c-2ea2b38e15a4) — name, a line about them and Follow, their work as a grid below
+     - Mobbin: [Squarespace — email templates](https://mobbin.com/screens/4b685ff1-ec9c-47fb-8479-8cd1a212b279) — emails as tall miniatures, the name under each
+     - Mobbin: [beehiiv — email preview](https://mobbin.com/screens/a1ef764f-2406-4a18-870f-5a0b7d7a0e2b) — one email read large in a dialog
+     - Mobbin: [Replit — who can access](https://mobbin.com/screens/876efe26-6482-4e4e-af8c-61cac871a8b9) — one select naming the audience and what it means
+  3. [`designs/12-public-brands/option-3.tsx`](../../designs/12-public-brands/option-3.tsx) — The latest emails first: Brands leads with a row of brands to follow, then every brand's latest public emails as one feed by month; a brand is a dated list with each email opening in place; a shared link is a reading page with Newer and Older. Studio: one switch, "Show on your public brand page".
+     - Mobbin: [Telescope — subscribe to curators](https://mobbin.com/screens/3e78595c-5b7f-4982-b8e0-36b53b977952) — a short row of people to subscribe to, one button each
+     - Mobbin: [Substack — feed](https://mobbin.com/screens/b9d8ba56-a6af-49a0-bb86-9f267ee5674c) — posts across publications, the source above each title, a picture beside it
+     - Mobbin: [Canny — changelog](https://mobbin.com/screens/7cde0c8b-5a1f-447e-ad5c-4fe0fef9f807) — the date in its own column, each entry opening in place
+     - Mobbin: [Plane — publish](https://mobbin.com/screens/f6e00ee6-635c-41d4-b762-1876fc7ec11f) — publishing to the web as one switch, "anyone with the link can access"
+- **Pick:** awaiting the owner.
+- **Changes to chosen designs, whichever is picked:** the publish panel (08) gains "who can see it" before confirm, and the promotions list (06) gains a "Who can see it" column with a way to change it. These need the owner's approval with the pick.
