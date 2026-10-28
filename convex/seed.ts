@@ -4,8 +4,10 @@ import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { deliver } from './deliveries';
 import {
+	adminTestPublisher,
 	coreFlowPublisher,
 	seedPeople,
+	seedApplications,
 	seedPromotions,
 	seedPublishers,
 	seedSends,
@@ -32,8 +34,8 @@ const clerkIds = v.object({
 
 /**
  * Writes the seed people, publishers, memberships and the SuperAdmin role (issue 34), the
- * subscribers' follows, promotions and inbox deliveries (issue 40), and the designers' templates
- * and drafts (issue 42). Returns each draft's template ID, for the editor's URL. Run it
+ * subscribers' follows, promotions and inbox deliveries (issue 40), the designers' templates
+ * and drafts (issue 42), and publisher applications for the admin to review (issue 53). Returns each draft's template ID, for the editor's URL. Run it
  * through `vp run seed`, which creates the people in Clerk first and passes their Clerk IDs.
  * Everything is looked up before it is inserted, so running it again changes nothing.
  * Internal, so only the CLI with deploy access can call it.
@@ -73,6 +75,19 @@ export const run = internalMutation({
 				await ctx.db.patch(publisherId, { publishLimit: coreFlowPublisher.publishLimit });
 			}
 			publisherIds[fields.slug] = publisherId;
+		}
+
+		for (const [fields, status] of [
+			...seedApplications.map((application) => [application, 'pending'] as const),
+			[adminTestPublisher, 'approved'] as const
+		]) {
+			const existing = await ctx.db
+				.query('publishers')
+				.withIndex('by_slug', (q) => q.eq('slug', fields.slug))
+				.unique();
+			if (existing === null) {
+				await ctx.db.insert('publishers', { ...fields, status, createdBy: ids.admin });
+			}
 		}
 
 		const adminRole = await ctx.db

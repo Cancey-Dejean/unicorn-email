@@ -272,6 +272,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - Status is always an icon and a word (`parts/admin-badge.tsx`).
 - **Sidebar:** `AppSidebar` takes `persona="admin"` with Publishers, Promotions and Audit log. With this pick there is no separate Promotions page; whether the sidebar keeps that link is decided when the admin is built (Phase 6).
 - **Not in the issue, shown in the mock:** report counts on promotions, anticipating the subscriber report action in Phase 6.
+- **Built in #53, approve and suspend (awaiting the owner's approval):**
+  - **The sidebar keeps one Admin link**, to Publishers, as the shell already had it; there is no separate Promotions page with this pick.
+  - **Promotions are listed but have no action yet.** Take down, Restore and the promotion sheet come with #54, the Audit log sheet with #55; the publisher's own History is here.
+  - **Suspending cancels scheduled sends at once** and pauses one going out, as the dialog says. Reinstating doesn't bring a cancelled send back; a paused one waits for the publisher's Resume.
+  - **The list and detail show only what the app has:** initials in place of artwork, the follower count, "Applied" or "Since" with the date, and the cadence and website when given.
 
 ### 10 — Auth and onboarding
 
