@@ -41,7 +41,8 @@ export const builtDesigns = [
 	'11-studio-assets/chosen',
 	'12-public-brands/option-1',
 	'12-public-brands/option-2',
-	'12-public-brands/option-3'
+	'12-public-brands/option-3',
+	'12-public-brands/chosen'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

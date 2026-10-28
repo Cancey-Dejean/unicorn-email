@@ -360,5 +360,12 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [Substack — feed](https://mobbin.com/screens/b9d8ba56-a6af-49a0-bb86-9f267ee5674c) — posts across publications, the source above each title, a picture beside it
      - Mobbin: [Canny — changelog](https://mobbin.com/screens/7cde0c8b-5a1f-447e-ad5c-4fe0fef9f807) — the date in its own column, each entry opening in place
      - Mobbin: [Plane — publish](https://mobbin.com/screens/f6e00ee6-635c-41d4-b762-1876fc7ec11f) — publishing to the web as one switch, "anyone with the link can access"
-- **Pick:** awaiting the owner.
-- **Changes to chosen designs, whichever is picked:** the publish panel (08) gains "who can see it" before confirm, and the promotions list (06) gains a "Who can see it" column with a way to change it. These need the owner's approval with the pick.
+- **Pick:** Option 1, with a search field on Brands. Built as [`designs/12-public-brands/chosen.tsx`](../../designs/12-public-brands/chosen.tsx).
+- **Reason:** Owner's words: "I like option 1 but this will need a search input field as well".
+- **What this settles:**
+  - **Brands replaces Discover** and is open to everyone: a search field, the category chips, then plain rows (avatar, name, description, category and number of public emails) each ending in Follow, or Sign up to follow for a visitor. Search finds brands by name, description or category, together with the chosen category; with no match it says so and offers Show all brands.
+  - **A brand opens like the inbox:** its details, Follow and the line for followers down the left, then its public emails; the chosen email in the reading pane beside them, with Copy link. On phones the list and the email take turns.
+  - **A shared link opens the brand's page with that email chosen**; on phones the email comes first, with the way back to the brand above it.
+  - **Signed out, the sidebar holds only Brands**, with Sign in and Sign up at its foot. Sign up to follow asks them to make an account and brings them back following.
+  - **Studio:** the publish panel (08) gains "Who can see it?" as two radio choices, Subscribers only (the default) and Public, before confirm, and the confirm line says when it will also show on the brand page. The promotions list (06) gains a "Who can see it" column; its menu makes a promotion public, asking first, or subscribers only again.
+- **Changes to chosen designs:** 08 and 06 as above, shown in option 1's studio screen and picked with it.

@@ -992,7 +992,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The Brands directory and a brand’s page for anyone, signed in or not, one email by link, and choosing who can see a promotion in the studio.',
 		persona: 'shared',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 161,
 		options: [
 			{
@@ -1093,6 +1093,30 @@ export const groups: DesignGroup[] = [
 						url: 'https://mobbin.com/screens/f6e00ee6-635c-41d4-b762-1876fc7ec11f',
 						taken:
 							'Publishing to the web as one switch, with a line saying anyone with the link can see it.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1 with search',
+				summary:
+					'Option 1 as built, with a search field above the categories on Brands that finds brands by name, description or category.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Record Club',
+						url: 'https://mobbin.com/screens/b1f25329-c946-472e-97c9-7821665104c0',
+						taken: 'The list of brands as plain rows with Follow at the end.'
+					},
+					{
+						app: 'Matter',
+						url: 'https://mobbin.com/screens/026a6d38-6e0a-47d0-bb40-e174715d67bb',
+						taken: 'The brand’s profile above its list of emails, read beside it.'
+					},
+					{
+						app: 'Basecamp',
+						url: 'https://mobbin.com/screens/47bc6978-7b08-4431-b3b7-521fc26d9438',
+						taken: '“Who can see it?” as two plain choices in the studio.'
 					}
 				]
 			}

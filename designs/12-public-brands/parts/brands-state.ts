@@ -34,6 +34,7 @@ export function useBrands() {
 	const [emailId, setEmailId] = useState<string | null>(publicEmails[0].id);
 	const [following, setFollowing] = useState<string[]>(followedSlugs);
 	const [category, setCategory] = useState<string | null>(null);
+	const [query, setQuery] = useState('');
 	// The brand a visitor tried to follow, while the sign-up prompt is open.
 	const [signUpFor, setSignUpFor] = useState<Brand | null>(null);
 	const [copied, setCopied] = useState<string | null>(null);
@@ -58,7 +59,17 @@ export function useBrands() {
 		setCategory,
 		signUpFor,
 		copied,
-		visibleBrands: category === null ? brands : brands.filter((b) => b.category === category),
+		query,
+		setQuery,
+		/** The brands in the chosen category whose name, description or category match the search. */
+		visibleBrands: brands.filter((b) => {
+			if (category !== null && b.category !== category) return false;
+			const words = query.trim().toLowerCase();
+			return (
+				words === '' ||
+				[b.name, b.description, b.category].some((text) => text.toLowerCase().includes(words))
+			);
+		}),
 
 		openBrand: (target: Brand) => {
 			setBrandSlug(target.slug);

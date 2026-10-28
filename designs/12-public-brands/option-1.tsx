@@ -94,7 +94,7 @@ function Directory({ state }: { state: BrandsState }) {
 	);
 }
 
-function BrandPage({ state, linked }: { state: BrandsState; linked: boolean }) {
+export function BrandPage({ state, linked }: { state: BrandsState; linked: boolean }) {
 	const brand = state.brand;
 	// Phones show one side at a time: a shared link starts on the email, a brand on its list.
 	const [reading, setReading] = useState(linked);
