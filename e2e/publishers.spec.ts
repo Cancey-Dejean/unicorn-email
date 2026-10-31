@@ -72,11 +72,28 @@ test('following in Brands states the consent and moves the publisher to Subscrip
 	await expect(dialog).toContainText('We record when you followed.');
 	await dialog.getByRole('button', { name: 'Follow' }).click();
 	await expect(lumen).toBeHidden();
-	await expect(page.getByText('You follow every publisher in this category.')).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Following Lumen Running', pressed: true })
+	).toBeVisible();
 
 	await page.goto('/subscriptions');
 	await expect(page.getByRole('switch', { name: 'Follow Lumen Running' })).toBeChecked();
 	await toggle(page, 'Lumen Running', 'Unfollow');
 	// Nothing from Lumen Running reached this inbox, so it leaves Subscriptions altogether.
 	await expect(page.getByRole('switch', { name: 'Follow Lumen Running' })).toHaveCount(0);
+});
+
+test('search in Brands finds brands by name, description or category', async ({ page }) => {
+	await signIn(page);
+	await page.goto('/brands');
+	const search = page.getByRole('searchbox', { name: 'Search brands' });
+	await search.fill('lumen');
+	await expect(page.getByRole('link', { name: /Lumen Running/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Kiln Ceramics/ })).toHaveCount(0);
+
+	await search.fill('no brand is called this');
+	await expect(page.getByText('No brands match “no brand is called this”')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all brands' }).click();
+	await expect(search).toHaveValue('');
+	await expect(page.getByRole('link', { name: /Kiln Ceramics/ })).toBeVisible();
 });

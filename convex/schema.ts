@@ -24,6 +24,8 @@ export const consentSource = v.union(
 	v.literal('onboarding'),
 	v.literal('discover'),
 	v.literal('subscriptions'),
+	/** The Brands directory, which replaced Discover (issue 166). */
+	v.literal('brands'),
 	v.literal('seed')
 );
 

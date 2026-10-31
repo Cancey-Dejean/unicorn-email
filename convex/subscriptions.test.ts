@@ -106,6 +106,15 @@ describe('follow', () => {
 		expect(row).not.toHaveProperty('revokedAt');
 	});
 
+	test('records a follow from Brands as coming from there', async () => {
+		const { as, subscriptions, northwind } = await seed();
+		await as('subscriber').mutation(api.subscriptions.follow, {
+			publisherId: northwind,
+			source: 'brands'
+		});
+		expect((await subscriptions())[0]).toMatchObject({ publisherId: northwind, source: 'brands' });
+	});
+
 	test('following again while subscribed keeps the first consent', async () => {
 		const { as, subscriptions, northwind } = await seed();
 		const subscriber = as('subscriber');

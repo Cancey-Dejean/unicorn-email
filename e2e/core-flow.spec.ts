@@ -58,9 +58,9 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 			await subscriber.getByRole('button', { name: 'Testing', exact: true }).click();
 		};
 		await testing();
-		const allFollowed = subscriber.getByText('You follow every publisher in this category.');
-		await expect(follow.or(allFollowed)).toBeVisible();
-		if (await allFollowed.isVisible()) {
+		const alreadyFollowing = subscriber.getByRole('button', { name: `Following ${shop}` });
+		await expect(follow.or(alreadyFollowing)).toBeVisible();
+		if (await alreadyFollowing.isVisible()) {
 			await unfollow(subscriber);
 			await testing();
 		}
@@ -71,7 +71,7 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		// of the accessibility tree, so the button reads as hidden before anything is saved.
 		await expect(consent).toBeHidden();
 		following = true;
-		await expect(follow).toBeHidden();
+		await expect(alreadyFollowing).toBeVisible();
 		await subscriber.goto('/subscriptions');
 		await expect(followSwitch).toBeChecked();
 

@@ -25,6 +25,7 @@ test('Brands opens signed out, with only Brands in the sidebar and the ways in',
 	await page.goto('/brands');
 	await expect(page).toHaveURL('/brands');
 	await expect(page.getByRole('heading', { name: 'Brands', level: 1 })).toBeVisible();
+	await expect(page.getByRole('searchbox', { name: 'Search brands' })).toBeVisible();
 	const sidebar = page.locator('[data-sidebar="sidebar"]');
 	await expect(sidebar.getByRole('link', { name: 'Brands' })).toBeVisible();
 	for (const name of ['Inbox', 'Subscriptions', 'Studio', 'Admin']) {
@@ -58,4 +59,20 @@ test('signing in from a brand page comes back to it', async ({ page }) => {
 	await expect(
 		page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Sign in' })
 	).toHaveAttribute('href', '/sign-in?redirect_url=%2Fbrands%2Fno-such-brand');
+});
+
+test('a visitor’s Sign up to follow asks them to make an account, then comes back', async ({
+	page
+}) => {
+	await page.goto('/brands');
+	await page.getByRole('button', { name: 'Sign up to follow Alder & Oak' }).click();
+	const prompt = page.getByRole('dialog', { name: 'Follow Alder & Oak' });
+	await expect(prompt.getByRole('button', { name: 'Sign up and follow' })).toHaveAttribute(
+		'href',
+		'/sign-up?redirect_url=%2Fbrands%3Ffollow%3Dalder-oak'
+	);
+	await expect(prompt.getByRole('button', { name: 'I have an account: sign in' })).toHaveAttribute(
+		'href',
+		'/sign-in?redirect_url=%2Fbrands%3Ffollow%3Dalder-oak'
+	);
 });
