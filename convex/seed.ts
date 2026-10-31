@@ -29,7 +29,8 @@ const clerkIds = v.object({
 	subscriberOne: v.string(),
 	subscriberTwo: v.string(),
 	coreFlowDesigner: v.string(),
-	coreFlowSubscriber: v.string()
+	coreFlowSubscriber: v.string(),
+	publicPagesDesigner: v.string()
 } satisfies Record<SeedPerson, unknown>);
 
 /**
@@ -196,7 +197,8 @@ async function seedInbox(
 		).find((p) => p.title === title && p.currentRevisionId !== undefined);
 		if (existing) {
 			if (existing.visibility !== visibility) await ctx.db.patch(existing._id, { visibility });
-			promotions[source] = {
+			// The first promotion from a source is the one `seedSends` sends.
+			promotions[source] ??= {
 				promotionId: existing._id,
 				revisionId: existing.currentRevisionId!
 			};
@@ -217,7 +219,7 @@ async function seedInbox(
 			preheader,
 			publishedBy: createdBy
 		});
-		promotions[source] = { promotionId, revisionId };
+		promotions[source] ??= { promotionId, revisionId };
 	}
 
 	// The nth send of a promotion is its nth campaign, oldest campaign first.
