@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
 	cacheComponents: true,
 	images: { remotePatterns: convexSite ? [new URL(`${convexSite}/assets/**`)] : [] },
 	partialPrefetching: true,
+	// Brands replaced Discover (issue 165).
+	redirects: async () => [{ source: '/discover', destination: '/brands', permanent: true }],
 	reactCompiler: true,
 	turbopack: {
 		rules: {

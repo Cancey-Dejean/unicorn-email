@@ -49,12 +49,12 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 	let following = false;
 
 	try {
-		// The subscriber follows the shop from Discover, where it is alone in its category. A run
+		// The subscriber follows the shop from Brands, where it is alone in its category. A run
 		// stopped before its cleanup leaves them following: unfollow first.
 		const follow = subscriber.getByRole('button', { name: `Follow ${shop}` });
 		const followSwitch = subscriber.getByRole('switch', { name: `Follow ${shop}` });
 		const testing = async () => {
-			await subscriber.goto('/discover');
+			await subscriber.goto('/brands');
 			await subscriber.getByRole('button', { name: 'Testing', exact: true }).click();
 		};
 		await testing();

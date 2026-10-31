@@ -48,8 +48,8 @@ export function EmptyInbox() {
 						</ul>
 					</div>
 				) : null}
-				<Button variant="link" nativeButton={false} render={<Link href="/discover" />}>
-					See all publishers in Discover
+				<Button variant="link" nativeButton={false} render={<Link href="/brands" />}>
+					See all brands
 				</Button>
 			</StateMessage>
 			<FollowDialog

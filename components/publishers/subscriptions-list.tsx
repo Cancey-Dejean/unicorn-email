@@ -19,7 +19,7 @@ import { formatReceived } from '@/lib/inbox';
 const noFollows = {
 	icon: UsersIcon,
 	title: 'You don’t follow any publishers yet',
-	description: 'Follow publishers in Discover and their promotions arrive in your inbox.'
+	description: 'Follow brands in Brands and their promotions arrive in your inbox.'
 };
 
 export function SubscriptionsList() {
@@ -29,8 +29,8 @@ export function SubscriptionsList() {
 	if (rows?.length === 0) {
 		return (
 			<StateMessage words={noFollows}>
-				<Button nativeButton={false} render={<Link href="/discover" />}>
-					Discover publishers
+				<Button nativeButton={false} render={<Link href="/brands" />}>
+					Browse brands
 				</Button>
 			</StateMessage>
 		);
