@@ -5,6 +5,9 @@
 // brings them back to this page with the consent dialog open, so they still agree to follow.
 import { CheckIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import type { Confirming, FollowablePublisher } from '@/components/inbox/follow-dialog';
 import { PublisherAvatar } from '@/components/inbox/publisher-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -102,4 +105,24 @@ export function SignUpPrompt({
 			</DialogContent>
 		</Dialog>
 	);
+}
+
+/**
+ * Back from Sign up to follow, signed in: asks to confirm following the brand named in the
+ * address, then drops it from the address. Following still needs their consent.
+ */
+export function useFollowOnReturn(
+	brands: { brand: FollowablePublisher & { slug: string }; following: boolean }[],
+	signedIn: boolean,
+	ask: (confirming: Confirming) => void
+) {
+	const slug = useSearchParams().get(followParam);
+	const pathname = usePathname();
+	const router = useRouter();
+	useEffect(() => {
+		if (slug === null || !signedIn) return;
+		const listed = brands.find((b) => b.brand.slug === slug);
+		if (listed && !listed.following) ask({ publisher: listed.brand, action: 'follow' });
+		router.replace(pathname, { scroll: false });
+	}, [slug, signedIn, brands, ask, pathname, router]);
 }

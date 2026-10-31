@@ -76,3 +76,66 @@ test('a visitor’s Sign up to follow asks them to make an account, then comes b
 		'/sign-in?redirect_url=%2Fbrands%3Ffollow%3Dalder-oak'
 	);
 });
+
+// Brand pages (issue 167), on the seed: Northwind Coffee made its Guji email public; Alder &
+// Oak made nothing public.
+const guji = 'New harvest: Ethiopia Guji is back';
+
+test('a visitor browses a brand and opens an email by its own link', async ({ page, browser }) => {
+	await page.goto('/brands');
+	await page.getByRole('link', { name: /Northwind Coffee/ }).click();
+	await expect(page).toHaveURL('/brands/northwind-coffee');
+	await expect(page.getByRole('heading', { name: 'Northwind Coffee', level: 1 })).toBeVisible();
+	await expect(page.getByText('Followers also get subscribers-only emails')).toBeVisible();
+	const emails = page.getByRole('list', { name: 'Public emails from Northwind Coffee' });
+	// The brand's newest email is in the reading pane.
+	const frame = page.locator(`iframe[title="Email from Northwind Coffee: ${guji}"]`);
+	await expect(frame).toBeVisible();
+	expect(await frame.getAttribute('srcdoc')).toContain('Guji');
+
+	await emails.getByRole('link', { name: new RegExp(guji) }).click();
+	await expect(page).toHaveURL(/\/brands\/northwind-coffee\/[^/]+$/);
+	await expect(emails.locator('a[aria-current="page"]')).toContainText(guji);
+	const link = page.url();
+
+	// The link works on its own, signed out, with the email's title in the page's.
+	const other = await (await browser.newContext()).newPage();
+	await other.goto(link);
+	await expect(other).toHaveTitle(`${guji} · Northwind Coffee · Email Mark`);
+	await expect(other.locator(`iframe[title="Email from Northwind Coffee: ${guji}"]`)).toBeVisible();
+	await other.context().close();
+});
+
+test('a brand with no public emails says so', async ({ page }) => {
+	await page.goto('/brands/alder-oak');
+	await expect(page.getByText('No public emails yet')).toBeVisible();
+	await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('on a phone, a shared link opens on the email, with the way back to the brand', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/brands/northwind-coffee');
+	const emails = page.getByRole('list', { name: 'Public emails from Northwind Coffee' });
+	await expect(emails).toBeVisible();
+	await expect(page.locator('iframe')).toBeHidden();
+
+	await emails.getByRole('link', { name: new RegExp(guji) }).click();
+	await expect(page.locator('iframe')).toBeVisible();
+	await expect(emails).toBeHidden();
+	await page.getByRole('button', { name: 'Northwind Coffee', exact: true }).click();
+	await expect(page).toHaveURL('/brands/northwind-coffee');
+	await expect(emails).toBeVisible();
+});
+
+test('another brand’s email under this brand’s address is not found', async ({ page }) => {
+	await page.goto('/brands/northwind-coffee');
+	await page
+		.getByRole('list', { name: 'Public emails from Northwind Coffee' })
+		.getByRole('link', { name: new RegExp(guji) })
+		.click();
+	const id = page.url().split('/').pop()!;
+	await page.goto(`/brands/lumen-running/${id}`);
+	await expect(page.getByText(/could not be found/i)).toBeVisible();
+});

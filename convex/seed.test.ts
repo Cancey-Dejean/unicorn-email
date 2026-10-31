@@ -226,3 +226,22 @@ test('each designer gets a gallery template and a draft started from it, and onl
 	// Running it again returns the same drafts and adds nothing.
 	expect(await t.mutation(internal.seed.run, { clerkIds })).toEqual(drafts);
 });
+
+test('Northwind Coffee and Lumen Running each have a public email; Alder & Oak has none', async () => {
+	const { t } = setup();
+	await t.mutation(internal.seed.run, { clerkIds });
+	const emails = async (slug: string) =>
+		(await t.query(api.brands.brand, { slug }))?.emails.map((e) => e.title);
+	expect(await emails('northwind-coffee')).toEqual(['New harvest: Ethiopia Guji is back']);
+	expect(await emails('lumen-running')).toEqual(['Meet the Stride 4']);
+	expect(await emails('alder-oak')).toEqual([]);
+
+	// Seeding again puts a changed visibility back.
+	await t.run(async (ctx) => {
+		for (const p of await ctx.db.query('promotions').collect()) {
+			await ctx.db.patch(p._id, { visibility: undefined });
+		}
+	});
+	await t.mutation(internal.seed.run, { clerkIds });
+	expect(await emails('northwind-coffee')).toHaveLength(1);
+});
