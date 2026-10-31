@@ -2,9 +2,10 @@
 
 // A promotion's one primary action, and its "…" menu (06). Until publishing arrives (Phase 5),
 // a draft is edited and a published promotion previewed; Reschedule, Pause, View results,
-// Resume and Fix and retry join with their statuses.
-import { useQuery } from 'convex/react';
-import { EllipsisIcon } from 'lucide-react';
+// Resume and Fix and retry join with their statuses. The menu also changes who can see it
+// (design 12): making a promotion public asks first; subscribers only again doesn't.
+import { useMutation, useQuery } from 'convex/react';
+import { EllipsisIcon, GlobeIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PromotionFrame } from '@/components/promotion-frame';
@@ -21,11 +22,13 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import { editorHref, type StudioPromotion } from '@/lib/studio';
+import { MakePublicDialog } from '../visibility';
 
 function PreviewDialog({
 	promotion,
@@ -104,6 +107,22 @@ export function PromotionActions({
 	primary?: boolean;
 }) {
 	const [previewing, setPreviewing] = useState(false);
+	const [confirmingPublic, setConfirmingPublic] = useState(false);
+	const [changing, setChanging] = useState(false);
+	const [failed, setFailed] = useState(false);
+	const setVisibility = useMutation(api.promotions.setVisibility);
+	const change = async (visibility: StudioPromotion['visibility']) => {
+		setChanging(true);
+		setFailed(false);
+		try {
+			await setVisibility({ promotionId: promotion._id, visibility });
+			setConfirmingPublic(false);
+		} catch {
+			setFailed(true);
+		} finally {
+			setChanging(false);
+		}
+	};
 	return (
 		<div className="flex shrink-0 items-center gap-1">
 			{primary ? (
@@ -124,10 +143,36 @@ export function PromotionActions({
 						</DropdownMenuItem>
 					) : null}
 					<DropdownMenuItem onClick={() => setPreviewing(true)}>Preview</DropdownMenuItem>
+					<DropdownMenuSeparator />
+					{promotion.visibility === 'public' ? (
+						<DropdownMenuItem disabled={changing} onClick={() => void change('subscribers')}>
+							<UsersIcon />
+							Make subscribers only
+						</DropdownMenuItem>
+					) : (
+						<DropdownMenuItem
+							onClick={() => {
+								setFailed(false);
+								setConfirmingPublic(true);
+							}}
+						>
+							<GlobeIcon />
+							Make public…
+						</DropdownMenuItem>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{previewing ? (
 				<PreviewDialog promotion={promotion} onClose={() => setPreviewing(false)} />
+			) : null}
+			{confirmingPublic ? (
+				<MakePublicDialog
+					title={promotion.title}
+					pending={changing}
+					failed={failed}
+					onConfirm={() => void change('public')}
+					onClose={() => setConfirmingPublic(false)}
+				/>
 			) : null}
 		</div>
 	);

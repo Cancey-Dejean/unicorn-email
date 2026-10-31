@@ -192,7 +192,16 @@ export const confirmTitle = (at: number | null) =>
 	at === null ? 'Publish now?' : `Schedule for ${atLabel(at)}?`;
 
 /** States plainly what cannot be undone. `at` is the time chosen with Later, or null for now. */
-export function ConfirmText({ followers, at }: { followers: number; at: number | null }) {
+export function ConfirmText({
+	followers,
+	at,
+	isPublic = false
+}: {
+	followers: number;
+	at: number | null;
+	/** It will also show on the publisher's public brand page. */
+	isPublic?: boolean;
+}) {
 	const total = <span className="font-medium tabular-nums">{followersOf(followers)}</span>;
 	return (
 		<div>
@@ -204,6 +213,11 @@ export function ConfirmText({ followers, at }: { followers: number; at: number |
 						This goes out {atLabel(at)} to everyone following then, about {total}.
 					</>
 				)}
+				{isPublic
+					? at === null
+						? ' It also shows on your public brand page, where anyone can read it.'
+						: ' Once it goes out, it also shows on your public brand page, where anyone can read it.'
+					: null}
 			</p>
 			<p className="mt-2 text-sm text-muted-foreground">
 				{at === null
