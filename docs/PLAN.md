@@ -28,13 +28,15 @@ Decisions locked for the MVP:
 
 ## Roles
 
-| Capability                                                  | SuperAdmin                      | Designer                | Subscriber |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- |
-| Approve / suspend publishers, take down promotions          | Yes, audited                    | No                      | No         |
-| Create, edit, preview, publish own publisher's promotions   | No (support access is post-MVP) | Yes, own publisher only | No         |
-| See own publisher's audience                                | Audited                         | Aggregate counts only   | No         |
-| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber                   | As subscriber           | Yes        |
-| Compose / reply / forward                                   | No                              | No                      | No         |
+| Capability                                                  | SuperAdmin                      | Designer                | Subscriber | Visitor (signed out) |
+| ----------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- | -------------------- |
+| Approve / suspend publishers, take down promotions          | Yes, audited                    | No                      | No         | No                   |
+| Create, edit, preview, publish own publisher's promotions   | No (support access is post-MVP) | Yes, own publisher only | No         | No                   |
+| Set a promotion's visibility (Subscribers only / Public)    | No                              | Yes, own publisher only | No         | No                   |
+| See own publisher's audience                                | Audited                         | Aggregate counts only   | No         | No                   |
+| Browse brands; read public promotions                       | Yes                             | Yes                     | Yes        | Yes                  |
+| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
+| Compose / reply / forward                                   | No                              | No                      | No         | No                   |
 
 Authorization rules:
 
@@ -43,6 +45,7 @@ Authorization rules:
 3. Every designer resource is scoped to a `publisherId` validated against membership — never accepted from the client as-is.
 4. Inbox data is readable only by the owning subscriber. A delivery's content is resolved from the delivery record, never from a client-supplied revision or artifact ID.
 5. SuperAdmin actions write an audit event.
+6. Functions anyone may call signed out are marked `// auth: public` with the reason (`convex/lib/auth.test.ts` enforces the marker). The brand queries among them return only approved publishers and, of those, only promotions that are public, active (not removed) and actually sent (no drafts, test sends or scheduled sends that haven't started), at their current revision's stored sanitized artifact. They return no follower counts or subscriber data, and resolve content from the promotion on the server, never from a client-supplied revision or artifact ID. Anything else, including a guessed ID, reads as not found.
 
 ## How this differs from the starter plan
 
@@ -178,7 +181,19 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 
 - Admin: approve/suspend publisher, take down promotion (hides deliveries, keeps records), audit log view; subscriber "report" action feeding a simple list.
 - Hardening: rate limits and quotas, decision on separate content origin (ADR-002 follow-up), account deletion/export, a11y and cross-browser pass, error monitoring, deploy (Vercel adapter + Convex production deployment + Clerk production instance), rollback notes.
-- Run the launch checklist below.
+- Run the launch checklist below, after the public brand pages milestone.
+
+## Public brand pages (before launch)
+
+Anyone, signed in or not, can browse brands and read the emails a brand chose to make public. The milestone comes after Phase 6's admin work and before the launch checklist (#60). Tracked as epic #169; design group 12 (#161) is its design gate. It absorbs the public profiles and directory of #68, which keeps shareable follow links and the embeddable follow button.
+
+- **Visibility.** Each promotion is **Subscribers only** (the default) or **Public**. It is chosen in the publish panel, defaulting to the promotion's current choice, and changeable later from the studio's promotions list. It is a promotion setting, not content: changing it creates no revision and changes no delivery. Existing promotions read as Subscribers only, so no migration is needed.
+- **Brands replaces Discover.** A **Brands** item in the sidebar for everyone lists every approved brand with Discover's category filter and a search field (`/brands`). Signed in, each brand has Follow (the existing consent dialog); signed out, Sign up to follow, which comes back to the page. `/discover` redirects to `/brands`.
+- **Brand page** (`/brands/[slug]`): the brand's details and its public emails, newest first, each at its current revision, the selected one rendered in `PromotionFrame`. Each email has a shareable URL (`/brands/[slug]/[promotionId]`) that works signed out, with metadata from the brand and the email's title.
+- **Hidden entirely.** Subscribers-only, removed, draft, test-send and not-yet-started promotions never appear, and nothing hints they exist. Waiting and suspended publishers have no page. Followers still get every promotion in their inbox.
+- **Same frame, same artifact.** Public pages render the stored sanitized artifact in the same `PromotionFrame` as the inbox ([ADR-002](adr/002-content-trust-boundary.md)). The UI says "Brands"; code keeps "publishers".
+
+**Acceptance:** a signed-out visitor can browse brands and read every public email, and nothing else; a designer can make a promotion public when publishing and change it back later; anonymous queries are covered by `convex-test` cases for every hidden kind of content, and by e2e signed out and signed in.
 
 ## Post-MVP roadmap
 
@@ -203,7 +218,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 ### Phase 9 — Publisher growth and insight
 
 - Privacy-preserving analytics: delivered / opened / expanded / favorited / unfollowed as aggregates only, minimum-cohort threshold, no per-subscriber view.
-- Public publisher profile pages and a discover directory with categories and search; shareable follow links and an embeddable follow button.
+- Shareable follow links and an embeddable follow button (public brand pages and the directory moved before launch, see [Public brand pages](#public-brand-pages-before-launch)).
 - Teams: invite members, roles (`owner`, `publisher_admin`, `designer`), switch between publishers.
 - Template gallery: starter templates, duplicate across promotions, reusable snippets.
 
@@ -261,3 +276,5 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 - [ ] Admin can suspend a publisher and take down a promotion.
 - [ ] Monitoring, backups, rollback and incident ownership documented.
 - [ ] No compose / reply / forward anywhere in UI or API.
+- [ ] Signed-out visitors reach only public content: the brands routes and nothing else, and anonymous functions return only approved publishers' public, active promotions.
+- [ ] Subscribers-only promotions never appear on public pages, including by a guessed or shared link.
