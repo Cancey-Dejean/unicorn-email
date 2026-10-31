@@ -158,7 +158,7 @@ function toCard(p: Doc<'publishers'>): Infer<typeof publisherCard> {
 }
 
 /** IDs of the publishers `subscriberId` follows now. */
-async function followedIds(ctx: QueryCtx, subscriberId: Id<'users'>) {
+export async function followedIds(ctx: QueryCtx, subscriberId: Id<'users'>) {
 	const follows = await ctx.db
 		.query('subscriptions')
 		.withIndex('by_subscriber_revoked', (q) =>
@@ -172,7 +172,7 @@ async function followedIds(ctx: QueryCtx, subscriberId: Id<'users'>) {
  * Every approved publisher, by name, and which of them the caller doesn't follow. No ranking
  * or profiling: Discover and the suggestions are alphabetical.
  */
-async function approvedAndUnfollowed(ctx: QueryCtx) {
+export async function approvedAndUnfollowed(ctx: QueryCtx) {
 	// A caller whose `users` row is still being created follows nobody yet.
 	const user = await getUser(ctx);
 	const approved = (
