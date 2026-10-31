@@ -45,6 +45,12 @@ export const campaignStatus = v.union(
 /** `removed` is a SuperAdmin takedown (Phase 6); it is audited and can be restored. */
 export const promotionStatus = v.union(v.literal('active'), v.literal('removed'));
 
+/**
+ * Who can read a promotion: its publisher's followers only, in their inbox, or anyone too, on
+ * the publisher's public brand page. Absent means subscribers only.
+ */
+export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('public'));
+
 // Clerk establishes identity; these tables establish permissions (PLAN.md, "Roles").
 export default defineSchema({
 	/** One row per Clerk user, created by the Clerk webhook or on the first authenticated call. */
@@ -139,8 +145,15 @@ export default defineSchema({
 		currentRevisionId: v.optional(v.id('publicationRevisions')),
 		/** Why, when removed. */
 		statusReason: v.optional(v.string()),
-		statusChangedAt: v.optional(v.number())
-	}).index('by_publisher', ['publisherId']),
+		statusChangedAt: v.optional(v.number()),
+		/**
+		 * A setting, not content: changing it makes no revision and changes no delivery. Absent
+		 * means subscribers only, so promotions from before it existed need no migration.
+		 */
+		visibility: v.optional(promotionVisibility)
+	})
+		.index('by_publisher', ['publisherId'])
+		.index('by_publisher_visibility', ['publisherId', 'visibility']),
 
 	/**
 	 * Designer-authored HTML and CSS (issue 41). Without `promotionId` it is a template in the

@@ -968,3 +968,109 @@ describe('the Publish panel', () => {
 		expect(await row()).toMatchObject({ status: 'published', delivered: 2 });
 	});
 });
+
+describe('visibility', () => {
+	const visibilityOf = (t: Fixture['t'], promotionId: Id<'promotions'>) =>
+		t.run(async (ctx) => (await ctx.db.get(promotionId))!.visibility ?? 'subscribers');
+
+	test('a promotion is subscribers only until made public', async () => {
+		const { t, designer, templateId, promotionId } = await seed();
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+	});
+
+	test('publishing can make it public; a later publish without a choice keeps it', async () => {
+		const { t, designer, templateId, promotionId } = await seed();
+		await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			visibility: 'public'
+		});
+		await fanOut(t);
+		expect(await visibilityOf(t, promotionId)).toBe('public');
+
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(await visibilityOf(t, promotionId)).toBe('public');
+	});
+
+	test('a publish that is refused leaves it as it was', async () => {
+		const { t, designer, templateId, promotionId } = await seed();
+		expect(
+			await errorCode(
+				designer.action(api.campaigns.publish, {
+					...publishArgs(templateId),
+					subject: ' ',
+					visibility: 'public'
+				})
+			)
+		).toBe('INVALID');
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+	});
+
+	test('changing it makes no revision and changes no delivery', async () => {
+		const { t, designer, templateId, promotionId } = await seed();
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+		const snapshot = () =>
+			t.run(async (ctx) => ({
+				revisions: await ctx.db.query('publicationRevisions').collect(),
+				deliveries: await ctx.db.query('inboxDeliveries').collect(),
+				currentRevisionId: (await ctx.db.get(promotionId))!.currentRevisionId
+			}));
+		const before = await snapshot();
+
+		await designer.mutation(api.promotions.setVisibility, { promotionId, visibility: 'public' });
+		expect(await visibilityOf(t, promotionId)).toBe('public');
+		expect(await snapshot()).toEqual(before);
+
+		await designer.mutation(api.promotions.setVisibility, {
+			promotionId,
+			visibility: 'subscribers'
+		});
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+		expect(await snapshot()).toEqual(before);
+	});
+
+	test('only members of its publisher can set it', async () => {
+		const { t, as, promotionId } = await seed();
+		await t.run(async (ctx) => {
+			const admin = await ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|admin',
+				clerkId: 'admin'
+			});
+			await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+		});
+		const args = { promotionId, visibility: 'public' as const };
+
+		for (const caller of [as('other-designer'), as('subscriber-0'), as('admin')]) {
+			expect(await errorCode(caller.mutation(api.promotions.setVisibility, args))).toBe(
+				'FORBIDDEN'
+			);
+		}
+		expect(await errorCode(t.mutation(api.promotions.setVisibility, args))).toBe('UNAUTHENTICATED');
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+	});
+
+	test('publishing another publisher’s draft as public is refused', async () => {
+		const { t, as, templateId, promotionId } = await seed();
+		expect(
+			await errorCode(
+				as('other-designer').action(api.campaigns.publish, {
+					...publishArgs(templateId),
+					visibility: 'public'
+				})
+			)
+		).toBe('FORBIDDEN');
+		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+	});
+
+	test('an unknown promotion is not found', async () => {
+		const { t, designer, promotionId } = await seed();
+		await t.run((ctx) => ctx.db.delete(promotionId));
+		expect(
+			await errorCode(
+				designer.mutation(api.promotions.setVisibility, { promotionId, visibility: 'public' })
+			)
+		).toBe('NOT_FOUND');
+	});
+});
