@@ -52,4 +52,3 @@ for (const path of ['/brands/no-such-brand', '/brands/no-such-brand/no-such-emai
 		await expect(page.getByText(/could not be found/i)).toBeVisible();
 	});
 }
-
