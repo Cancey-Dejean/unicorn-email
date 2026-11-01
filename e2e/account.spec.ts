@@ -47,7 +47,8 @@ test('the only owner of a publisher can’t delete their account', async ({ page
 	const dialog = page.getByRole('dialog', { name: 'You can’t delete your account yet' });
 	await expect(dialog).toContainText('You’re the only owner of Alder & Oak');
 	await expect(dialog.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
-	await dialog.getByRole('button', { name: 'Close' }).click();
+	// First: the footer's, before the corner's X.
+	await dialog.getByRole('button', { name: 'Close' }).first().click();
 	await expect(dialog).toBeHidden();
 });
 
