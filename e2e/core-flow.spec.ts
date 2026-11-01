@@ -107,7 +107,11 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		await expect(designer.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
 		await designer.getByRole('button', { name: 'Continue' }).click();
 		await expect(designer.getByRole('radio', { name: /^Subscribers only/ })).toBeChecked();
-		await designer.getByRole('radio', { name: /^Public/ }).check();
+		// The radio itself is visually hidden; its card is what takes the click.
+		await designer
+			.getByText('Followers get it, and anyone can read it on your brand page.')
+			.click();
+		await expect(designer.getByRole('radio', { name: /^Public/ })).toBeChecked();
 		await designer.getByRole('button', { name: 'Continue' }).click();
 		await expect(designer.getByText(/also shows on your public brand page/)).toBeVisible();
 		await designer.getByRole('button', { name: 'Publish now' }).click();
