@@ -53,7 +53,7 @@ export function PromotionsList() {
 		<>
 			<div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 lg:px-6">
 				<Tabs value={filter} onValueChange={(value) => isFilter(value) && setFilter(value)}>
-					<TabsList aria-label="Status" className="h-auto flex-wrap">
+					<TabsList aria-label="Status" className="flex-wrap group-data-horizontal/tabs:h-auto">
 						<TabsTrigger value="all">
 							All <Badge variant="secondary">{promotions?.length ?? 0}</Badge>
 						</TabsTrigger>
