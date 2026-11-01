@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { formatReports } from '@/lib/admin';
 import { formatReceived } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { AdminBadge, adminStatusInfo } from './admin-badge';
@@ -201,6 +202,7 @@ function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 									</span>
 									<span className="block text-xs text-muted-foreground">
 										{formatReceived(promotion.publishedAt)}
+										{promotion.reports ? ` · ${formatReports(promotion.reports)}` : ''}
 										{promotion.status === 'removed' ? ' · Taken down' : ''}
 									</span>
 								</button>

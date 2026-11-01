@@ -6,6 +6,7 @@ import {
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
+import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { withoutTakenDown } from './promotions';
 
@@ -271,6 +272,8 @@ export const get = query({
 			delivery: row,
 			revisionNumber: v.number(),
 			publishedAt: v.number(),
+			/** The caller has reported this promotion. */
+			reported: v.boolean(),
 			html: v.string(),
 			css: v.string()
 		})
@@ -290,9 +293,53 @@ export const get = query({
 			delivery: toRow(delivery),
 			revisionNumber: revision.number,
 			publishedAt: revision.publishedAt,
+			reported: (await existingReport(ctx, delivery.promotionId, user._id)) !== null,
 			html: artifact.html,
 			css: artifact.css
 		};
+	}
+});
+
+/** The subscriber's report of the promotion, if they have made one. */
+function existingReport(ctx: QueryCtx, promotionId: Id<'promotions'>, reporterId: Id<'users'>) {
+	return ctx.db
+		.query('promotionReports')
+		.withIndex('by_promotion_reporter', (q) =>
+			q.eq('promotionId', promotionId).eq('reporterId', reporterId)
+		)
+		.first();
+}
+
+/**
+ * Reports a promotion the caller received, with one of `reportReasons` and an optional note.
+ * Reporting it again changes nothing, so a promotion's count is of people. A test send is the
+ * caller's own, and one taken down is already dealt with: neither can be reported.
+ */
+export const report = mutation({
+	args: { deliveryId: v.string(), reason: v.string(), note: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { deliveryId, reason, note }) => {
+		const user = await requireUser(ctx);
+		if (!isReportReason(reason)) throw new ConvexError({ code: 'INVALID_REASON' });
+		const trimmed = note?.trim() || undefined;
+		if (trimmed !== undefined && trimmed.length > maxReportNoteLength) {
+			throw new ConvexError({ code: 'NOTE_TOO_LONG' });
+		}
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null || delivery.test) throw new ConvexError({ code: 'NOT_FOUND' });
+		if ((await withoutTakenDown(ctx, [delivery])).length === 0) {
+			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		if ((await existingReport(ctx, delivery.promotionId, user._id)) !== null) return null;
+		await ctx.db.insert('promotionReports', {
+			promotionId: delivery.promotionId,
+			publisherId: delivery.publisherId,
+			reporterId: user._id,
+			revisionId: delivery.revisionId,
+			reason,
+			note: trimmed
+		});
+		return null;
 	}
 });
 

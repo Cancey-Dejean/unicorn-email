@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
-import { maxAdminNoteLength } from './lib/adminReasons';
+import { maxAdminNoteLength, maxReportNoteLength } from './lib/adminReasons';
 import { publishRevision, storeArtifact } from './promotions';
 import schema from './schema';
 import { modules } from './test.setup';
@@ -438,5 +438,167 @@ describe('takedown', () => {
 		await designer.mutation(api.campaigns.resume, { campaignId: going });
 		expect(await status(going)).toBe('publishing');
 		await t.finishAllScheduledFunctions(() => {});
+	});
+});
+
+describe('reports', () => {
+	/** Alder & Oak's promotion, delivered to `subscriber` and `second`, and their deliveries. */
+	async function delivered(ids: Awaited<ReturnType<typeof seed>>) {
+		return await ids.t.run(async (ctx) => {
+			const publisherId = ids.alderOak;
+			const designer = (await ctx.db.query('users').first())!._id;
+			const second = await ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|second',
+				clerkId: 'second'
+			});
+			const subscriber = (await ctx.db
+				.query('users')
+				.withIndex('by_clerk_id', (q) => q.eq('clerkId', 'subscriber'))
+				.unique())!._id;
+			await ctx.db.insert('subscriptions', {
+				subscriberId: second,
+				publisherId,
+				consentedAt: 0,
+				source: 'seed'
+			});
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId,
+				title: 'Oak table',
+				createdBy: designer,
+				status: 'active'
+			});
+			const artifactId = await storeArtifact(ctx, { publisherId, html: '<p>Oak</p>', css: '' });
+			const revisionId = await publishRevision(ctx, {
+				promotionId,
+				artifactId,
+				title: 'Oak table',
+				preheader: '',
+				publishedBy: designer
+			});
+			const campaignId = await ctx.db.insert('campaigns', {
+				publisherId,
+				promotionId,
+				revisionId,
+				createdBy: designer,
+				status: 'published',
+				idempotencyKey: 'reports',
+				audience: 2,
+				delivered: 2,
+				startedAt: 0
+			});
+			return {
+				promotionId,
+				first: (await deliver(ctx, { campaignId, subscriberId: subscriber }))!,
+				second: (await deliver(ctx, { campaignId, subscriberId: second }))!
+			};
+		});
+	}
+
+	test('a subscriber reports what they received; the admin sees counts, never who', async () => {
+		const ids = await seed();
+		const { as, admin, alderOak } = ids;
+		const { promotionId, first, second } = await delivered(ids);
+		const subscriber = as('subscriber');
+		expect(await admin.query(api.admin.reports, {})).toEqual([]);
+
+		await subscriber.mutation(api.inbox.report, {
+			deliveryId: first,
+			reason: 'Impersonation',
+			note: '  Not the real shop  '
+		});
+		// Reporting again changes nothing: the count is of people.
+		await subscriber.mutation(api.inbox.report, { deliveryId: first, reason: 'Other' });
+		expect(await subscriber.query(api.inbox.get, { deliveryId: first })).toMatchObject({
+			reported: true
+		});
+		expect(await as('second').query(api.inbox.get, { deliveryId: second })).toMatchObject({
+			reported: false
+		});
+		await as('second').mutation(api.inbox.report, {
+			deliveryId: second,
+			reason: 'Spam or misleading'
+		});
+
+		const stored = await ids.t.run((ctx) => ctx.db.query('promotionReports').collect());
+		expect(stored.map((r) => r.reason)).toEqual(['Impersonation', 'Spam or misleading']);
+		expect(stored[0].note).toBe('Not the real shop');
+
+		const rows = await admin.query(api.admin.reports, {});
+		expect(rows).toEqual([
+			{
+				promotionId,
+				title: 'Oak table',
+				publisher: 'Alder & Oak',
+				status: 'active',
+				count: 2,
+				latestReason: 'Spam or misleading',
+				latestAt: expect.any(Number)
+			}
+		]);
+		expect(JSON.stringify(rows)).not.toContain('reporterId');
+		expect((await admin.query(api.admin.promotion, { promotionId }))!.reports).toBe(2);
+		expect(
+			(await admin.query(api.admin.publisher, { publisherId: alderOak }))!.promotions[0].reports
+		).toBe(2);
+
+		// Taking it down keeps the reports, and the list says so.
+		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' });
+		expect((await admin.query(api.admin.reports, {}))[0]).toMatchObject({
+			count: 2,
+			status: 'removed'
+		});
+	});
+
+	test('a report needs a listed reason and a short note, on your own promotion', async () => {
+		const ids = await seed();
+		const { t, as, admin } = ids;
+		const { promotionId, first } = await delivered(ids);
+		const subscriber = as('subscriber');
+		const report = (reason: string, note?: string) =>
+			errorCode(subscriber.mutation(api.inbox.report, { deliveryId: first, reason, note }));
+		expect(await report('Because')).toBe('INVALID_REASON');
+		// For admins only, not a choice a subscriber is offered.
+		expect(await report('Legal request')).toBe('INVALID_REASON');
+		expect(await report('Other', 'x'.repeat(maxReportNoteLength + 1))).toBe('NOTE_TOO_LONG');
+		// Someone else's delivery reads as one that doesn't exist.
+		expect(
+			await errorCode(
+				as('designer').mutation(api.inbox.report, {
+					deliveryId: first,
+					reason: 'Impersonation'
+				})
+			)
+		).toBe('NOT_FOUND');
+		expect(
+			await errorCode(t.mutation(api.inbox.report, { deliveryId: first, reason: 'Other' }))
+		).toBe('UNAUTHENTICATED');
+		// A taken-down promotion can't be reported; a hidden delivery isn't theirs to report.
+		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' });
+		expect(await report('Impersonation')).toBe('NOT_FOUND');
+		await admin.mutation(api.admin.restore, { promotionId });
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [first], hidden: true });
+		expect(await report('Impersonation')).toBe('NOT_FOUND');
+		expect(await t.run((ctx) => ctx.db.query('promotionReports').collect())).toEqual([]);
+	});
+
+	test("a test send can't be reported", async () => {
+		const ids = await seed();
+		const { first } = await delivered(ids);
+		await ids.t.run((ctx) => ctx.db.patch(first, { test: true }));
+		expect(
+			await errorCode(
+				ids
+					.as('subscriber')
+					.mutation(api.inbox.report, { deliveryId: first, reason: 'Impersonation' })
+			)
+		).toBe('NOT_FOUND');
+	});
+
+	test('only a SuperAdmin can read the reports', async () => {
+		const { t, as } = await seed();
+		for (const caller of [as('designer'), as('subscriber')]) {
+			expect(await errorCode(caller.query(api.admin.reports, {}))).toBe('FORBIDDEN');
+		}
+		expect(await errorCode(t.query(api.admin.reports, {}))).toBe('UNAUTHENTICATED');
 	});
 });

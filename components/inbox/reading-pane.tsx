@@ -18,6 +18,7 @@ import {
 import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
+import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
 import { ReaderSkeleton, readerRemoved, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
@@ -50,7 +51,7 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, removed, actions } = useDelivery(deliveryId);
+	const { reader, removed, actions, reporting, closeReport } = useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -84,6 +85,9 @@ export function ReadingPane() {
 							variant="ghost"
 							size="sm"
 							aria-pressed={action.pressed}
+							disabled={action.disabled}
+							focusableWhenDisabled
+							className="aria-disabled:opacity-50"
 							onClick={action.run}
 						>
 							<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
@@ -118,6 +122,12 @@ export function ReadingPane() {
 						<PromotionFrame key={delivery._id} promotion={reader} title={frameTitle(delivery)} />
 					</div>
 				</div>
+				<ReportDialog
+					open={reporting}
+					deliveryId={delivery._id}
+					publisher={delivery.publisherName}
+					onClose={closeReport}
+				/>
 			</section>
 		</PaneSheet>
 	);

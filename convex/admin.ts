@@ -82,6 +82,15 @@ async function actorName(ctx: Ctx, userId: Id<'users'>) {
 	return user?.name ?? user?.email ?? 'An admin';
 }
 
+/** How many subscribers have reported the promotion. */
+async function reportCount(ctx: Ctx, promotionId: Id<'promotions'>) {
+	const reports = await ctx.db
+		.query('promotionReports')
+		.withIndex('by_promotion_reporter', (q) => q.eq('promotionId', promotionId))
+		.collect();
+	return reports.length;
+}
+
 /** One publisher for the admin: what they applied with, what they publish, and their history. */
 export const publisher = query({
 	args: { publisherId: v.id('publishers') },
@@ -98,7 +107,8 @@ export const publisher = query({
 					_id: v.id('promotions'),
 					title: v.string(),
 					status: promotionStatus,
-					publishedAt: v.number()
+					publishedAt: v.number(),
+					reports: v.number()
 				})
 			),
 			history: v.array(auditLine)
@@ -121,7 +131,8 @@ export const publisher = query({
 				_id: promotion._id,
 				title: revision.title,
 				status: promotion.status,
-				publishedAt: revision.publishedAt
+				publishedAt: revision.publishedAt,
+				reports: await reportCount(ctx, promotion._id)
 			});
 		}
 		promotions.sort((a, b) => b.publishedAt - a.publishedAt);
@@ -294,6 +305,7 @@ export const promotion = query({
 			statusReason: v.optional(v.string()),
 			publishedAt: v.number(),
 			delivered: v.number(),
+			reports: v.number(),
 			html: v.string(),
 			css: v.string()
 		})
@@ -317,9 +329,56 @@ export const promotion = query({
 			statusReason: promotion.statusReason,
 			publishedAt: revision.publishedAt,
 			delivered: campaigns.reduce((total, campaign) => total + campaign.delivered, 0),
+			reports: await reportCount(ctx, promotionId),
 			html: artifact.html,
 			css: artifact.css
 		};
+	}
+});
+
+/**
+ * The promotions subscribers have reported, most reports first, then most recently. Who reported
+ * them isn't returned. Reads every report; fine while they are few, revisit with the moderation
+ * queue (PLAN.md, Phase 8).
+ */
+export const reports = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			promotionId: v.id('promotions'),
+			title: v.string(),
+			publisher: v.string(),
+			status: promotionStatus,
+			count: v.number(),
+			latestReason: v.string(),
+			latestAt: v.number()
+		})
+	),
+	handler: async (ctx) => {
+		await requireSuperAdmin(ctx);
+		const grouped = new Map<Id<'promotions'>, Doc<'promotionReports'>[]>();
+		for (const report of await ctx.db.query('promotionReports').collect()) {
+			grouped.set(report.promotionId, [...(grouped.get(report.promotionId) ?? []), report]);
+		}
+		const rows = [];
+		for (const [promotionId, reports] of grouped) {
+			const promotion = (await ctx.db.get(promotionId))!;
+			const revisionId = promotion.currentRevisionId ?? reports[0].revisionId;
+			const revision = (await ctx.db.get(revisionId))!;
+			const publisher = (await ctx.db.get(promotion.publisherId))!;
+			// Oldest first, as the table is read in creation order.
+			const latest = reports[reports.length - 1];
+			rows.push({
+				promotionId,
+				title: revision.title,
+				publisher: publisher.name,
+				status: promotion.status,
+				count: reports.length,
+				latestReason: latest.reason,
+				latestAt: latest._creationTime
+			});
+		}
+		return rows.sort((a, b) => b.count - a.count || b.latestAt - a.latestAt);
 	}
 });
 

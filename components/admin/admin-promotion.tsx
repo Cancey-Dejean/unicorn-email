@@ -17,6 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import type { Doc, Id } from '@/convex/_generated/dataModel';
+import { formatReports } from '@/lib/admin';
 import { formatReceived } from '@/lib/inbox';
 import { AdminBadge } from './admin-badge';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
@@ -114,9 +115,10 @@ export function PromotionSheet({
 							</SheetDescription>
 							<div className="flex flex-wrap items-center gap-2 pt-2 text-sm">
 								<AdminBadge status={promotion.status} />
-								{promotion.statusReason ? (
-									<span className="text-muted-foreground">{promotion.statusReason}</span>
-								) : null}
+								<span className="text-muted-foreground">
+									{promotion.statusReason ??
+										(promotion.reports ? formatReports(promotion.reports) : 'No reports')}
+								</span>
 								<span className="ms-auto">
 									<PromotionAction promotion={promotion} publisher={promotion.publisher} />
 								</span>

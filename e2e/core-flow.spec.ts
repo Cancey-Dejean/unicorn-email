@@ -185,18 +185,49 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		).toBeVisible();
 		await expect(row).toHaveCount(0);
 
-		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
+		// The subscriber reports it, once: the button then says so, and stays that way.
 		await subscriber.goto('/inbox?folder=favorites');
 		await row.click();
 		const readerFrame = subscriber.getByRole('dialog').locator('iframe');
 		await expect(readerFrame).toBeVisible();
+		await subscriber.getByRole('button', { name: 'Report', exact: true }).click();
+		const report = subscriber.getByRole('dialog', { name: 'Report this promotion?' });
+		await expect(report.getByRole('button', { name: 'Report', exact: true })).toBeDisabled();
+		await report.getByRole('combobox', { name: 'Reason' }).click();
+		await subscriber.getByRole('option', { name: 'Spam or misleading' }).click();
+		await report.getByRole('textbox', { name: /Note/ }).fill('Checked by the core flow e2e test');
+		await report.getByRole('button', { name: 'Report', exact: true }).click();
+		await expect(report).toBeHidden();
+		await expect(subscriber.getByRole('button', { name: 'Reported' })).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+
+		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
 		admin = await signedIn(browser, 'admin');
 		await admin.goto('/admin');
+		// It is in the Reports list, which opens its sheet.
+		await admin.getByRole('button', { name: 'Reports', exact: true }).click();
+		const reports = admin.getByRole('dialog', { name: 'Reports' });
+		const reported = reports.getByRole('button', { name: new RegExp(title) });
+		await expect(reported).toContainText(`${shop} · 1 report · Spam or misleading`);
+		await reported.click();
+		await expect(admin.getByRole('dialog', { name: title })).toContainText('1 report');
+		await admin.keyboard.press('Escape');
+		await expect(admin.getByRole('dialog', { name: title })).toBeHidden();
+		await admin.keyboard.press('Escape');
+		await expect(reports).toBeHidden();
 		await admin
 			.getByRole('navigation', { name: 'Publishers' })
 			.getByRole('button', { name: shop })
 			.click();
 		await expect(admin.getByRole('heading', { level: 2, name: shop })).toBeVisible();
+		await expect(
+			admin
+				.getByRole('region', { name: 'Promotions' })
+				.getByRole('listitem')
+				.filter({ hasText: title })
+		).toContainText('1 report');
 		await admin.getByRole('button', { name: `Take down ${title}` }).click();
 		const reason = admin.getByRole('dialog', { name: `Take down “${title}”?` });
 		await reason.getByRole('combobox', { name: 'Reason' }).click();
