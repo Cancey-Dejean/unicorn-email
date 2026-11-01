@@ -25,12 +25,12 @@ We don't sell your data, show advertising or use advertising trackers.
 
 ## Who can see it
 
-- **Publishers** see totals, such as how many people follow them or received a promotion. They don't see who you are, what you read, or who reported them. [See the note on images below.]
+- **Publishers** see totals, such as how many people follow them or received a promotion. They don't see who you are, what you read, or who reported them.
 - **Email Mark's admins** can see publishers' details, promotions and reports. Reports are shown to them as counts and reasons, without who reported.
 - **Anyone** can read a promotion its publisher made public on their brand page, with no account. That page doesn't show who follows the brand.
 - **Publisher members** can see each other's names on the work they changed.
 
-[**Images in promotions.** A promotion can show images stored on a publisher's own website. When you open it, your browser asks that site for the image, which can reveal your IP address and when you opened it. To be settled before launch: see #101.]
+**Images in promotions** come from Email Mark, so opening one tells no other site that you did. If you click a link in a promotion, you go to that site, and its own privacy policy applies.
 
 ## Services we use
 

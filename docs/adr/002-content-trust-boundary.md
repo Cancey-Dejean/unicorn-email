@@ -68,9 +68,13 @@ The frame contains content; it does not clean it. The sanitizer (issue #44, `con
 
 The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind's compiler doesn't need Node either, so its publish compile (#43, `convex/tailwind.ts`) is an ordinary internal action. It runs before this step, and its output is sanitized like any other CSS.
 
+### Images only from Email Mark
+
+Decided by the owner on 2026-11-01 (#101). A promotion's images load only from Email Mark's own asset route: the frame's CSP is `img-src <site URL>/assets/ data:`, and a prepublish check blocks an image on another site in `src`, `srcset`, a style attribute or the CSS. An image on another site works as a tracking pixel, telling that site the reader's IP address and when they opened it, which breaks the follow consent's promise that publishers never see who you are and the plan's rule against tracking pixels. Promotions already published with such images stop showing them. The sanitizer's syntax rules are unchanged; the CSP is what enforces this for every view, and the check is what tells the designer.
+
 ### Uploaded images
 
-Publishers' images (issue #46) are served by a Convex HTTP action at `<site URL>/assets/<asset ID>`, an ordinary `https:` URL that passes the sanitizer and the frame's `img-src`. Their type is read from the file's bytes on upload, never from the name or the browser's claim, and only PNG, JPEG, GIF, WebP and AVIF are accepted; SVG isn't, because an SVG opened on its own runs script on the origin that serves it. Each file is served with that type, `nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox`, so a browser never treats it as a page. The URLs are public, as readers' frames load them without signing in, and the IDs aren't guessable.
+Publishers' images (issue #46) are served by a Convex HTTP action at `<site URL>/assets/<asset ID>`, an ordinary `https:` URL that passes the sanitizer and is the only remote address the frame's `img-src` allows. Their type is read from the file's bytes on upload, never from the name or the browser's claim, and only PNG, JPEG, GIF, WebP and AVIF are accepted; SVG isn't, because an SVG opened on its own runs script on the origin that serves it. Each file is served with that type, `nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox`, so a browser never treats it as a page. The URLs are public, as readers' frames load them without signing in, and the IDs aren't guessable.
 
 `lib/promotion-document.test.ts` and `convex/lib/sanitize/sanitize.test.ts` are the regression suite for this boundary. Both run with `vp test` in CI.
 
