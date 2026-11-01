@@ -75,6 +75,7 @@ test('suspending asks for a reason and is logged; reinstating puts it back', asy
 		await page.getByRole('button', { name: 'Reinstate' }).click();
 	}
 	await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeFocused();
 	await expect(
 		page.getByRole('region', { name: 'History' }).getByRole('listitem').first()
 	).toContainText(`Morgan Reyes reinstated ${shop}`);

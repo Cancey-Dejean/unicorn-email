@@ -77,7 +77,7 @@ export function StudioDashboard() {
 	}
 
 	const drafts = promotions.filter((p) => p.status === 'draft');
-	const published = promotions.length - drafts.length;
+	const published = promotions.filter((p) => p.status !== 'draft' && p.status !== 'removed').length;
 	return (
 		<div className="mx-auto max-w-4xl p-4 lg:p-8">
 			<p className="mb-6 rounded-lg bg-muted px-4 py-3 text-sm">

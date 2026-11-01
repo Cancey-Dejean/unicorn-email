@@ -230,6 +230,18 @@ test('a taken-down public email leaves the public pages, and restoring brings it
 		await expect(visitor.getByText('No public emails yet')).toBeVisible();
 		expect(await (await visitor.request.get(brandPath)).text()).not.toContain(checked);
 
+		// The publisher sees it taken down, with the reason, and can only preview it.
+		await designer.goto('/studio/promotions');
+		const studioRow = designer.getByRole('row').filter({ hasText: checked });
+		await expect(studioRow).toContainText('Taken down');
+		await expect(studioRow).toContainText('Spam or misleading');
+		await studioRow.getByRole('button', { name: `Actions for ${checked}` }).click();
+		await expect(designer.getByRole('menuitem', { name: 'Preview' })).toBeVisible();
+		await expect(designer.getByRole('menuitem', { name: /subscribers only|public/i })).toHaveCount(
+			0
+		);
+		await designer.keyboard.press('Escape');
+
 		// Restored, it is back at the same address.
 		await checkRow(admin)
 			.getByRole('button', { name: `Restore ${checked}` })

@@ -308,6 +308,7 @@ function PublisherAction({ publisher }: { publisher: Publisher }) {
 				<Button
 					variant={'primary' in action ? 'default' : 'outline'}
 					disabled={busy}
+					focusableWhenDisabled
 					onClick={action.run}
 				>
 					{action.label}
