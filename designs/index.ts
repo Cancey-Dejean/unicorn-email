@@ -41,6 +41,10 @@ import ChosenAssets from './11-studio-assets/chosen';
 import AssetGallery from './11-studio-assets/option-1';
 import AssetTableOption from './11-studio-assets/option-2';
 import ImagesInTheEditor from './11-studio-assets/option-3';
+import ChosenPublicBrands from './12-public-brands/chosen';
+import ListThenInbox from './12-public-brands/option-1';
+import StorefrontOfEmails from './12-public-brands/option-2';
+import LatestEmailsFirst from './12-public-brands/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -81,5 +85,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'11-studio-assets/option-1': AssetGallery,
 	'11-studio-assets/option-2': AssetTableOption,
 	'11-studio-assets/option-3': ImagesInTheEditor,
-	'11-studio-assets/chosen': ChosenAssets
+	'11-studio-assets/chosen': ChosenAssets,
+	'12-public-brands/option-1': ListThenInbox,
+	'12-public-brands/option-2': StorefrontOfEmails,
+	'12-public-brands/option-3': LatestEmailsFirst,
+	'12-public-brands/chosen': ChosenPublicBrands
 };

@@ -985,5 +985,141 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '12-public-brands',
+		title: 'Public brands',
+		scope:
+			'The Brands directory and a brand’s page for anyone, signed in or not, one email by link, and choosing who can see a promotion in the studio.',
+		persona: 'shared',
+		status: 'reviewed',
+		issue: 161,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'A list, then the brand like an inbox',
+				summary:
+					'Brands as plain rows ending in Follow; a brand opens like the inbox, its emails down the left and the chosen one in the reading pane. Studio: two radio choices.',
+				mobbin: [
+					{
+						app: 'Record Club',
+						url: 'https://mobbin.com/screens/b1f25329-c946-472e-97c9-7821665104c0',
+						taken:
+							'A centred list of avatar-and-name rows with a short line under each and Follow at the end.'
+					},
+					{
+						app: 'WhatsApp',
+						url: 'https://mobbin.com/screens/ee96648f-f0c6-4623-8049-64c699b5e547',
+						taken: 'The list of channels on the left and what you picked filling the right.'
+					},
+					{
+						app: 'Matter',
+						url: 'https://mobbin.com/screens/026a6d38-6e0a-47d0-bb40-e174715d67bb',
+						taken:
+							'The profile as a large avatar, the name and Follow above that source’s list of posts.'
+					},
+					{
+						app: 'Basecamp',
+						url: 'https://mobbin.com/screens/47bc6978-7b08-4431-b3b7-521fc26d9438',
+						taken: '“Who can see this?” as two plain choices, each saying who it reaches.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A storefront of their emails',
+				summary:
+					'Brands as cards led by a miniature of the latest email; a brand is a gallery of email miniatures, each opening large in a dialog; a shared link opens a page of its own. Studio: one select.',
+				mobbin: [
+					{
+						app: 'Canva',
+						url: 'https://mobbin.com/screens/ca0799af-5e59-482b-83f4-642271f58a63',
+						taken:
+							'Creator cards led by a picture of their work, the avatar overlapping it, Follow under.'
+					},
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/bc0367fa-f5ec-47af-8f19-172a4ab4bfe6',
+						taken: 'A directory of creators as a card grid with filters above it.'
+					},
+					{
+						app: 'Dribbble',
+						url: 'https://mobbin.com/screens/7395c153-1745-4a68-9a8c-2ea2b38e15a4',
+						taken:
+							'A profile header with the name, a line about them and Follow, their work as a grid below.'
+					},
+					{
+						app: 'Squarespace',
+						url: 'https://mobbin.com/screens/4b685ff1-ec9c-47fb-8479-8cd1a212b279',
+						taken: 'Emails shown as tall miniatures in a grid, the name under each.'
+					},
+					{
+						app: 'beehiiv',
+						url: 'https://mobbin.com/screens/a1ef764f-2406-4a18-870f-5a0b7d7a0e2b',
+						taken: 'One email read large in a dialog over the page.'
+					},
+					{
+						app: 'Replit',
+						url: 'https://mobbin.com/screens/876efe26-6482-4e4e-af8c-61cac871a8b9',
+						taken: '“Who can access” as one select that names the audience and says what it means.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'The latest emails first',
+				summary:
+					'Brands leads with a row of brands to follow and a feed of every brand’s latest public emails by month; a brand is a dated list opening in place; a shared link is a reading page. Studio: one switch.',
+				mobbin: [
+					{
+						app: 'Telescope',
+						url: 'https://mobbin.com/screens/3e78595c-5b7f-4982-b8e0-36b53b977952',
+						taken: 'A short row of people to subscribe to, each with a name, a line and one button.'
+					},
+					{
+						app: 'Substack',
+						url: 'https://mobbin.com/screens/b9d8ba56-a6af-49a0-bb86-9f267ee5674c',
+						taken:
+							'A feed of posts across publications, the source above each title and a picture beside it.'
+					},
+					{
+						app: 'Canny',
+						url: 'https://mobbin.com/screens/7cde0c8b-5a1f-447e-ad5c-4fe0fef9f807',
+						taken:
+							'Entries down a page with the date in its own column and each entry opening in place.'
+					},
+					{
+						app: 'Plane',
+						url: 'https://mobbin.com/screens/f6e00ee6-635c-41d4-b762-1876fc7ec11f',
+						taken:
+							'Publishing to the web as one switch, with a line saying anyone with the link can see it.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1 with search',
+				summary:
+					'Option 1 as built, with a search field above the categories on Brands that finds brands by name, description or category.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Record Club',
+						url: 'https://mobbin.com/screens/b1f25329-c946-472e-97c9-7821665104c0',
+						taken: 'The list of brands as plain rows with Follow at the end.'
+					},
+					{
+						app: 'Matter',
+						url: 'https://mobbin.com/screens/026a6d38-6e0a-47d0-bb40-e174715d67bb',
+						taken: 'The brand’s profile above its list of emails, read beside it.'
+					},
+					{
+						app: 'Basecamp',
+						url: 'https://mobbin.com/screens/47bc6978-7b08-4431-b3b7-521fc26d9438',
+						taken: '“Who can see it?” as two plain choices in the studio.'
+					}
+				]
+			}
+		]
 	}
 ];
