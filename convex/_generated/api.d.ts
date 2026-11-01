@@ -24,6 +24,7 @@ import type * as lib_assets from "../lib/assets.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_checks from "../lib/checks.js";
 import type * as lib_clerk from "../lib/clerk.js";
+import type * as lib_publisherApplication from "../lib/publisherApplication.js";
 import type * as lib_rateLimits from "../lib/rateLimits.js";
 import type * as lib_redact from "../lib/redact.js";
 import type * as lib_sanitize_css from "../lib/sanitize/css.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/checks": typeof lib_checks;
   "lib/clerk": typeof lib_clerk;
+  "lib/publisherApplication": typeof lib_publisherApplication;
   "lib/rateLimits": typeof lib_rateLimits;
   "lib/redact": typeof lib_redact;
   "lib/sanitize/css": typeof lib_sanitize_css;
