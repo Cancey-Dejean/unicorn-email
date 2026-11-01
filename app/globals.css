@@ -63,7 +63,7 @@
 	--muted-foreground: oklch(0.54 0 0);
 	--accent: oklch(0.97 0 0);
 	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.577 0.245 27.325);
+	--destructive: oklch(0.505 0.213 27.518);
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.922 0 0);
 	--ring: oklch(0.708 0 0);
@@ -126,5 +126,19 @@
 	}
 	html {
 		@apply font-sans;
+	}
+}
+
+/* Reduced motion: dialogs and sheets fade in place, without sliding or scaling. Loading spinners keep turning, as they say something is happening. */
+@media (prefers-reduced-motion: reduce) {
+	* {
+		--tw-enter-translate-x: 0;
+		--tw-enter-translate-y: 0;
+		--tw-enter-scale: 1;
+		--tw-enter-rotate: 0;
+		--tw-exit-translate-x: 0;
+		--tw-exit-translate-y: 0;
+		--tw-exit-scale: 1;
+		--tw-exit-rotate: 0;
 	}
 }

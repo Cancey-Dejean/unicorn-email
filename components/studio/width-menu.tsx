@@ -50,6 +50,7 @@ export function WidthMenu({
 	const preset = widthPresets.find((option) => option.value === value.preset) ?? widthPresets[0];
 	const PresetIcon = presetIcons[preset.value];
 	const width = previewFrameWidth(value);
+	const size = width ? `${width} px` : 'Full width';
 
 	return (
 		<DropdownMenu>
@@ -59,15 +60,13 @@ export function WidthMenu({
 						variant="outline"
 						size="sm"
 						className="w-56 justify-start rounded-full bg-background font-normal max-lg:w-auto"
-						aria-label={`Preview width: ${preset.label}`}
+						aria-label={`Preview width: ${preset.label} ${size}`}
 					/>
 				}
 			>
 				<PresetIcon className="text-muted-foreground" />
-				<span className="max-sm:sr-only">{preset.label}</span>
-				<span className="ms-auto text-muted-foreground tabular-nums max-lg:hidden">
-					{width ? `${width} px` : 'Full width'}
-				</span>
+				<span className="max-sm:sr-only">{preset.label}</span>{' '}
+				<span className="ms-auto text-muted-foreground tabular-nums max-lg:hidden">{size}</span>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="center" className="w-56">
 				<DropdownMenuRadioGroup

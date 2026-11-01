@@ -169,12 +169,12 @@ test('the live preview follows edits once typing pauses, at the chosen width', a
 
 	// Pane is the default: the inbox reading pane's width, plus the canvas border.
 	const width = page.getByRole('button', { name: /^Preview width/ });
-	await expect(width).toHaveAccessibleName('Preview width: Pane');
+	await expect(width).toHaveAccessibleName(/^Preview width: Pane \d+ px$/);
 	expect(await canvasWidth()).toBe(paneFrameWidth + 2);
 
 	await width.click();
 	await page.getByRole('menuitemradio', { name: /Mobile/ }).click();
-	await expect(width).toHaveAccessibleName('Preview width: Mobile');
+	await expect(width).toHaveAccessibleName(/^Preview width: Mobile \d+ px$/);
 	await expect.poll(canvasWidth).toBe(375 + 2);
 	await expect(page.getByRole('menu')).toBeHidden();
 
