@@ -7,6 +7,7 @@ import { useUser } from '@clerk/nextjs';
 import { useConvex, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { DownloadIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +77,7 @@ export function AccountPage() {
 				<h1 className="text-xl font-semibold">{user?.fullName || email}</h1>
 				{user?.fullName ? <p className="text-sm text-muted-foreground">{email}</p> : null}
 			</div>
+			<PublishRow />
 			<Separator />
 			<section className="flex flex-wrap items-center justify-between gap-4">
 				<div className="min-w-0 flex-1 basis-64">
@@ -109,6 +111,34 @@ export function AccountPage() {
 			</section>
 			<DeleteDialog open={deleting} onOpenChange={setDeleting} />
 		</div>
+	);
+}
+
+/** Applying to publish, and how an application went. Gone once they are part of a publisher. */
+function PublishRow() {
+	const application = useQuery(api.publishers.myApplication);
+	if (!application || application.state === 'member') return null;
+	return (
+		<>
+			<Separator />
+			<section className="flex flex-wrap items-center justify-between gap-4">
+				<div className="min-w-0 flex-1 basis-64">
+					<h2 className="text-sm font-medium">Publish on Email Mark</h2>
+					<p className="text-sm text-muted-foreground">
+						{application.state === 'waiting'
+							? `${application.name} is waiting for review.`
+							: application.state === 'declined'
+								? `${application.name} wasn’t approved${application.reason ? `: ${application.reason}` : ''}.`
+								: 'Send promotions to people who follow you. Needs approval first.'}
+					</p>
+				</div>
+				{application.state === 'waiting' ? null : (
+					<Button variant="outline" nativeButton={false} render={<Link href="/apply" />}>
+						{application.state === 'declined' ? 'Apply again' : 'Apply to publish'}
+					</Button>
+				)}
+			</section>
+		</>
 	);
 }
 

@@ -222,14 +222,55 @@ async function changeStatus(
 	await ctx.db.insert('auditEvents', { actorId: actor._id, action, publisherId, ...why });
 }
 
+/** Makes whoever applied in the app the publisher's owner, which is what opens the studio. */
+async function admitApplicant(ctx: MutationCtx, publisher: Doc<'publishers'>) {
+	if (publisher.appliedBy === undefined) return;
+	const applicant = await ctx.db.get(publisher.appliedBy);
+	if (applicant === null || applicant.deletedAt !== undefined) return;
+	const member = await ctx.db
+		.query('publisherMemberships')
+		.withIndex('by_publisher_user', (q) =>
+			q.eq('publisherId', publisher._id).eq('userId', applicant._id)
+		)
+		.first();
+	if (member === null) {
+		await ctx.db.insert('publisherMemberships', {
+			publisherId: publisher._id,
+			userId: applicant._id,
+			role: 'owner'
+		});
+	}
+}
+
 /** Approve a publisher waiting for approval. They can publish from now on. */
 export const approve = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
 		const actor = await requireSuperAdmin(ctx);
-		await publisherIn(ctx, publisherId, 'pending');
+		const publisher = await publisherIn(ctx, publisherId, 'pending');
 		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.approved');
+		await admitApplicant(ctx, publisher);
+		return null;
+	}
+});
+
+/**
+ * Decline an application, with one of `adminReasons`; "Other" also needs a note. The applicant
+ * sees the reason, never the note, and can apply again. It reads as suspended from here on, so
+ * reinstating it later approves it.
+ */
+export const decline = mutation({
+	args: { publisherId: v.id('publishers'), reason: v.string(), note: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { publisherId, reason, note }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const trimmed = checkedNote(reason, note);
+		await publisherIn(ctx, publisherId, 'pending');
+		await changeStatus(ctx, actor, publisherId, 'suspended', 'publisher.declined', {
+			reason,
+			note: trimmed
+		});
 		return null;
 	}
 });
@@ -291,8 +332,9 @@ export const reinstate = mutation({
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
 		const actor = await requireSuperAdmin(ctx);
-		await publisherIn(ctx, publisherId, 'suspended');
+		const publisher = await publisherIn(ctx, publisherId, 'suspended');
 		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.reinstated');
+		await admitApplicant(ctx, publisher);
 		return null;
 	}
 });

@@ -3,7 +3,7 @@ import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPeople } from '../convex/lib/seedData';
 
-// Account (issue 57). Reading and refusing use seeded people and change nothing. Deleting uses a
+// Account (issue 57) and applying (issue 185). Reading and refusing use seeded people and change nothing. Deleting uses a
 // Clerk user made for the test, so no seeded person is ever at risk.
 
 const clerkApi = (path: string, init?: RequestInit) =>
@@ -76,6 +76,72 @@ test('deleting takes the word, then the account is gone and signed out', async (
 
 		await page.goto('/account');
 		await expect(page).toHaveURL(/\/sign-in/);
+	} finally {
+		await clerkApi(`/users/${id}`, { method: 'DELETE' });
+	}
+});
+
+test('a new person applies to publish; an admin sees it; deleting removes it', async ({
+	page,
+	browser
+}) => {
+	test.setTimeout(90_000);
+	const stamp = Date.now();
+	const email = `apply-${stamp}+clerk_test@example.com`;
+	const name = `E2E Applicant ${stamp}`;
+	const created = await clerkApi('/users', {
+		method: 'POST',
+		body: JSON.stringify({ email_address: [email], skip_password_requirement: true })
+	});
+	expect(created.ok).toBe(true);
+	const { id } = (await created.json()) as { id: string };
+	try {
+		await signIn(page, email);
+		await page.goto('/welcome');
+		await expect(page.getByText('Step 1 of 2')).toBeVisible();
+		const go = page.getByRole('button', { name: 'Continue' });
+		await expect(go).toBeDisabled();
+		await page.getByRole('button', { name: /Publish promotions/ }).click();
+		await go.click();
+
+		await expect(page.getByRole('heading', { name: 'Apply to publish' })).toBeFocused();
+		const send = page.getByRole('button', { name: 'Send application' });
+		await expect(send).toBeDisabled();
+		await page.getByLabel('Publisher name').fill(name);
+		await page.getByLabel('Category').click();
+		await page.getByRole('option', { name: 'Books' }).click();
+		await page.getByLabel('What will you publish?').fill('A test application; it removes itself.');
+		await send.click();
+
+		await expect(page.getByRole('heading', { name: 'Application sent' })).toBeFocused();
+		await expect(page.getByText(`We review ${name} and tell you here.`)).toBeVisible();
+
+		// The studio stays shut, and Account says where it stands.
+		await page.goto('/studio');
+		await expect(page).not.toHaveURL(/\/studio/);
+		await page.goto('/account');
+		await expect(page.getByText(`${name} is waiting for review.`)).toBeVisible();
+
+		// An admin sees it waiting, with Decline, and backs out of the dialog.
+		const adminContext = await browser.newContext();
+		const admin = await adminContext.newPage();
+		await signIn(admin, seedPeople.admin.email);
+		await admin.goto('/admin');
+		await admin.getByRole('button', { name: new RegExp(name) }).click();
+		await admin.getByRole('button', { name: 'Decline', exact: true }).click();
+		const decline = admin.getByRole('dialog', { name: `Decline ${name}?` });
+		await expect(decline).toContainText('They see the reason you choose, not your note');
+		await decline.getByRole('button', { name: 'Cancel' }).click();
+		await expect(decline).toBeHidden();
+
+		// Deleting the account takes the application with it, so nothing is left on shared dev.
+		await page.getByRole('button', { name: 'Delete account' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+		await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+		await dialog.getByRole('button', { name: 'Delete account' }).click();
+		await expect(page).toHaveURL('/account-deleted');
+		await expect(admin.getByRole('button', { name: new RegExp(name) })).toHaveCount(0);
+		await adminContext.close();
 	} finally {
 		await clerkApi(`/users/${id}`, { method: 'DELETE' });
 	}

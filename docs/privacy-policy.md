@@ -18,6 +18,7 @@ Email Mark lets people follow brands and receive their promotions in an inbox in
 | Who you follow: when you agreed, where in the app, and when you stopped                                          | To deliver only what you agreed to, and to show that you agreed | Consent               |
 | Your inbox: what you received, and what you read, favorited, archived or hid                                     | To run your inbox                                               | Providing the service |
 | Reports you make: the reason and any note                                                                        | To review promotions that may break the rules                   | Legitimate interests  |
+| If you apply to publish: your publisher's name, category, website and what you'll publish                        | To review your application                                      | Providing the service |
 | If you publish: your publisher's details, your role, your templates, images and promotions, and who changed them | To run the studio and show who did what                         | Providing the service |
 | Counts of recent actions, such as follows and uploads                                                            | To limit abuse                                                  | Legitimate interests  |
 
@@ -47,7 +48,7 @@ We use the cookies Clerk needs to keep you signed in. We don't use advertising o
 
 ## Emails
 
-Promotions are delivered only inside the app. Nothing a publisher sends goes to your email address. Your email address is used for your account, such as signing in. [Add any notices we decide to email, such as the outcome of a publisher application.]
+Promotions are delivered only inside the app. Nothing a publisher sends goes to your email address. Your email address is used for your account, such as signing in. We don't email the outcome of a publisher application; it shows in your account.
 
 ## Your choices and rights
 
@@ -58,7 +59,7 @@ Promotions are delivered only inside the app. Nothing a publisher sends goes to 
 
 ## What happens when you delete your account
 
-We remove your name, email address, picture and sign-in, your inbox, your memberships, and the notes on your reports. Your follows end.
+We remove your name, email address, picture and sign-in, your inbox, your memberships, any application still waiting, and the notes on your reports. Your follows end.
 
 We keep records other people rely on, without your name: that a consent was given or revoked, reports you made, and promotions you published.
 

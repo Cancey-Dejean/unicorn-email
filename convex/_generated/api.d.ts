@@ -38,6 +38,7 @@ import type * as lib_tailwind_index from "../lib/tailwind/index.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as memberships from "../memberships.js";
 import type * as promotions from "../promotions.js";
+import type * as publishers from "../publishers.js";
 import type * as seed from "../seed.js";
 import type * as studio from "../studio.js";
 import type * as subscriptions from "../subscriptions.js";
@@ -82,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   "lib/templateLimits": typeof lib_templateLimits;
   memberships: typeof memberships;
   promotions: typeof promotions;
+  publishers: typeof publishers;
   seed: typeof seed;
   studio: typeof studio;
   subscriptions: typeof subscriptions;

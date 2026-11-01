@@ -34,6 +34,12 @@ const suspendConsequences = [
 	'Their followers are kept, and you can reinstate them later.'
 ];
 
+/** What declining does, spelled out in the confirmation. */
+const declineConsequences = [
+	'They won’t be able to publish.',
+	'They see the reason you choose, not your note, and can apply again.'
+];
+
 /** When a publisher entered its status, after "Since" or "Applied": "today", "yesterday", "Oct 2". */
 function formatDay(at: number, now = Date.now()) {
 	const startOfToday = new Date(now).setHours(0, 0, 0, 0);
@@ -221,12 +227,14 @@ function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 type Publisher = NonNullable<FunctionReturnType<typeof api.admin.publisher>>;
 
 /**
- * The one action the publisher has in its status: Approve (waiting), Suspend (approved),
- * Reinstate (suspended). Approve and Reinstate happen at once; Suspend asks for a reason. It is
- * one button whose label changes, so keyboard focus stays on it after the action.
+ * The action the publisher has in its status: Approve (waiting), Suspend (approved), Reinstate
+ * (suspended). Approve and Reinstate happen at once; Suspend asks for a reason. It is one button
+ * whose label changes, so keyboard focus stays on it after the action. A publisher waiting can
+ * also be declined, which asks for a reason too.
  */
 function PublisherAction({ publisher }: { publisher: Publisher }) {
 	const approve = useMutation(api.admin.approve);
+	const decline = useMutation(api.admin.decline);
 	const suspend = useMutation(api.admin.suspend);
 	const reinstate = useMutation(api.admin.reinstate);
 	const [busy, setBusy] = useState(false);
@@ -271,14 +279,34 @@ function PublisherAction({ publisher }: { publisher: Publisher }) {
 	return (
 		<>
 			<div className="flex flex-col items-end gap-1">
-				<Button
-					variant={'primary' in action ? 'default' : 'outline'}
-					disabled={busy}
-					focusableWhenDisabled
-					onClick={action.run}
-				>
-					{action.label}
-				</Button>
+				<div className="flex gap-2">
+					{publisher.status === 'pending' ? (
+						<Button
+							variant="outline"
+							disabled={busy}
+							onClick={() =>
+								setConfirmation({
+									key: `decline-${publisherId}`,
+									title: `Decline ${publisher.name}?`,
+									description: 'This is what happens:',
+									consequences: declineConsequences,
+									confirmLabel: 'Decline application',
+									confirm: (reason, note) => decline({ publisherId, reason, note })
+								})
+							}
+						>
+							Decline
+						</Button>
+					) : null}
+					<Button
+						variant={'primary' in action ? 'default' : 'outline'}
+						disabled={busy}
+						focusableWhenDisabled
+						onClick={action.run}
+					>
+						{action.label}
+					</Button>
+				</div>
 				{failed ? (
 					<p role="alert" className="text-xs text-destructive">
 						That didn’t go through. Try again.

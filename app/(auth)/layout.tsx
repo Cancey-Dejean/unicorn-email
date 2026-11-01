@@ -1,4 +1,4 @@
-// Sign-in and sign-up: a muted page, the name above, Clerk's own card straight on the canvas.
+// Sign-in, sign-up and onboarding: a muted page, the name above, one card on the canvas.
 // Approved design: auth and onboarding (designs group 10), option 3.
 import { Suspense } from 'react';
 import { Brand } from '@/components/brand';

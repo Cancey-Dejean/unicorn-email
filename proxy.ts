@@ -11,6 +11,8 @@ const isPrivate = createRouteMatcher([
 	'/inbox(.*)',
 	'/subscriptions(.*)',
 	'/account',
+	'/welcome',
+	'/apply',
 	'/studio(.*)',
 	'/admin(.*)'
 ]);
