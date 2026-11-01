@@ -2,7 +2,7 @@ import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPeople } from '../convex/lib/seedData';
 
-// Subscriptions and Discover on the seeded data (issue 135), as subscriber two, who follows
+// Subscriptions and Brands (formerly Discover) on the seeded data (issue 135), as subscriber two, who follows
 // Alder & Oak and Northwind Coffee and unfollowed Tidewater Outdoors. Each test puts back what
 // it changes, so repeated runs leave the seeded follows as they were.
 
@@ -54,13 +54,13 @@ test('unfollowing in Subscriptions asks first and keeps what was received', asyn
 	await expect(northwind).toBeChecked();
 });
 
-test('following in Discover states the consent and moves the publisher to Subscriptions', async ({
+test('following in Brands states the consent and moves the publisher to Subscriptions', async ({
 	page
 }) => {
 	await signIn(page);
 	await page.goto('/inbox');
-	await page.getByRole('link', { name: 'Discover' }).click();
-	await expect(page).toHaveURL('/discover');
+	await page.getByRole('link', { name: 'Brands' }).click();
+	await expect(page).toHaveURL('/brands');
 
 	await page.getByRole('button', { name: 'Sport', exact: true }).click();
 	const lumen = page.getByRole('button', { name: 'Follow Lumen Running' });

@@ -1,11 +1,13 @@
-import { CompassIcon, InboxIcon, LayoutDashboardIcon, StoreIcon, UsersIcon } from 'lucide-react';
+import { auth } from '@clerk/nextjs/server';
+import { InboxIcon, LayoutDashboardIcon, StoreIcon, UsersIcon } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppUser } from '@/components/app-user';
 import type { NavItem } from '@/components/nav-main';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import { type Access, getAccess, landingPath } from '@/lib/access';
+import { VisitorFooter } from '@/components/visitor-footer';
+import { type Access, accessFor, getAccess, landingPath } from '@/lib/access';
 
 export type Area = 'inbox' | 'studio' | 'admin';
 
@@ -23,6 +25,31 @@ const allowed: Record<Area, (access: Access) => boolean> = {
  */
 export function AppShell({ area, children }: { area: Area; children: React.ReactNode }) {
 	return (
+		<ShellFrame>
+			<Suspense>
+				<GuardedShell area={area}>{children}</GuardedShell>
+			</Suspense>
+		</ShellFrame>
+	);
+}
+
+/**
+ * The same shell for pages anyone may open, signed in or not: the public brand pages (design
+ * 12). Signed out, the sidebar holds only Brands, with Sign in and Sign up at its foot; signed
+ * in, it is the usual sidebar. It reads the request, so it streams in behind a boundary.
+ */
+export function PublicShell({ children }: { children: React.ReactNode }) {
+	return (
+		<ShellFrame>
+			<Suspense>
+				<OpenShell>{children}</OpenShell>
+			</Suspense>
+		</ShellFrame>
+	);
+}
+
+function ShellFrame({ children }: { children: React.ReactNode }) {
+	return (
 		<SidebarProvider
 			defaultOpen={false}
 			className="h-svh"
@@ -33,9 +60,7 @@ export function AppShell({ area, children }: { area: Area; children: React.React
 				} as React.CSSProperties
 			}
 		>
-			<Suspense>
-				<GuardedShell area={area}>{children}</GuardedShell>
-			</Suspense>
+			{children}
 		</SidebarProvider>
 	);
 }
@@ -50,14 +75,14 @@ export async function AreaGuard({ area, children }: { area: Area; children: Reac
 	return children;
 }
 
-async function GuardedShell({ area, children }: { area: Area; children: React.ReactNode }) {
-	const access = await getAccess();
-	if (!allowed[area](access)) redirect(landingPath(access));
+/** The brands directory, which everyone's sidebar has. */
+const brandsItem: NavItem = { title: 'Brands', url: '/brands', icon: <StoreIcon /> };
 
-	// Everyone is a subscriber; the active item follows the current path.
+/** The signed-in sidebar. Everyone is a subscriber; the active item follows the current path. */
+function navFor(access: Access): NavItem[] {
 	const navMain: NavItem[] = [
 		{ title: 'Inbox', url: '/inbox', icon: <InboxIcon /> },
-		{ title: 'Discover', url: '/discover', icon: <CompassIcon /> },
+		brandsItem,
 		{ title: 'Subscriptions', url: '/subscriptions', icon: <UsersIcon /> }
 	];
 	if (access.publisherMember) {
@@ -66,11 +91,49 @@ async function GuardedShell({ area, children }: { area: Area; children: React.Re
 	if (access.superAdmin) {
 		navMain.push({ title: 'Admin', url: '/admin', icon: <StoreIcon /> });
 	}
+	return navMain;
+}
 
+function Shell({
+	navMain,
+	footer,
+	children
+}: {
+	navMain: NavItem[];
+	footer: React.ReactNode;
+	children: React.ReactNode;
+}) {
 	return (
 		<>
-			<AppSidebar variant="inset" navMain={navMain} footer={<AppUser />} />
+			<AppSidebar variant="inset" navMain={navMain} footer={footer} />
 			<SidebarInset className="min-h-0 min-w-0 overflow-hidden">{children}</SidebarInset>
 		</>
+	);
+}
+
+async function GuardedShell({ area, children }: { area: Area; children: React.ReactNode }) {
+	const access = await getAccess();
+	if (!allowed[area](access)) redirect(landingPath(access));
+	return (
+		<Shell navMain={navFor(access)} footer={<AppUser />}>
+			{children}
+		</Shell>
+	);
+}
+
+async function OpenShell({ children }: { children: React.ReactNode }) {
+	const { userId, getToken } = await auth();
+	if (!userId) {
+		return (
+			<Shell navMain={[brandsItem]} footer={<VisitorFooter />}>
+				{children}
+			</Shell>
+		);
+	}
+	const access = await accessFor(await getToken({ template: 'convex' }));
+	return (
+		<Shell navMain={navFor(access)} footer={<AppUser />}>
+			{children}
+		</Shell>
 	);
 }

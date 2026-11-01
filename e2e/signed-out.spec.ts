@@ -7,7 +7,7 @@ test('the home page offers sign-in and sign-up', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Sign up' })).toHaveAttribute('href', '/sign-up');
 });
 
-for (const path of ['/inbox', '/discover', '/subscriptions', '/studio', '/admin']) {
+for (const path of ['/inbox', '/subscriptions', '/studio', '/admin']) {
 	test(`${path} sends a signed-out visitor to sign in and back`, async ({ page }) => {
 		await page.goto(path);
 		await expect(page).toHaveURL(
@@ -15,5 +15,40 @@ for (const path of ['/inbox', '/discover', '/subscriptions', '/studio', '/admin'
 				url.pathname.startsWith('/sign-in') &&
 				new URL(url.searchParams.get('redirect_url') ?? '', url).pathname === path
 		);
+	});
+}
+
+// Public brand pages (issue 165): open to everyone, with Brands alone in the sidebar.
+test('Brands opens signed out, with only Brands in the sidebar and the ways in', async ({
+	page
+}) => {
+	await page.goto('/brands');
+	await expect(page).toHaveURL('/brands');
+	await expect(page.getByRole('heading', { name: 'Brands', level: 1 })).toBeVisible();
+	const sidebar = page.locator('[data-sidebar="sidebar"]');
+	await expect(sidebar.getByRole('link', { name: 'Brands' })).toBeVisible();
+	for (const name of ['Inbox', 'Subscriptions', 'Studio', 'Admin']) {
+		await expect(sidebar.getByRole('link', { name })).toHaveCount(0);
+	}
+	await expect(sidebar.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+		'href',
+		'/sign-in?redirect_url=%2Fbrands'
+	);
+	await expect(sidebar.getByRole('link', { name: 'Sign up' })).toHaveAttribute(
+		'href',
+		'/sign-up?redirect_url=%2Fbrands'
+	);
+});
+
+test('/discover redirects to Brands, signed out too', async ({ page }) => {
+	await page.goto('/discover');
+	await expect(page).toHaveURL('/brands');
+});
+
+for (const path of ['/brands/no-such-brand', '/brands/no-such-brand/no-such-email']) {
+	test(`${path} stays put signed out and says it isn’t there`, async ({ page }) => {
+		await page.goto(path);
+		await expect(page).toHaveURL(path);
+		await expect(page.getByText(/could not be found/i)).toBeVisible();
 	});
 }
