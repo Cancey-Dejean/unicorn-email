@@ -554,6 +554,8 @@ export const forDraft = query({
 			followers: v.number(),
 			subject: v.string(),
 			preheader: v.string(),
+			/** The promotion's current choice, which the panel starts from. */
+			visibility: promotionVisibility,
 			latest: v.union(campaignRow, v.null())
 		})
 	),
@@ -575,6 +577,7 @@ export const forDraft = query({
 			followers: await followerCount(ctx, template.publisherId),
 			subject: revision?.title ?? promotion.title,
 			preheader: revision?.preheader ?? '',
+			visibility: promotion.visibility ?? 'subscribers',
 			latest: latest ? await rowOf(ctx, latest, template) : null
 		};
 	}

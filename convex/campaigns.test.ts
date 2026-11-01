@@ -926,6 +926,7 @@ describe('the Publish panel', () => {
 			followers: 2,
 			subject: 'Autumn table',
 			preheader: '',
+			visibility: 'subscribers',
 			latest: null
 		});
 
@@ -1062,6 +1063,19 @@ describe('visibility', () => {
 			)
 		).toBe('FORBIDDEN');
 		expect(await visibilityOf(t, promotionId)).toBe('subscribers');
+	});
+
+	test('the publish panel and the studio list show the current choice', async () => {
+		const { designer, templateId, promotionId, alderOak } = await seed();
+		const shown = async () => ({
+			panel: (await designer.query(api.campaigns.forDraft, { templateId }))?.visibility,
+			list: (await designer.query(api.studio.promotions, { publisherId: alderOak })).find(
+				(p) => p._id === promotionId
+			)?.visibility
+		});
+		expect(await shown()).toEqual({ panel: 'subscribers', list: 'subscribers' });
+		await designer.mutation(api.promotions.setVisibility, { promotionId, visibility: 'public' });
+		expect(await shown()).toEqual({ panel: 'public', list: 'public' });
 	});
 
 	test('an unknown promotion is not found', async () => {
