@@ -67,6 +67,7 @@ export function PromotionAction({
 					variant="outline"
 					size="sm"
 					disabled={busy}
+					focusableWhenDisabled
 					aria-label={`${label} ${promotion.title}`}
 					onClick={() =>
 						promotion.status === 'active'
