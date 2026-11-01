@@ -1121,5 +1121,93 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '13-account-data',
+		title: 'Account and your data',
+		scope:
+			'The Account item in the user menu: downloading your data, deleting your account, and what an only owner of a publisher sees instead.',
+		persona: 'shared',
+		status: 'draft',
+		issue: 57,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One Account page',
+				summary:
+					'A short page in the sidebar shell with two plain rows, each ending in its action. Delete asks in a dialog, with DELETE to type.',
+				mobbin: [
+					{
+						app: 'Grok',
+						url: 'https://mobbin.com/screens/f8336774-2fae-41e1-a33f-3d952433b1fc',
+						taken:
+							'Your data as plain rows, a title and a line on the left and one button on the right.'
+					},
+					{
+						app: 'Greptile',
+						url: 'https://mobbin.com/screens/9ff8bdbd-7405-45cc-967c-be2ebe409d19',
+						taken:
+							'A small dialog that says what is lost and asks for DELETE before the button works.'
+					},
+					{
+						app: 'Twenty',
+						url: 'https://mobbin.com/screens/8d785b0e-e683-4b58-b5ed-cbe0ceac1d14',
+						taken: 'The deletion dialog naming exactly what will go.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A dialog over the inbox',
+				summary:
+					'Account opens a dialog over wherever you are, with no new page. Download lists what the file holds; Delete replaces the dialog’s content.',
+				mobbin: [
+					{
+						app: 'Claude',
+						url: 'https://mobbin.com/screens/bbabc6b5-8534-45d8-bdca-a19c9aa6863c',
+						taken: 'The export dialog listing what the file will include, row by row.'
+					},
+					{
+						app: 'Sana',
+						url: 'https://mobbin.com/screens/ccf9c61e-23ab-4baf-87f2-d71d148e8dc4',
+						taken:
+							'Account settings in a dialog over the app, export and delete as separate blocks.'
+					},
+					{
+						app: 'StackAI',
+						url: 'https://mobbin.com/screens/70497520-f973-4cc8-904d-2e84d47b36f8',
+						taken: 'Typing a phrase in a small panel before the red button works.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Deleting gets its own page',
+				summary:
+					'Account is two cards. Delete leads to a calm page of its own: what to expect, a nudge to download first, and a box to tick.',
+				mobbin: [
+					{
+						app: 'The New York Times',
+						url: 'https://mobbin.com/screens/52105797-62bf-4d3b-8a65-a2266dabae4a',
+						taken: 'A calm full page, What to expect, and a checkbox instead of a word to type.'
+					},
+					{
+						app: 'Cloudflare',
+						url: 'https://mobbin.com/screens/b84e5130-6386-4d7a-98c9-7bd738bc6456',
+						taken: 'Action required at the top, saying what must be resolved before you can delete.'
+					},
+					{
+						app: 'Hume AI',
+						url: 'https://mobbin.com/screens/61210660-ab2a-4e4f-950f-654580852d72',
+						taken: 'Account settings as cards, Delete account in the last one.'
+					},
+					{
+						app: 'Dribbble',
+						url: 'https://mobbin.com/screens/ae21fb54-cd71-48f1-993e-729f93287cb4',
+						taken: 'Explaining in a sentence what the download holds, right above its button.'
+					}
+				]
+			}
+		]
 	}
 ];
