@@ -397,7 +397,7 @@ describe('removeOrphanFiles', () => {
 			name: 'Kept'
 		});
 		const orphan = await upload();
-		vi.setSystemTime(Date.now() + 24 * hour + 1);
+		vi.setSystemTime(Date.now() + 25 * hour);
 		const recent = await upload();
 
 		await t.mutation(internal.assets.removeOrphanFiles, {});
