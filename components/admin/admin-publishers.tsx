@@ -18,6 +18,7 @@ import { formatReceived } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { AdminBadge, adminStatusInfo } from './admin-badge';
 import { PromotionAction, PromotionSheet } from './admin-promotion';
+import { AuditLines } from './audit-lines';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
 
 const noPublishers = {
@@ -39,14 +40,6 @@ function formatDay(at: number, now = Date.now()) {
 	if (at >= startOfToday) return 'today';
 	return formatReceived(at, now).replace('Yesterday', 'yesterday');
 }
-
-const auditVerbs = {
-	'publisher.approved': 'approved',
-	'publisher.suspended': 'suspended',
-	'publisher.reinstated': 'reinstated',
-	'promotion.removed': 'took down',
-	'promotion.restored': 'restored'
-} as const;
 
 export function AdminPublishers() {
 	const publishers = useQuery(api.admin.publishers);
@@ -217,34 +210,7 @@ function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 				<h3 id={`${id}-history`} className="text-sm font-medium">
 					History
 				</h3>
-				{publisher.history.length === 0 ? (
-					<p className="text-sm text-muted-foreground">Nothing yet.</p>
-				) : (
-					<ul className="grid gap-3 text-sm">
-						{publisher.history.map((event) => (
-							<li key={event._id} className="flex gap-3">
-								<div className="min-w-0 flex-1">
-									<p>
-										<span className="font-medium">{event.actor}</span> {auditVerbs[event.action]}{' '}
-										{event.target}
-									</p>
-									{event.reason ? (
-										<p className="text-muted-foreground">
-											{event.reason}
-											{event.note ? ` · ${event.note}` : ''}
-										</p>
-									) : null}
-								</div>
-								<time
-									dateTime={new Date(event._creationTime).toISOString()}
-									className="shrink-0 text-xs text-muted-foreground tabular-nums"
-								>
-									{formatReceived(event._creationTime)}
-								</time>
-							</li>
-						))}
-					</ul>
-				)}
+				<AuditLines events={publisher.history} />
 			</section>
 
 			<PromotionSheet promotionId={viewing} onClose={() => setViewing(null)} />

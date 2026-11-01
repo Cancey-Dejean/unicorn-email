@@ -23,6 +23,7 @@ import type * as lib_assets from "../lib/assets.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_checks from "../lib/checks.js";
 import type * as lib_clerk from "../lib/clerk.js";
+import type * as lib_redact from "../lib/redact.js";
 import type * as lib_sanitize_css from "../lib/sanitize/css.js";
 import type * as lib_sanitize_html from "../lib/sanitize/html.js";
 import type * as lib_sanitize_index from "../lib/sanitize/index.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/checks": typeof lib_checks;
   "lib/clerk": typeof lib_clerk;
+  "lib/redact": typeof lib_redact;
   "lib/sanitize/css": typeof lib_sanitize_css;
   "lib/sanitize/html": typeof lib_sanitize_html;
   "lib/sanitize/index": typeof lib_sanitize_index;
