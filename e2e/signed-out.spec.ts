@@ -55,10 +55,15 @@ for (const path of ['/brands/no-such-brand', '/brands/no-such-brand/no-such-emai
 }
 
 test('signing in from a brand page comes back to it', async ({ page }) => {
+	// Not found stays in the brands shell, so Sign in is still there.
 	await page.goto('/brands/no-such-brand');
 	await expect(
 		page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Sign in' })
 	).toHaveAttribute('href', '/sign-in?redirect_url=%2Fbrands%2Fno-such-brand');
+	await expect(page.getByRole('button', { name: 'See all brands' })).toHaveAttribute(
+		'href',
+		'/brands'
+	);
 });
 
 test('a visitor’s Sign up to follow asks them to make an account, then comes back', async ({
@@ -119,10 +124,12 @@ test('on a phone, a shared link opens on the email, with the way back to the bra
 	await page.goto('/brands/northwind-coffee');
 	const emails = page.getByRole('list', { name: 'Public emails from Northwind Coffee' });
 	await expect(emails).toBeVisible();
-	await expect(page.locator('iframe')).toBeHidden();
+	// Next keeps a page you left mounted but hidden, so count only the frame on screen.
+	const frame = page.locator('iframe').filter({ visible: true });
+	await expect(frame).toHaveCount(0);
 
 	await emails.getByRole('link', { name: new RegExp(guji) }).click();
-	await expect(page.locator('iframe')).toBeVisible();
+	await expect(frame).toBeVisible();
 	await expect(emails).toBeHidden();
 	await page.getByRole('button', { name: 'Northwind Coffee', exact: true }).click();
 	await expect(page).toHaveURL('/brands/northwind-coffee');
