@@ -15,7 +15,7 @@ import { assertPublishable, checkTemplate } from './checks';
 import { requirePublisherMember } from './lib/auth';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { publishRevision, storeArtifact } from './promotions';
-import { campaignStatus } from './schema';
+import { campaignStatus, promotionVisibility } from './schema';
 
 // Publishing (issue 48). Publish runs the prepublish checks and the Tailwind compile on the
 // server, from the stored draft, then freezes an immutable revision and artifact and starts the
@@ -82,7 +82,9 @@ export const publish = action({
 		preheader: v.string(),
 		idempotencyKey: v.string(),
 		/** Later: when it should start going out. Omitted for Now. */
-		scheduledFor: v.optional(v.number())
+		scheduledFor: v.optional(v.number()),
+		/** Who can read it. Omitted leaves the promotion's current choice. */
+		visibility: v.optional(promotionVisibility)
 	},
 	returns: v.id('campaigns'),
 	handler: async (ctx, args): Promise<Id<'campaigns'>> => {
@@ -257,6 +259,7 @@ export const start = internalMutation({
 		preheader: v.string(),
 		idempotencyKey: v.string(),
 		scheduledFor: v.optional(v.number()),
+		visibility: v.optional(promotionVisibility),
 		css: v.string()
 	},
 	returns: v.id('campaigns'),
@@ -295,6 +298,12 @@ export const start = internalMutation({
 			// A scheduled send becomes the promotion's current revision when it starts.
 			current: scheduledFor === undefined
 		});
+		if (
+			args.visibility !== undefined &&
+			args.visibility !== (promotion.visibility ?? 'subscribers')
+		) {
+			await ctx.db.patch(promotion._id, { visibility: args.visibility });
+		}
 		const campaignId = await ctx.db.insert('campaigns', {
 			publisherId,
 			promotionId: promotion._id,

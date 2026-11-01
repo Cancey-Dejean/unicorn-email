@@ -1,8 +1,28 @@
-import { ConvexError } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
-import type { MutationCtx } from './_generated/server';
+import { mutation, type MutationCtx } from './_generated/server';
+import { requirePublisherMember } from './lib/auth';
 import { sanitizePromotion } from './lib/sanitize';
 import { sha256 } from './lib/sha256';
+import { promotionVisibility } from './schema';
+
+/**
+ * Sets who can read a promotion, for members of its publisher. A setting, not content: no
+ * revision is made and deliveries are left as they are.
+ */
+export const setVisibility = mutation({
+	args: { promotionId: v.id('promotions'), visibility: promotionVisibility },
+	returns: v.null(),
+	handler: async (ctx, { promotionId, visibility }) => {
+		const promotion = await ctx.db.get(promotionId);
+		if (promotion === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		await requirePublisherMember(ctx, promotion.publisherId);
+		if ((promotion.visibility ?? 'subscribers') !== visibility) {
+			await ctx.db.patch(promotionId, { visibility });
+		}
+		return null;
+	}
+});
 
 /**
  * Sanitizes promotion content and stores the result as a publisher's render artifact. This is
