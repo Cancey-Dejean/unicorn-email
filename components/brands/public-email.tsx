@@ -1,0 +1,69 @@
+'use client';
+
+// One public email in the brand page's reading pane: its title and date, Copy link, and the
+// promotion itself in PromotionFrame, exactly as followers see it in their inbox.
+import { CheckIcon, LinkIcon } from 'lucide-react';
+import { useState } from 'react';
+import { PromotionFrame } from '@/components/promotion-frame';
+import { Button } from '@/components/ui/button';
+import { emailPath, formatSent } from '@/lib/brands';
+
+export function PublicEmail({
+	brand,
+	email,
+	html,
+	css
+}: {
+	brand: { name: string; slug: string };
+	email: { _id: string; title: string; publishedAt: number };
+	html: string;
+	css: string;
+}) {
+	return (
+		<article className="flex min-h-0 flex-1 flex-col" aria-label={email.title}>
+			<header className="flex flex-wrap items-start gap-3 border-b px-5 py-4">
+				<div className="min-w-0 flex-1">
+					<h2 className="text-lg font-semibold">{email.title}</h2>
+					<p className="mt-1 text-sm text-muted-foreground">
+						<time dateTime={new Date(email.publishedAt).toISOString()}>
+							{formatSent(email.publishedAt)}
+						</time>
+					</p>
+				</div>
+				<CopyLinkButton path={emailPath(brand.slug, email._id)} />
+			</header>
+			<div className="min-h-0 flex-1 bg-muted p-4">
+				<div className="h-full overflow-hidden rounded-lg border shadow-xs">
+					<PromotionFrame
+						key={email._id}
+						promotion={{ html, css }}
+						title={`Email from ${brand.name}: ${email.title}`}
+					/>
+				</div>
+			</div>
+		</article>
+	);
+}
+
+function CopyLinkButton({ path }: { path: string }) {
+	const [copied, setCopied] = useState(false);
+	return (
+		<>
+			<span className="sr-only" aria-live="polite">
+				{copied ? 'Link copied' : ''}
+			</span>
+			<Button
+				variant="outline"
+				size="sm"
+				onClick={async () => {
+					await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+					setCopied(true);
+					setTimeout(() => setCopied(false), 2000);
+				}}
+			>
+				{copied ? <CheckIcon /> : <LinkIcon />}
+				{copied ? 'Link copied' : 'Copy link'}
+			</Button>
+		</>
+	);
+}

@@ -3,8 +3,12 @@
 // Follow on the public brand pages (design 12): Follow or Following once signed in, through the
 // consent dialog (04); Sign up to follow for a visitor, which asks them to make an account and
 // brings them back to this page with the consent dialog open, so they still agree to follow.
+import { useAuth } from '@clerk/nextjs';
 import { CheckIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import type { Confirming, FollowablePublisher } from '@/components/inbox/follow-dialog';
 import { PublisherAvatar } from '@/components/inbox/publisher-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +23,16 @@ import { authHref } from '@/lib/auth-links';
 
 /** The query parameter that asks a page to offer following a brand, by slug. */
 export const followParam = 'follow';
+
+/**
+ * Whether to offer Follow or Sign up to follow. The browser's session wins once Clerk has loaded:
+ * the server can render a signed-in person as signed out (seen in CI on a client navigation), and
+ * they'd be asked to make an account they already have. Until then, what the server rendered.
+ */
+export function useSignedIn(onServer: boolean) {
+	const { isLoaded, isSignedIn } = useAuth();
+	return isLoaded ? isSignedIn : onServer;
+}
 
 export function FollowButton({
 	name,
@@ -102,4 +116,24 @@ export function SignUpPrompt({
 			</DialogContent>
 		</Dialog>
 	);
+}
+
+/**
+ * Back from Sign up to follow, signed in: asks to confirm following the brand named in the
+ * address, then drops it from the address. Following still needs their consent.
+ */
+export function useFollowOnReturn(
+	brands: { brand: FollowablePublisher & { slug: string }; following: boolean }[],
+	signedIn: boolean,
+	ask: (confirming: Confirming) => void
+) {
+	const slug = useSearchParams().get(followParam);
+	const pathname = usePathname();
+	const router = useRouter();
+	useEffect(() => {
+		if (slug === null || !signedIn) return;
+		const listed = brands.find((b) => b.brand.slug === slug);
+		if (listed && !listed.following) ask({ publisher: listed.brand, action: 'follow' });
+		router.replace(pathname, { scroll: false });
+	}, [slug, signedIn, brands, ask, pathname, router]);
 }

@@ -131,7 +131,8 @@ type SeedPublisher = (typeof seedPublishers)[number]['slug'];
 
 /**
  * One promotion per publisher, as in the design mock data. `source` names the reviewed HTML
- * and CSS in `designs/mock/promotions/sources.generated.ts` (issue 40).
+ * and CSS in `designs/mock/promotions/sources.generated.ts` (issue 40). Those marked `public`
+ * show on their brand's public page (issue 167); Alder & Oak's stays subscribers only.
  */
 export const seedPromotions = [
 	{
@@ -144,13 +145,15 @@ export const seedPromotions = [
 		source: 'guji',
 		publisher: 'northwind-coffee',
 		title: 'New harvest: Ethiopia Guji is back',
-		preheader: 'Bright, floral and limited to 400 bags. Subscribers get first pour.'
+		preheader: 'Bright, floral and limited to 400 bags. Subscribers get first pour.',
+		visibility: 'public'
 	},
 	{
 		source: 'stride-4',
 		publisher: 'lumen-running',
 		title: 'Meet the Stride 4',
-		preheader: 'Lighter foam, wider toe box, same 30-day road test.'
+		preheader: 'Lighter foam, wider toe box, same 30-day road test.',
+		visibility: 'public'
 	},
 	{
 		source: 'reading-list',

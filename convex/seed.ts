@@ -183,7 +183,9 @@ async function seedInbox(
 		(typeof seedPromotions)[number]['source'],
 		{ promotionId: Id<'promotions'>; revisionId: Id<'publicationRevisions'> }
 	>;
-	for (const { source, publisher, title, preheader } of seedPromotions) {
+	for (const seeded of seedPromotions) {
+		const { source, publisher, title, preheader } = seeded;
+		const visibility = 'visibility' in seeded ? seeded.visibility : undefined;
 		const publisherId = publisherIds[publisher];
 		const createdBy = (await ctx.db.get(publisherId))!.createdBy;
 		const existing = (
@@ -193,6 +195,7 @@ async function seedInbox(
 				.collect()
 		).find((p) => p.title === title && p.currentRevisionId !== undefined);
 		if (existing) {
+			if (existing.visibility !== visibility) await ctx.db.patch(existing._id, { visibility });
 			promotions[source] = {
 				promotionId: existing._id,
 				revisionId: existing.currentRevisionId!
@@ -203,7 +206,8 @@ async function seedInbox(
 			publisherId,
 			title,
 			createdBy,
-			status: 'active'
+			status: 'active',
+			visibility
 		});
 		const artifactId = await storeArtifact(ctx, { publisherId, ...sources[source] });
 		const revisionId = await publishRevision(ctx, {

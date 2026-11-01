@@ -2,14 +2,23 @@ import { fetchQuery } from 'convex/nextjs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
-import { SiteHeader } from '@/components/site-header';
+import { PublicEmail } from '@/components/brands/public-email';
 import { api } from '@/convex/_generated/api';
 
-export const metadata: Metadata = { title: 'Email · Email Mark' };
+export async function generateMetadata({
+	params
+}: PageProps<'/brands/[slug]/[promotionId]'>): Promise<Metadata> {
+	const found = await fetchQuery(api.brands.promotion, await params);
+	if (found === null) return { title: 'Not found · Email Mark' };
+	return {
+		title: `${found.email.title} · ${found.brand.name} · Email Mark`,
+		description: found.email.preheader || found.brand.description
+	};
+}
 
-// One public email by its own link, signed in or not. Its design arrives with issue 167.
-// `brands.promotion` resolves the content from the promotion, and is null unless it is public.
+// One public email by its own address, signed in or not. `brands.promotion` resolves the
+// content from the promotion, never from a revision or artifact in the address, and is null
+// unless the email is this brand's, public, active and sent: not found.
 export default function BrandEmailPage({ params }: PageProps<'/brands/[slug]/[promotionId]'>) {
 	return (
 		<Suspense>
@@ -19,20 +28,7 @@ export default function BrandEmailPage({ params }: PageProps<'/brands/[slug]/[pr
 }
 
 async function BrandEmail({ params }: Pick<PageProps<'/brands/[slug]/[promotionId]'>, 'params'>) {
-	const { slug, promotionId } = await params;
-	const found = await fetchQuery(api.brands.promotion, { slug, promotionId });
+	const found = await fetchQuery(api.brands.promotion, await params);
 	if (found === null) notFound();
-	return (
-		<>
-			<SiteHeader title={found.email.title} />
-			<div className="min-h-0 flex-1 bg-muted p-4">
-				<div className="h-full overflow-hidden rounded-lg border">
-					<PromotionFrame
-						promotion={{ html: found.html, css: found.css }}
-						title={`${found.email.title} from ${found.brand.name}`}
-					/>
-				</div>
-			</div>
-		</>
-	);
+	return <PublicEmail {...found} />;
 }
