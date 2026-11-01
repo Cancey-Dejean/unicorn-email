@@ -126,15 +126,11 @@ function remoteImages(
 	const what = 'an image on another site';
 	const places: CheckPlace[] = [];
 	for (const element of all) {
-		const urls = element.attrs.flatMap((attribute) =>
-			attribute.name === 'srcset'
-				? srcsetUrls(attribute.value)
-				: attribute.name === 'src' || attribute.name === 'style'
-					? [...attribute.value.matchAll(cssUrl)]
-							.map((m) => m[0])
-							.concat(attribute.name === 'src' ? [attribute.value] : [])
-					: []
-		);
+		const urls = element.attrs.flatMap(({ name, value }) => {
+			if (name === 'src') return [value];
+			if (name === 'srcset') return srcsetUrls(value);
+			return name === 'style' ? [...value.matchAll(cssUrl)].map((match) => match[0]) : [];
+		});
 		if (urls.some(remote)) places.push(startTagPlace(element, what));
 	}
 	// Comments load nothing. Blanked rather than removed, so places stay right.
