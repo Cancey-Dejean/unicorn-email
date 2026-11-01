@@ -1,9 +1,11 @@
-import { ConvexError, v } from 'convex/values';
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
+import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { requireSuperAdmin } from './lib/auth';
+import { redactNote } from './lib/redact';
 import { auditAction, promotionStatus, publisherStatus } from './schema';
 
 // Light admin (issue 53): a SuperAdmin approves, suspends and reinstates publishers. Every
@@ -74,13 +76,45 @@ const auditLine = v.object({
 	/** What was acted on: the publisher's name, or the promotion's published title. */
 	target: v.string(),
 	reason: v.optional(v.string()),
+	/** The admin's note, with contact details and long numbers taken out. */
 	note: v.optional(v.string())
 });
 
-async function actorName(ctx: Ctx, userId: Id<'users'>) {
-	const user = await ctx.db.get(userId);
-	return user?.name ?? user?.email ?? 'An admin';
+/**
+ * An event as a line of the log, with what is sensitive left out (issue 55): the actor by name
+ * and never by email, no IDs beyond the event's own, and the note redacted.
+ */
+async function toAuditLine(ctx: Ctx, event: Doc<'auditEvents'>): Promise<Infer<typeof auditLine>> {
+	const actor = await ctx.db.get(event.actorId);
+	const promotion = event.promotionId ? await ctx.db.get(event.promotionId) : null;
+	const revision = promotion?.currentRevisionId
+		? await ctx.db.get(promotion.currentRevisionId)
+		: null;
+	const publisher = (await ctx.db.get(event.publisherId))!;
+	return {
+		_id: event._id,
+		_creationTime: event._creationTime,
+		actor: actor?.name ?? 'An admin',
+		action: event.action,
+		target: revision?.title ?? promotion?.title ?? publisher.name,
+		reason: event.reason,
+		note: event.note && redactNote(event.note)
+	};
 }
+
+/** Every admin action, newest first, a page at a time. Read-only: nothing here changes it. */
+export const auditLog = query({
+	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(auditLine),
+	handler: async (ctx, { paginationOpts }) => {
+		await requireSuperAdmin(ctx);
+		const page = await ctx.db.query('auditEvents').order('desc').paginate(paginationOpts);
+		return {
+			...page,
+			page: await Promise.all(page.page.map((event) => toAuditLine(ctx, event)))
+		};
+	}
+});
 
 /** How many subscribers have reported the promotion. */
 async function reportCount(ctx: Ctx, promotionId: Id<'promotions'>) {
@@ -137,23 +171,12 @@ export const publisher = query({
 		}
 		promotions.sort((a, b) => b.publishedAt - a.publishedAt);
 
-		const titles = new Map(promotions.map((p) => [p._id, p.title]));
-		const history = [];
-		for (const event of await ctx.db
+		const events = await ctx.db
 			.query('auditEvents')
 			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
 			.order('desc')
-			.collect()) {
-			history.push({
-				_id: event._id,
-				_creationTime: event._creationTime,
-				actor: await actorName(ctx, event.actorId),
-				action: event.action,
-				target: (event.promotionId && titles.get(event.promotionId)) ?? publisher.name,
-				reason: event.reason,
-				note: event.note
-			});
-		}
+			.collect();
+		const history = await Promise.all(events.map((event) => toAuditLine(ctx, event)));
 
 		return {
 			...toRow(publisher),

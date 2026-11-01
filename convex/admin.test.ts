@@ -636,3 +636,96 @@ describe('reports', () => {
 		expect(await errorCode(t.query(api.admin.reports, {}))).toBe('UNAUTHENTICATED');
 	});
 });
+
+describe('audit log', () => {
+	const paginationOpts = { numItems: 2, cursor: null };
+
+	test('only a SuperAdmin can read it', async () => {
+		const { t, as } = await seed();
+		for (const caller of [as('designer'), as('subscriber')]) {
+			expect(await errorCode(caller.query(api.admin.auditLog, { paginationOpts }))).toBe(
+				'FORBIDDEN'
+			);
+		}
+		expect(await errorCode(t.query(api.admin.auditLog, { paginationOpts }))).toBe(
+			'UNAUTHENTICATED'
+		);
+	});
+
+	test('shows who did what to what, newest first, a page at a time', async () => {
+		const { admin, alderOak, birchLane } = await seed();
+		await admin.mutation(api.admin.approve, { publisherId: birchLane });
+		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' });
+		await admin.mutation(api.admin.reinstate, { publisherId: alderOak });
+
+		const first = await admin.query(api.admin.auditLog, { paginationOpts });
+		expect(first.page.map((e) => [e.actor, e.action, e.target, e.reason])).toEqual([
+			['Morgan Reyes', 'publisher.reinstated', 'Alder & Oak', undefined],
+			['Morgan Reyes', 'publisher.suspended', 'Alder & Oak', 'Impersonation']
+		]);
+		expect(first.page[0]._creationTime).toEqual(expect.any(Number));
+		expect(first.isDone).toBe(false);
+
+		const second = await admin.query(api.admin.auditLog, {
+			paginationOpts: { numItems: 2, cursor: first.continueCursor }
+		});
+		expect(second.page.map((e) => [e.action, e.target])).toEqual([
+			['publisher.approved', 'Birch Lane']
+		]);
+		expect(second.isDone).toBe(true);
+	});
+
+	test('a promotion action names the promotion by its published title', async () => {
+		const ids = await seed();
+		const { promotionId } = await ids.t.run(async (ctx) => {
+			const designer = (await ctx.db.query('users').first())!._id;
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId: ids.alderOak,
+				title: 'Working title',
+				createdBy: designer,
+				status: 'active'
+			});
+			const artifactId = await storeArtifact(ctx, {
+				publisherId: ids.alderOak,
+				html: '<p>Oak</p>',
+				css: ''
+			});
+			await publishRevision(ctx, {
+				promotionId,
+				artifactId,
+				title: 'Oak table',
+				preheader: '',
+				publishedBy: designer
+			});
+			return { promotionId };
+		});
+		await ids.admin.mutation(api.admin.takeDown, { promotionId, reason: 'Legal request' });
+		const { page } = await ids.admin.query(api.admin.auditLog, { paginationOpts });
+		expect(page[0]).toMatchObject({ action: 'promotion.removed', target: 'Oak table' });
+	});
+
+	test('sensitive details are left out, in both logs, and the stored note is kept', async () => {
+		const { t, admin, alderOak } = await seed();
+		const note = 'Complaint from jo@example.com, phone 555 010 9999';
+		// An admin with an email and no name reads as "An admin".
+		await t.run(async (ctx) => {
+			const morgan = (await ctx.db
+				.query('users')
+				.withIndex('by_clerk_id', (q) => q.eq('clerkId', 'admin'))
+				.unique())!;
+			await ctx.db.patch(morgan._id, { name: undefined, email: 'morgan@example.com' });
+		});
+		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Other', note });
+
+		const { page } = await admin.query(api.admin.auditLog, { paginationOpts });
+		const { history } = (await admin.query(api.admin.publisher, { publisherId: alderOak }))!;
+		for (const line of [page[0], history[0]]) {
+			expect(line.actor).toBe('An admin');
+			expect(line.note).toBe('Complaint from [redacted], phone [redacted]');
+			expect(Object.keys(line)).not.toContain('actorId');
+			expect(JSON.stringify(line)).not.toContain('example.com');
+		}
+		const [stored] = await t.run((ctx) => ctx.db.query('auditEvents').collect());
+		expect(stored.note).toBe(note);
+	});
+});

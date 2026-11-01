@@ -2,9 +2,9 @@ import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { adminTestPublisher, seedApplications, seedPeople } from '../convex/lib/seedData';
 
-// The admin's Publishers page (issue 53), as the seeded SuperAdmin. It only looks at the seeded
-// applications, since approving one can't be undone, and suspends and reinstates the admin
-// test's own publisher, which nobody follows. A run cut short can leave it suspended, so the
+// The admin's Publishers page (issue 53) and audit log (issue 55), as the seeded SuperAdmin. It
+// only looks at the seeded applications, since approving one can't be undone, and suspends and
+// reinstates the admin test's own publisher, which nobody follows. A run cut short can leave it suspended, so the
 // test reinstates it first when it finds it that way.
 
 const shop = adminTestPublisher.name;
@@ -41,6 +41,35 @@ test('applications wait at the top of the list', async ({ page }) => {
 		const index = names.indexOf(name);
 		if (index !== -1) expect(index).toBeLessThan(firstApproved);
 	}
+});
+
+test('the audit log is read-only, shows who did what, and redacts the note', async ({ page }) => {
+	await signIn(page);
+	await openShop(page);
+	// A suspend and reinstate of its own, so there is a known newest line.
+	await page.getByRole('button', { name: 'Suspend', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: `Suspend ${shop}?` });
+	await dialog.getByRole('combobox', { name: 'Reason' }).click();
+	await page.getByRole('option', { name: 'Other' }).click();
+	await dialog.getByRole('textbox', { name: /Note/ }).fill('Audit check, write to e2e@example.com');
+	await dialog.getByRole('button', { name: 'Suspend publisher' }).click();
+	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: 'Reinstate' }).click();
+	await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Audit log' }).click();
+	const log = page.getByRole('dialog', { name: 'Audit log' });
+	// Other tests act at the same time, so find this run's lines by what they say.
+	const line = (text: string) => log.getByRole('listitem').filter({ hasText: text }).first();
+	await expect(line(`Morgan Reyes reinstated ${shop}`)).toBeVisible();
+	const suspended = line('Audit check, write to');
+	await expect(suspended).toContainText(`Morgan Reyes suspended ${shop}`);
+	await expect(suspended).toContainText('Other · Audit check, write to [redacted]');
+	await expect(suspended.locator('time')).toBeVisible();
+	await expect(log).not.toContainText('e2e@example.com');
+	// Nothing in it can be changed: its only controls close it or load more.
+	const controls = await log.getByRole('button').allTextContents();
+	expect(controls.every((name) => /^(Close|Load more)?$/.test(name.trim()))).toBe(true);
 });
 
 test('suspending asks for a reason and is logged; reinstating puts it back', async ({ page }) => {
