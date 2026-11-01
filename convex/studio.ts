@@ -11,6 +11,7 @@ import { promotionVisibility } from './schema';
 /**
  * Where a promotion is in its life: its latest campaign's status while that is scheduled, going
  * out, paused or failed; otherwise `published` once anyone has received it, or `draft`.
+ * `removed` is an admin's takedown, and comes before all of these.
  */
 export const publicationStatus = v.union(
 	v.literal('draft'),
@@ -18,7 +19,8 @@ export const publicationStatus = v.union(
 	v.literal('publishing'),
 	v.literal('paused'),
 	v.literal('published'),
-	v.literal('failed')
+	v.literal('failed'),
+	v.literal('removed')
 );
 
 /** The publishers the caller is a member of, by name. Empty for anyone else. */
@@ -48,6 +50,8 @@ const promotionRow = v.object({
 	_id: v.id('promotions'),
 	title: v.string(),
 	status: publicationStatus,
+	/** Why it was taken down: the admin's reason, never their note. */
+	removedReason: v.optional(v.string()),
 	/** The promotion's own draft, opened by Edit. */
 	draftId: v.optional(v.id('templates')),
 	/** The draft's working copy, for the dashboard's thumbnails. */
@@ -60,20 +64,18 @@ const promotionRow = v.object({
 });
 
 /**
- * The publisher's promotions, most recently changed first. Removed promotions are left out;
- * the admin's takedown notice reaches the publisher separately.
+ * The publisher's promotions, most recently changed first. One taken down stays listed, with
+ * the reason, which is how the publisher learns of it.
  */
 export const promotions = query({
 	args: { publisherId: v.id('publishers') },
 	returns: v.array(promotionRow),
 	handler: async (ctx, { publisherId }) => {
 		await requirePublisherMember(ctx, publisherId);
-		const promotions = (
-			await ctx.db
-				.query('promotions')
-				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
-				.collect()
-		).filter((p) => p.status === 'active');
+		const promotions = await ctx.db
+			.query('promotions')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+			.collect();
 		const campaigns = await ctx.db
 			.query('campaigns')
 			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
@@ -93,11 +95,13 @@ export const promotions = query({
 				// Campaigns come oldest first, so the last is the latest.
 				// A cancelled schedule that delivered nothing leaves the promotion as it was.
 				const latest = own.findLast((c) => c.status !== 'canceled' || c.delivered > 0)?.status;
-				const status =
-					latest === 'scheduled' ||
-					latest === 'publishing' ||
-					latest === 'paused' ||
-					latest === 'failed'
+				const removed = promotion.status === 'removed';
+				const status = removed
+					? ('removed' as const)
+					: latest === 'scheduled' ||
+						  latest === 'publishing' ||
+						  latest === 'paused' ||
+						  latest === 'failed'
 						? latest
 						: published
 							? ('published' as const)
@@ -106,6 +110,7 @@ export const promotions = query({
 					_id: promotion._id,
 					title: promotion.title,
 					status,
+					removedReason: removed ? promotion.statusReason : undefined,
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,

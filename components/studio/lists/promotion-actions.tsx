@@ -3,7 +3,8 @@
 // A promotion's one primary action, and its "…" menu (06). Until publishing arrives (Phase 5),
 // a draft is edited and a published promotion previewed; Reschedule, Pause, View results,
 // Resume and Fix and retry join with their statuses. The menu also changes who can see it
-// (design 12): making a promotion public asks first; subscribers only again doesn't.
+// (design 12): making a promotion public asks first; subscribers only again doesn't. One taken
+// down by an admin can only be previewed.
 import { useMutation, useQuery } from 'convex/react';
 import { EllipsisIcon, GlobeIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -37,20 +38,20 @@ function PreviewDialog({
 	promotion: StudioPromotion;
 	onClose: () => void;
 }) {
-	const published = useQuery(
-		api.studio.published,
-		promotion.status === 'published' ? { promotionId: promotion._id } : 'skip'
-	);
-	const source = promotion.status === 'published' ? published : promotion.preview;
+	const sent = promotion.status === 'published' || promotion.status === 'removed';
+	const published = useQuery(api.studio.published, sent ? { promotionId: promotion._id } : 'skip');
+	const source = sent ? published : promotion.preview;
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
 			<DialogContent className="grid h-[min(48rem,calc(100svh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-3xl">
 				<DialogHeader>
 					<DialogTitle>{promotion.title}</DialogTitle>
 					<DialogDescription>
-						{promotion.status === 'published'
-							? 'The published version, as subscribers see it.'
-							: 'The draft as last saved.'}
+						{promotion.status === 'removed'
+							? 'Taken down by Email Mark’s admins. Subscribers can no longer read it.'
+							: promotion.status === 'published'
+								? 'The published version, as subscribers see it.'
+								: 'The draft as last saved.'}
 					</DialogDescription>
 				</DialogHeader>
 				<div className="min-h-0 overflow-hidden rounded-lg border">
@@ -143,8 +144,8 @@ export function PromotionActions({
 						</DropdownMenuItem>
 					) : null}
 					<DropdownMenuItem onClick={() => setPreviewing(true)}>Preview</DropdownMenuItem>
-					<DropdownMenuSeparator />
-					{promotion.visibility === 'public' ? (
+					{promotion.status === 'removed' ? null : <DropdownMenuSeparator />}
+					{promotion.status === 'removed' ? null : promotion.visibility === 'public' ? (
 						<DropdownMenuItem disabled={changing} onClick={() => void change('subscribers')}>
 							<UsersIcon />
 							Make subscribers only

@@ -18,7 +18,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/convex/_generated/api';
 import { formatReceived } from '@/lib/inbox';
-import { formatCount, type PublicationStatus } from '@/lib/studio';
+import { formatCount, type PublicationStatus, type StudioPromotion } from '@/lib/studio';
 import { PromotionActions } from './promotion-actions';
 import { StatusBadge, statusInfo } from './status-badge';
 import { useStudioPublisher } from './use-studio-publisher';
@@ -28,6 +28,9 @@ type Filter = PublicationStatus | 'all';
 const statuses = Object.keys(statusInfo) as PublicationStatus[];
 const isFilter = (value: unknown): value is Filter =>
 	value === 'all' || statuses.some((s) => s === value);
+
+const wasSent = (promotion: StudioPromotion) =>
+	promotion.status === 'published' || promotion.status === 'removed';
 
 export function PromotionsList() {
 	const publisher = useStudioPublisher();
@@ -50,16 +53,19 @@ export function PromotionsList() {
 		<>
 			<div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 lg:px-6">
 				<Tabs value={filter} onValueChange={(value) => isFilter(value) && setFilter(value)}>
-					<TabsList aria-label="Status" className="h-auto flex-wrap">
+					<TabsList aria-label="Status" className="flex-wrap group-data-horizontal/tabs:h-auto">
 						<TabsTrigger value="all">
 							All <Badge variant="secondary">{promotions?.length ?? 0}</Badge>
 						</TabsTrigger>
-						{statuses.map((status) => (
-							<TabsTrigger key={status} value={status}>
-								{statusInfo[status].label}
-								<Badge variant="secondary">{count(status)}</Badge>
-							</TabsTrigger>
-						))}
+						{/* Taken down is rare, so its tab shows only when there is something under it. */}
+						{statuses
+							.filter((status) => status !== 'removed' || count(status) > 0 || filter === status)
+							.map((status) => (
+								<TabsTrigger key={status} value={status}>
+									{statusInfo[status].label}
+									<Badge variant="secondary">{count(status)}</Badge>
+								</TabsTrigger>
+							))}
 					</TabsList>
 				</Tabs>
 				<div className="relative ms-auto max-sm:w-full">
@@ -110,16 +116,25 @@ export function PromotionsList() {
 								</TableCell>
 								<TableCell>
 									<StatusBadge status={promotion.status} />
+									{promotion.removedReason ? (
+										<span className="mt-1 block text-xs text-muted-foreground">
+											{promotion.removedReason}
+										</span>
+									) : null}
 								</TableCell>
 								<TableCell className="text-muted-foreground max-lg:hidden">
-									{promotion.status === 'published' ? 'Published' : 'Saved'}{' '}
-									{formatReceived(promotion.updatedAt)}
+									{wasSent(promotion) ? 'Published' : 'Saved'} {formatReceived(promotion.updatedAt)}
 								</TableCell>
 								<TableCell className="text-end tabular-nums max-md:hidden">
-									{promotion.status === 'published' ? formatCount(promotion.delivered) : '—'}
+									{wasSent(promotion) ? formatCount(promotion.delivered) : '—'}
 								</TableCell>
 								<TableCell className="max-sm:hidden">
-									<VisibilityBadge visibility={promotion.visibility} />
+									{/* Taken down, nobody can see it, whatever it is set to. */}
+									{promotion.status === 'removed' ? (
+										'—'
+									) : (
+										<VisibilityBadge visibility={promotion.visibility} />
+									)}
 								</TableCell>
 								<TableCell className="pe-4">
 									<PromotionActions promotion={promotion} />

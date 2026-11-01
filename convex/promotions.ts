@@ -20,7 +20,7 @@ export async function withoutTakenDown(ctx: QueryCtx, deliveries: Doc<'inboxDeli
 
 /**
  * Sets who can read a promotion, for members of its publisher. A setting, not content: no
- * revision is made and deliveries are left as they are.
+ * revision is made and deliveries are left as they are. Refused while it is taken down.
  */
 export const setVisibility = mutation({
 	args: { promotionId: v.id('promotions'), visibility: promotionVisibility },
@@ -29,6 +29,7 @@ export const setVisibility = mutation({
 		const promotion = await ctx.db.get(promotionId);
 		if (promotion === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		await requirePublisherMember(ctx, promotion.publisherId);
+		if (promotion.status === 'removed') throw new ConvexError({ code: 'PROMOTION_REMOVED' });
 		if ((promotion.visibility ?? 'subscribers') !== visibility) {
 			await ctx.db.patch(promotionId, { visibility });
 		}

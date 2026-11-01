@@ -235,7 +235,7 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		await reason.getByRole('button', { name: 'Take down', exact: true }).click();
 		await expect(reason).toBeHidden();
 		takenDown = true;
-		await expect(subscriber.getByText(/It was removed for breaking/)).toBeVisible();
+		await expect(subscriber.getByText(/It was removed by Email Mark’s admins/)).toBeVisible();
 		await expect(readerFrame).toHaveCount(0);
 		for (const folder of ['favorites', 'archive']) {
 			await subscriber.goto(`/inbox?folder=${folder}`);

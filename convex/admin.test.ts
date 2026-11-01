@@ -372,6 +372,40 @@ describe('takedown', () => {
 		expect(await t.run((ctx) => ctx.db.query('auditEvents').collect())).toHaveLength(1);
 	});
 
+	test('the publisher sees it taken down with the reason, and can only look at it', async () => {
+		const ids = await seed();
+		const { admin, as, alderOak: publisherId } = ids;
+		const { promotionId } = await published(ids);
+		const designer = as('designer');
+
+		await admin.mutation(api.admin.takeDown, {
+			promotionId,
+			reason: 'Other',
+			note: 'For admins only'
+		});
+
+		const [row] = await designer.query(api.studio.promotions, { publisherId });
+		expect(row).toMatchObject({ status: 'removed', removedReason: 'Other', delivered: 1 });
+		expect(JSON.stringify(row)).not.toContain('For admins only');
+		expect(await designer.query(api.studio.published, { promotionId })).toMatchObject({
+			title: 'Oak table'
+		});
+		expect(
+			await errorCode(
+				designer.mutation(api.promotions.setVisibility, {
+					promotionId,
+					visibility: 'subscribers'
+				})
+			)
+		).toBe('PROMOTION_REMOVED');
+
+		await admin.mutation(api.admin.restore, { promotionId });
+
+		const [restored] = await designer.query(api.studio.promotions, { publisherId });
+		expect(restored.status).toBe('published');
+		expect(restored.removedReason).toBeUndefined();
+	});
+
 	test('a draft nobody has been sent can be neither read nor taken down', async () => {
 		const ids = await seed();
 		const promotionId = await ids.t.run(async (ctx) =>

@@ -5,6 +5,7 @@ import {
 	CircleAlertIcon,
 	CircleCheckIcon,
 	CirclePauseIcon,
+	EyeOffIcon,
 	FilePenIcon,
 	LoaderCircleIcon,
 	type LucideIcon
@@ -39,7 +40,8 @@ export const statusInfo: Record<
 		icon: CirclePauseIcon,
 		className: 'text-amber-700 dark:text-amber-400'
 	},
-	failed: { label: 'Failed', icon: CircleAlertIcon, className: 'text-destructive' }
+	failed: { label: 'Failed', icon: CircleAlertIcon, className: 'text-destructive' },
+	removed: { label: 'Taken down', icon: EyeOffIcon, className: 'text-destructive' }
 };
 
 export function StatusBadge({
