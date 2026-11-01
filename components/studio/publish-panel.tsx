@@ -50,6 +50,7 @@ import {
 } from './publish-flow';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
+import { VisibilityChoice, type Visibility } from './visibility';
 
 const levelInfo: Record<CheckLevel, { label: string; icon: LucideIcon; className: string }> = {
 	blocking: { label: 'Must fix', icon: OctagonXIcon, className: 'text-destructive' },
@@ -171,6 +172,8 @@ export function PublishPanel({
 	const [subject, setSubject] = useState<string | null>(null);
 	const [preheader, setPreheader] = useState<string | null>(null);
 	const [when, setWhen] = useState<When>(defaultWhen);
+	// Null until chosen: the panel starts from the promotion's current choice.
+	const [visibility, setVisibility] = useState<Visibility | null>(null);
 	/** Set while Reschedule is choosing a new time for this scheduled campaign. */
 	const [rescheduling, setRescheduling] = useState<Id<'campaigns'> | null>(null);
 	const [publishing, setPublishing] = useState(false);
@@ -207,6 +210,7 @@ export function PublishPanel({
 	const saved = editor.status.kind === 'saved';
 	const subjectText = subject ?? info?.subject ?? '';
 	const preheaderText = preheader ?? info?.preheader ?? '';
+	const visibilityChoice = visibility ?? info?.visibility ?? 'subscribers';
 
 	const latest = info?.latest ?? null;
 	// A published campaign's status gives way to Publish changes; a stopped one to the start.
@@ -275,10 +279,12 @@ export function PublishPanel({
 					subject: subjectText,
 					preheader: preheaderText,
 					idempotencyKey: idempotencyKey.current,
-					scheduledFor: at ?? undefined
+					scheduledFor: at ?? undefined,
+					visibility: visibilityChoice
 				});
 				idempotencyKey.current = null;
 				setAgain(false);
+				setVisibility(null);
 			}
 			setStage('review');
 		} catch (error) {
@@ -301,6 +307,7 @@ export function PublishPanel({
 				setAgain(false);
 				setRescheduling(null);
 				setRefusal(null);
+				setVisibility(null);
 			}}
 			onOpenChangeComplete={(isOpen) => {
 				if (isOpen || !goingTo.current) return;
@@ -360,6 +367,10 @@ export function PublishPanel({
 								setWhenWhy(null);
 							}}
 						/>
+						{/* A reschedule changes only the time; visibility is changed from Promotions. */}
+						{rescheduling ? null : (
+							<VisibilityChoice value={visibilityChoice} onChange={setVisibility} />
+						)}
 						<AudienceLine followers={info.followers} publisher={info.publisher} />
 						<div className="flex items-center justify-between gap-3">
 							{/* A reschedule sends what was frozen when it was scheduled, not the draft. */}
@@ -386,7 +397,11 @@ export function PublishPanel({
 				) : stage === 'confirm' && info ? (
 					<div className="grid gap-4 p-4">
 						<h2 className="text-base font-semibold">{confirmTitle(at)}</h2>
-						<ConfirmText followers={info.followers} at={at} />
+						<ConfirmText
+							followers={info.followers}
+							at={at}
+							isPublic={!rescheduling && visibilityChoice === 'public'}
+						/>
 						{refusal ? (
 							<p role="alert" className="text-sm text-destructive">
 								{refusal}

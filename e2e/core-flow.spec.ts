@@ -4,10 +4,12 @@ import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedD
 
 // The core flow (issue 52): a designer creates a draft and previews it, a subscriber follows,
 // the designer publishes, and the subscriber receives it, reads it in the pane and full screen,
-// favorites it and archives it. It runs on the core-flow test's own publisher and people from
+// favorites it and archives it. It publishes the promotion as Public, then makes it subscribers
+// only again from Promotions (issue 164). It runs on the core-flow test's own publisher and people from
 // the seed, which nothing else reads, and names its promotion uniquely, so runs never meet. The
 // subscriber follows before publishing, as only followers at that moment receive it. Cleanup
-// unfollows; each run's promotion and archived delivery stay, as its own record.
+// unfollows and leaves the promotion subscribers only; each run's promotion and archived delivery
+// stay, as its own record.
 
 const shop = seedPublishers.find((p) => p.slug === 'core-flow-test-shop')!.name;
 
@@ -35,6 +37,16 @@ async function unfollow(subscriber: Page) {
 	).toHaveCount(0);
 }
 
+/** Makes the run's promotion subscribers only again from Promotions, checking it was public. */
+async function makeSubscribersOnly(designer: Page, title: string) {
+	await designer.goto('/studio/promotions');
+	const row = designer.getByRole('row').filter({ hasText: title });
+	await expect(row).toContainText('Public');
+	await row.getByRole('button', { name: `Actions for ${title}` }).click();
+	await designer.getByRole('menuitem', { name: 'Make subscribers only' }).click();
+	await expect(row).toContainText('Subscribers only');
+}
+
 /** Next keeps a page you left mounted but hidden, so match only what is on screen. */
 const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
 	locator.filter({ visible: true });
@@ -47,6 +59,7 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 	const designer = await signedIn(browser, 'coreFlowDesigner');
 	const subscriber = await signedIn(browser, 'coreFlowSubscriber');
 	let following = false;
+	let isPublic = false;
 
 	try {
 		// The subscriber follows the shop from Brands, where it is alone in its category. A run
@@ -88,13 +101,21 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		await expect(preview).toBeVisible();
 		await expect.poll(() => preview.getAttribute('srcdoc')).toContain('The Autumn Table');
 
-		// It publishes now, to the shop's followers.
+		// It publishes now, to the shop's followers, and as Public, on the shop's brand page too.
 		await designer.getByRole('button', { name: 'Publish', exact: true }).click();
 		await expect(designer.getByRole('textbox', { name: 'Subject' })).toHaveValue(title);
 		await expect(designer.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
 		await designer.getByRole('button', { name: 'Continue' }).click();
+		await expect(designer.getByRole('radio', { name: /^Subscribers only/ })).toBeChecked();
+		// The radio itself is visually hidden; its card is what takes the click.
+		await designer
+			.getByText('Followers get it, and anyone can read it on your brand page.')
+			.click();
+		await expect(designer.getByRole('radio', { name: /^Public/ })).toBeChecked();
 		await designer.getByRole('button', { name: 'Continue' }).click();
+		await expect(designer.getByText(/also shows on your public brand page/)).toBeVisible();
 		await designer.getByRole('button', { name: 'Publish now' }).click();
+		isPublic = true;
 		await expect(
 			designer.getByRole('heading', { name: /^Published to \d+ followers?$/ })
 		).toBeVisible({ timeout: 30_000 });
@@ -105,6 +126,17 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 				.locator('..')
 				.getByText(/delivered$/)
 		).toBeVisible();
+
+		// From Promotions it becomes subscribers only again; making it public would ask first.
+		await makeSubscribersOnly(designer, title);
+		isPublic = false;
+		const listed = designer.getByRole('row').filter({ hasText: title });
+		await listed.getByRole('button', { name: `Actions for ${title}` }).click();
+		await designer.getByRole('menuitem', { name: 'Make public…' }).click();
+		const ask = designer.getByRole('dialog', { name: `Make “${title}” public?` });
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		await expect(ask).toBeHidden();
+		await expect(listed).toContainText('Subscribers only');
 
 		// The subscriber receives it, unread, in the inbox.
 		await subscriber.goto('/inbox');
@@ -152,6 +184,8 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 	} finally {
 		// Unfollow, so the next run follows again.
 		if (following) await unfollow(subscriber);
+		// Never leave a run's promotion public.
+		if (isPublic) await makeSubscribersOnly(designer, title);
 		await designer.context().close();
 		await subscriber.context().close();
 	}

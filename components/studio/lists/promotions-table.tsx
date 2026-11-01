@@ -22,6 +22,7 @@ import { formatCount, type PublicationStatus } from '@/lib/studio';
 import { PromotionActions } from './promotion-actions';
 import { StatusBadge, statusInfo } from './status-badge';
 import { useStudioPublisher } from './use-studio-publisher';
+import { VisibilityBadge } from '../visibility';
 
 type Filter = PublicationStatus | 'all';
 const statuses = Object.keys(statusInfo) as PublicationStatus[];
@@ -88,6 +89,7 @@ export function PromotionsList() {
 							<TableHead>Status</TableHead>
 							<TableHead className="max-lg:hidden">When</TableHead>
 							<TableHead className="text-end max-md:hidden">Delivered</TableHead>
+							<TableHead className="max-sm:hidden">Who can see it</TableHead>
 							<TableHead className="w-10 pe-4">
 								<span className="sr-only">Actions</span>
 							</TableHead>
@@ -96,7 +98,7 @@ export function PromotionsList() {
 					<TableBody>
 						{rows.length === 0 ? (
 							<TableRow className="hover:bg-transparent">
-								<TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+								<TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
 									{promotions.length ? 'No promotions match.' : 'No promotions yet.'}
 								</TableCell>
 							</TableRow>
@@ -115,6 +117,9 @@ export function PromotionsList() {
 								</TableCell>
 								<TableCell className="text-end tabular-nums max-md:hidden">
 									{promotion.status === 'published' ? formatCount(promotion.delivered) : '—'}
+								</TableCell>
+								<TableCell className="max-sm:hidden">
+									<VisibilityBadge visibility={promotion.visibility} />
 								</TableCell>
 								<TableCell className="pe-4">
 									<PromotionActions promotion={promotion} />

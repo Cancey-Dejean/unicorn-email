@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { followerCount } from './campaigns';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
+import { promotionVisibility } from './schema';
 
 // The studio lists (issue 140): the dashboard, Promotions and Templates. Each acts for one
 // publisher and checks the caller's membership of it. Numbers are aggregates only; no list
@@ -53,7 +54,9 @@ const promotionRow = v.object({
 	preview: v.optional(v.object({ html: v.string(), css: v.string() })),
 	/** When the draft was last saved, or the promotion last published. */
 	updatedAt: v.number(),
-	delivered: v.number()
+	delivered: v.number(),
+	/** Who can read it: followers only, or anyone on the brand page too. */
+	visibility: promotionVisibility
 });
 
 /**
@@ -106,7 +109,8 @@ export const promotions = query({
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
-					delivered: own.reduce((sum, c) => sum + c.delivered, 0)
+					delivered: own.reduce((sum, c) => sum + c.delivered, 0),
+					visibility: promotion.visibility ?? 'subscribers'
 				};
 			})
 		);
