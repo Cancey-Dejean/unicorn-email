@@ -8,6 +8,7 @@ import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
@@ -313,7 +314,8 @@ function existingReport(ctx: QueryCtx, promotionId: Id<'promotions'>, reporterId
 /**
  * Reports a promotion the caller received, with one of `reportReasons` and an optional note.
  * Reporting it again changes nothing, so a promotion's count is of people. A test send is the
- * caller's own, and one taken down is already dealt with: neither can be reported.
+ * caller's own, and one taken down is already dealt with: neither can be reported. New reports
+ * are limited per subscriber (`RATE_LIMITED`).
  */
 export const report = mutation({
 	args: { deliveryId: v.string(), reason: v.string(), note: v.optional(v.string()) },
@@ -331,6 +333,7 @@ export const report = mutation({
 			throw new ConvexError({ code: 'NOT_FOUND' });
 		}
 		if ((await existingReport(ctx, delivery.promotionId, user._id)) !== null) return null;
+		await spendRate(ctx, 'report', user._id);
 		await ctx.db.insert('promotionReports', {
 			promotionId: delivery.promotionId,
 			publisherId: delivery.publisherId,

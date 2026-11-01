@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { allowedAssetTypes, maxAssetBytes } from '@/convex/lib/assets';
+import { rateLimitRefusal } from '@/lib/rate-limits';
 
 export type Upload = { id: number; name: string; progress: number };
 export type Refusal = { name: string; reason: string };
@@ -36,7 +37,10 @@ function serverReason(error: unknown): string {
 		return 'Its contents aren’t a supported image. Use PNG, JPEG, GIF, WebP or AVIF.';
 	}
 	if (code === 'TOO_LARGE') return 'It’s larger than 5 MB.';
-	return 'It couldn’t be uploaded. Check your connection and try again.';
+	if (code === 'QUOTA_EXCEEDED') {
+		return 'Your publisher’s image storage is full. Delete images you no longer need.';
+	}
+	return rateLimitRefusal(error) ?? 'It couldn’t be uploaded. Check your connection and try again.';
 }
 
 /** POSTs the file to a Convex upload URL, reporting progress, and returns its storage ID. */

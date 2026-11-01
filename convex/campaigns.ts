@@ -106,6 +106,7 @@ export const draftToPublish = internalQuery({
 	args: { templateId: v.id('templates'), idempotencyKey: v.optional(v.string()) },
 	returns: v.object({
 		campaignId: v.union(v.id('campaigns'), v.null()),
+		publisherId: v.id('publishers'),
 		html: v.string(),
 		css: v.string(),
 		version: v.number()
@@ -118,6 +119,7 @@ export const draftToPublish = internalQuery({
 			idempotencyKey === undefined ? null : await byKey(ctx, template.publisherId, idempotencyKey);
 		return {
 			campaignId: existing?._id ?? null,
+			publisherId: template.publisherId,
 			html: template.html,
 			css: template.css,
 			version: template.version
@@ -134,11 +136,12 @@ async function checkedCss(
 	ctx: ActionCtx,
 	templateId: Id<'templates'>,
 	version: number,
-	draft: { html: string; css: string; version: number }
+	draft: { publisherId: Id<'publishers'>; html: string; css: string; version: number }
 ): Promise<string> {
 	if (draft.version !== version) throw new ConvexError({ code: 'CHANGED' });
 	assertPublishable(await checkTemplate(ctx, templateId));
 	const compiled = await ctx.runAction(internal.tailwind.compileForPublish, {
+		publisherId: draft.publisherId,
 		html: draft.html,
 		css: draft.css
 	});

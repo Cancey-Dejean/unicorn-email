@@ -106,6 +106,14 @@ export default defineSchema({
 		.index('by_publisher_user', ['publisherId', 'userId'])
 		.index('by_user', ['userId']),
 
+	/** A rate limit's state for one action and subject: see `convex/lib/rateLimits.ts`. */
+	rateLimits: defineTable({
+		/** The action and who it is limited for. */
+		key: v.string(),
+		/** When the allowance is back to full. */
+		fullAt: v.number()
+	}).index('by_key', ['key']),
+
 	/** Append-only record of SuperAdmin actions. Never updated or deleted. */
 	auditEvents: defineTable({
 		actorId: v.id('users'),

@@ -30,6 +30,7 @@ import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { maxNameLength } from '@/convex/lib/templateLimits';
 import { formatReceived } from '@/lib/inbox';
+import { rateLimitRefusal } from '@/lib/rate-limits';
 import { editorHref, type GalleryTemplate } from '@/lib/studio';
 import { NewPromotionDialog } from './new-promotion';
 import { TemplateThumb } from './template-thumb';
@@ -62,7 +63,10 @@ function NewTemplateDialog({
 							router.push(editorHref(await create({ publisherId, name })));
 						} catch (cause) {
 							console.error('Could not create the template', cause);
-							setError('Couldn’t create it. Check your connection and try again.');
+							setError(
+								rateLimitRefusal(cause) ??
+									'Couldn’t create it. Check your connection and try again.'
+							);
 							setPending(false);
 						}
 					}}

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './lists/status-badge';
@@ -25,20 +26,6 @@ const followersOf = (n: number) => `${formatCount(n)} ${n === 1 ? 'follower' : '
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
-
-/** "Oct 14 at 9:30 AM", or "today at…" and "tomorrow at…" when it is. */
-export function atLabel(at: number) {
-	const day = new Date(at).toDateString();
-	const today = new Date();
-	const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-	const date =
-		day === today.toDateString()
-			? 'today'
-			: day === tomorrow.toDateString()
-				? 'tomorrow'
-				: dateFormat.format(at);
-	return `${date} at ${timeFormat.format(at)}`;
-}
 
 /** The reader's time zone by name, such as "Eastern Time". */
 const timeZoneName =

@@ -31,11 +31,11 @@ import {
 } from '@/convex/lib/checks';
 import { usesTailwind } from '@/convex/lib/tailwind';
 import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimits';
+import { atLabel, rateLimitRefusal } from '@/lib/rate-limits';
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
 import {
-	atLabel,
 	AudienceLine,
 	CampaignStatus,
 	ConfirmText,
@@ -80,6 +80,8 @@ const refusals: Record<string, string> = {
 /** Why `error` refused the publish (`publish`) or the test send (`test`), for the panel. */
 function refusalOf(error: unknown, kind: 'publish' | 'test', fallback: string) {
 	if (!(error instanceof ConvexError)) return fallback;
+	const limited = rateLimitRefusal(error);
+	if (limited) return limited;
 	const data = error.data as { code?: string; limit?: number; retryAt?: number };
 	if (data.code === 'RATE_LIMITED' && data.retryAt) {
 		const when = atLabel(data.retryAt);

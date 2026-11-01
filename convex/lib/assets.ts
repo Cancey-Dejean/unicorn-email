@@ -4,6 +4,12 @@
 /** Largest asset, in bytes. Images in promotions should be far smaller. */
 export const maxAssetBytes = 5 * 1024 * 1024;
 
+/** Most bytes of assets one publisher may hold. */
+export const maxPublisherAssetBytes = 250 * 1024 * 1024;
+
+/** Most assets one publisher may hold, however small. */
+export const maxPublisherAssets = 2000;
+
 /** Longest asset name. */
 export const maxAssetNameLength = 120;
 

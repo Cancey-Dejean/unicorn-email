@@ -2,6 +2,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
+import { spendRate } from './lib/rateLimits';
 import { maxNameLength, maxNoteLength, maxSourceLength } from './lib/templateLimits';
 
 // Templates and their revision history (issue 41). Every function acts for one publisher and
@@ -97,10 +98,11 @@ type SaveResult = Infer<typeof saveResult>;
 /**
  * Writes the working copy if nobody has written since `expectedVersion`; otherwise writes
  * nothing and returns theirs. To keep your own copy after a conflict, save again with their
- * version as `expectedVersion`.
+ * version as `expectedVersion`. Only a write counts towards `limit`, the caller's rate limit.
  */
 async function writeIfCurrent(
 	ctx: MutationCtx,
+	limit: 'autosave' | 'saveVersion',
 	template: Doc<'templates'>,
 	userId: Id<'users'>,
 	expectedVersion: number,
@@ -118,6 +120,7 @@ async function writeIfCurrent(
 		return { result: { status: 'conflict', theirs }, written: null };
 	}
 	checkSource(html, css);
+	await spendRate(ctx, limit, userId);
 	const change = {
 		html,
 		css,
@@ -258,9 +261,11 @@ export const create = mutation({
 	returns: v.id('templates'),
 	handler: async (ctx, { publisherId, name }) => {
 		const { user } = await requirePublisherMember(ctx, publisherId);
+		const trimmed = checkText(name, maxNameLength);
+		await spendRate(ctx, 'createTemplate', user._id);
 		return await insertTemplate(
 			ctx,
-			{ publisherId, name: checkText(name, maxNameLength), html: '', css: '' },
+			{ publisherId, name: trimmed, html: '', css: '' },
 			'Created',
 			user._id
 		);
@@ -293,6 +298,7 @@ export const duplicate = mutation({
 	handler: async (ctx, { templateId }) => {
 		const template = await getTemplate(ctx, templateId);
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		await spendRate(ctx, 'createTemplate', user._id);
 		return await insertTemplate(
 			ctx,
 			{
@@ -319,6 +325,7 @@ export const startPromotion = mutation({
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
 		if (template.promotionId !== undefined) throw new ConvexError({ code: 'NOT_A_TEMPLATE' });
 		const name = checkText(title, maxNameLength);
+		await spendRate(ctx, 'createTemplate', user._id);
 		const promotionId = await ctx.db.insert('promotions', {
 			publisherId: template.publisherId,
 			title: name,
@@ -354,7 +361,15 @@ export const autosave = mutation({
 	handler: async (ctx, { templateId, expectedVersion, html, css }) => {
 		const template = await getTemplate(ctx, templateId);
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
-		const { result } = await writeIfCurrent(ctx, template, user._id, expectedVersion, html, css);
+		const { result } = await writeIfCurrent(
+			ctx,
+			'autosave',
+			template,
+			user._id,
+			expectedVersion,
+			html,
+			css
+		);
 		return result;
 	}
 });
@@ -375,6 +390,7 @@ export const save = mutation({
 		const text = checkText(note, maxNoteLength);
 		const { result, written } = await writeIfCurrent(
 			ctx,
+			'saveVersion',
 			template,
 			user._id,
 			expectedVersion,
@@ -406,6 +422,7 @@ export const restore = mutation({
 		}
 		const { result, written } = await writeIfCurrent(
 			ctx,
+			'saveVersion',
 			template,
 			user._id,
 			expectedVersion,
