@@ -101,7 +101,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Subscriptions** is a list of switches. Switching a publisher off unfollows immediately with no dialog; the row stays so it can be switched back on. The explanation of what unfollowing does sits above the list.
   - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.ts`).
   - The Search / Subscriptions / Discover tabs in the design's header only stand in for the sidebar's Inbox, Subscriptions and Discover links.
-- **Consent wording to confirm before launch:** the follow text promises that nothing is sent to the subscriber's email address and that publishers never see who their followers are. Both follow from the plan (receive-only, aggregate-only audience) but are product promises and should be reviewed with the privacy policy in Phase 6.
+- **Consent wording reviewed on 2026-11-01 (#101):** the follow text stands as written. To keep its promise that publishers never see who their followers are, the owner chose to limit promotion images to ones uploaded to Email Mark (ADR-002). It was reviewed against the draft `docs/privacy-policy.md`, which still needs legal review.
 
 ### 05 — Empty, loading and error states
 
@@ -313,7 +313,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
   - **Application sent** says what happens next and offers the inbox in the meantime.
-- **To confirm before launch:** the "two working days" review time is a placeholder.
+- **Review time removed on 2026-11-01 (#101):** the owner chose to promise no figure, so the screens no longer say "two working days".
 - **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
 
 ### 11 — Studio: assets

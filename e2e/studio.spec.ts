@@ -330,6 +330,48 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 	}
 });
 
+test('an image on another site must be fixed, and the frame never loads it', async ({ page }) => {
+	test.setTimeout(90_000);
+	await signIn(page, 'alderOakDesigner');
+	await openWalnut(page);
+	// Chromium reports a request the frame's policy blocks, so what matters is why it failed.
+	const failures: (string | undefined)[] = [];
+	page.on('requestfailed', (request) => {
+		if (request.url().includes('cdn.example')) failures.push(request.failure()?.errorText);
+	});
+	const image = '<img src="https://cdn.example/a.png" alt="A">';
+	let draftChanged = false;
+
+	try {
+		draftChanged = true;
+		await toStart(page, html(page));
+		await page.keyboard.insertText(image);
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+		await page.getByRole('button', { name: 'Publish', exact: true }).click();
+		await expect(page.getByRole('button', { name: /^Checks/ })).toContainText('1 to fix');
+		await page.getByRole('button', { name: 'Review checks' }).click();
+		const mustFix = page.getByRole('region', { name: 'Must fix' });
+		await expect(mustFix).toContainText('1 image doesn’t load safely');
+		await expect.poll(() => failures).toContain('csp');
+		expect(failures.filter((failure) => failure !== 'csp')).toEqual([]);
+
+		await mustFix.getByRole('button', { name: /an image on another site/ }).click();
+		await expect(html(page)).toBeFocused();
+		await page.keyboard.press('Delete');
+		await expect(html(page)).not.toContainText('cdn.example');
+		await expect(saveStatus(page)).toHaveText('Saved', { timeout: 10_000 });
+		draftChanged = false;
+	} finally {
+		// A failure partway leaves the image in the seeded draft: restore its first revision.
+		if (draftChanged) {
+			await page.keyboard.press('Escape');
+			await page.getByRole('button', { name: 'Revision history' }).click();
+			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+			await page.keyboard.press('Escape');
+		}
+	}
+});
+
 test('Continue leads on to when and confirm; closing the panel goes back to the start', async ({
 	page
 }) => {
@@ -488,8 +530,11 @@ test('Assets: upload an image, refuse an SVG, insert it from the editor, then de
 		await toStart(page, html(page));
 		await page.getByRole('button', { name: 'Images' }).click();
 		draftChanged = true;
+		// The preview loads it: the frame allows images from Email Mark.
+		const previewed = page.waitForResponse((response) => response.url() === src && response.ok());
 		await page.getByRole('button', { name: `Insert ${name}` }).click();
 		await expect(html(page)).toContainText(`<img src="${src}" alt="">`);
+		await previewed;
 		// The cursor is in the alt text, so typing describes the image.
 		await page.keyboard.insertText('e2e');
 		await expect(html(page)).toContainText(`<img src="${src}" alt="e2e">`);

@@ -22,9 +22,11 @@ describe('the promotion frame trust boundary', () => {
 	test('the document carries a CSP that blocks scripts, network requests and forms', () => {
 		const doc = promotionDocument({ html: '<p>Hi</p>', css: 'p { color: red; }' });
 		const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(doc)?.[1];
-		expect(csp).toBe(
-			"default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; font-src data:; form-action 'none'"
+		expect(csp).toMatch(
+			/^default-src 'none'; style-src 'unsafe-inline'; img-src (https:\/\/\S+\/assets\/ )?data:; font-src data:; form-action 'none'$/
 		);
+		// Only images on Email Mark can load: another site would learn who opened the promotion.
+		expect(csp).not.toMatch(/img-src https: /);
 		expect(doc).toContain('<base target="_blank">');
 	});
 

@@ -1,3 +1,6 @@
+import { assetPath } from '@/convex/lib/assets';
+import { assetOrigin } from './studio';
+
 export type PromotionSource = {
 	/** Sanitized body markup. */
 	html: string;
@@ -14,11 +17,12 @@ export type PromotionSource = {
 export const promotionFrameSandbox = 'allow-popups allow-popups-to-escape-sandbox';
 
 // Applied inside the framed document as defence in depth behind the iframe sandbox:
-// no scripts, no network requests except images, styles only from the inlined <style>.
+// no scripts, no network requests except images uploaded to Email Mark, styles only from the
+// inlined <style>. An image on another site would tell that site who opened the promotion.
 const contentSecurityPolicy = [
 	"default-src 'none'",
 	"style-src 'unsafe-inline'",
-	'img-src https: data:',
+	`img-src ${assetOrigin ? `${assetOrigin}${assetPath('')} ` : ''}data:`,
 	'font-src data:',
 	"form-action 'none'"
 ].join('; ');

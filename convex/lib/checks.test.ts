@@ -63,6 +63,28 @@ describe('prepublish checks', () => {
 		});
 	});
 
+	test('images on other sites block, wherever they are used', () => {
+		const ours = 'https://site.example/assets/abc';
+		const images = (html: string, css = '') => find(run(html, css), 'images');
+		expect(images(`<img src="https://cdn.example/a.png" alt="A">`)).toMatchObject({
+			level: 'blocking',
+			places: [{ language: 'html', line: 1, what: 'an image on another site' }]
+		});
+		expect(images('<img srcset="https://cdn.example/a.png 2x" alt="A">').level).toBe('blocking');
+		expect(images('<p style="background:url(https://cdn.example/a.png)">x</p>').level).toBe(
+			'blocking'
+		);
+		expect(
+			images('<p>x</p>', 'p {\n background: url("https://cdn.example/a.png");\n}')
+		).toMatchObject({ level: 'blocking', places: [{ language: 'css', line: 2 }] });
+		// A link to another site isn't an image, and a data: image loads nothing.
+		expect(images('<a href="https://shop.example">Shop</a>').level).toBe('pass');
+		expect(images('<img src="data:image/png;base64,AA==" alt="A">').level).toBe('pass');
+		expect(images(`<img src="${ours}" alt="A">`, `p { background: url(${ours}) }`).level).toBe(
+			'pass'
+		);
+	});
+
 	test('remote stylesheets and fonts block, in the CSS', () => {
 		const css = 'p { color: red }\n@import url("https://fonts.example/x.css");';
 		const styles = find(run('<p>Hi</p>', css), 'styles');

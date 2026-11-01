@@ -4,6 +4,7 @@
 // with any blocking result. Every result names the places in the source it's about.
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { assetPath } from './assets';
+import { srcsetUrls } from './sanitize/urls';
 import { sanitizePromotion } from './sanitize';
 import type { Removal } from './sanitize/removal';
 import { usesTailwind, withoutTailwindImport, type TailwindProblem } from './tailwind';
@@ -84,6 +85,9 @@ function lineAt(text: string, index: number) {
 	return text.slice(0, index).split('\n').length;
 }
 
+/** A web address in CSS or a style attribute, where any address is something to load. */
+const cssUrl = /https:[^\s"')]+/gi;
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Uses of an uploaded asset whose ID isn't one of the publisher's (deleted, or never theirs). */
@@ -107,6 +111,39 @@ function missingAssets(
 				what: 'a deleted or unknown image'
 			});
 		}
+	}
+	return places;
+}
+
+/** Images loaded from anywhere but Email Mark, which would learn who opened the promotion. */
+function remoteImages(
+	all: Element[],
+	css: string,
+	assets: { origin: string; ids: ReadonlySet<string> }
+): CheckPlace[] {
+	const ours = `${assets.origin}${assetPath('')}`;
+	const remote = (url: string) => /^\s*https:/i.test(url) && !url.trim().startsWith(ours);
+	const what = 'an image on another site';
+	const places: CheckPlace[] = [];
+	for (const element of all) {
+		const urls = element.attrs.flatMap(({ name, value }) => {
+			if (name === 'src') return [value];
+			if (name === 'srcset') return srcsetUrls(value);
+			return name === 'style' ? [...value.matchAll(cssUrl)].map((match) => match[0]) : [];
+		});
+		if (urls.some(remote)) places.push(startTagPlace(element, what));
+	}
+	// Comments load nothing. Blanked rather than removed, so places stay right.
+	const code = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => ' '.repeat(comment.length));
+	for (const match of code.matchAll(cssUrl)) {
+		if (!remote(match[0])) continue;
+		places.push({
+			language: 'css',
+			line: lineAt(css, match.index),
+			from: match.index,
+			to: match.index + match[0].length,
+			what
+		});
 	}
 	return places;
 }
@@ -190,21 +227,22 @@ export function prepublishChecks({
 					}
 	);
 
-	const badImages = of('image');
+	const badImages = [...of('image').map(placeOf), ...remoteImages(all, designerCss, assets)];
 	checks.push(
 		badImages.length
 			? {
 					id: 'images',
 					level: 'blocking',
 					title: `${plural(badImages.length, 'image doesn’t', 'images don’t')} load safely`,
-					detail: 'Use an image from Images, or a complete https:// address.',
-					places: badImages.map(placeOf)
+					detail:
+						'Use an image from Images. An image on another site can tell that site who opens your promotion.',
+					places: badImages
 				}
 			: {
 					id: 'images',
 					level: 'pass',
-					title: 'Images load over https',
-					detail: 'Or from your uploaded images.',
+					title: 'Images come from Email Mark',
+					detail: 'Uploaded through Images, so no other site sees who opens your promotion.',
 					places: []
 				}
 	);
