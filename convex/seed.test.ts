@@ -40,22 +40,22 @@ function setup() {
 	return { t, counts, as };
 }
 
-test('seeds one admin, seven publishers, three with a designer each, and three subscribers, plus three for the admin', async () => {
+test('seeds one admin, eight publishers, four with a designer each, and three subscribers, plus three for the admin', async () => {
 	const { t, counts, as } = setup();
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
 	expect(await counts()).toEqual({
-		users: 7,
+		users: 8,
 		// Two applications waiting for approval and the admin e2e test's publisher.
-		publishers: 10,
-		memberships: 3,
+		publishers: 11,
+		memberships: 4,
 		platformRoles: 1,
-		// Nobody seeded follows the core-flow test's publisher.
+		// Nobody seeded follows the core-flow or public pages tests' publishers.
 		subscriptions: 9,
-		promotions: 9,
-		revisions: 6,
-		artifacts: 6,
+		promotions: 11,
+		revisions: 8,
+		artifacts: 8,
 		campaigns: 8,
 		deliveries: 11,
 		templates: 6,
@@ -74,7 +74,12 @@ test('seeds one admin, seven publishers, three with a designer each, and three s
 		['Paper Lantern Books', 'pending'],
 		['Admin Test Shop', 'approved']
 	]);
-	for (const designer of ['alderOakDesigner', 'northwindDesigner', 'coreFlowDesigner'] as const) {
+	for (const designer of [
+		'alderOakDesigner',
+		'northwindDesigner',
+		'coreFlowDesigner',
+		'publicPagesDesigner'
+	] as const) {
 		expect(await as(designer).query(api.users.access, {})).toEqual({
 			superAdmin: false,
 			publisherMember: true
@@ -104,7 +109,7 @@ test('keeps a user the Clerk webhook already created', async () => {
 
 	await t.mutation(internal.seed.run, { clerkIds });
 
-	expect((await counts()).users).toBe(7);
+	expect((await counts()).users).toBe(8);
 });
 
 /** Titles in one of the caller's folders, newest first. */
@@ -235,6 +240,8 @@ test('Northwind Coffee and Lumen Running each have a public email; Alder & Oak h
 	expect(await emails('northwind-coffee')).toEqual(['New harvest: Ethiopia Guji is back']);
 	expect(await emails('lumen-running')).toEqual(['Meet the Stride 4']);
 	expect(await emails('alder-oak')).toEqual([]);
+	// The public pages test's shop starts with nothing public.
+	expect(await emails('public-pages-test-shop')).toEqual([]);
 
 	// Seeding again puts a changed visibility back.
 	await t.run(async (ctx) => {

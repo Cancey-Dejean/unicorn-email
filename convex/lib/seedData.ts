@@ -26,6 +26,11 @@ export const seedPeople = {
 		firstName: 'Quinn',
 		lastName: 'Flow',
 		email: 'quinn-flow+clerk_test@example.com'
+	},
+	publicPagesDesigner: {
+		firstName: 'Casey',
+		lastName: 'Page',
+		email: 'casey-page+clerk_test@example.com'
 	}
 } as const;
 
@@ -87,6 +92,14 @@ export const seedPublishers = [
 		description: 'Publishes once per run of the core-flow e2e test. Nobody seeded follows it.',
 		cadence: 'Every test run',
 		owner: 'coreFlowDesigner'
+	},
+	{
+		slug: 'public-pages-test-shop',
+		name: 'Public Pages Test Shop',
+		category: 'Testing',
+		description: 'Made public and private again by the public pages e2e test. Nobody follows it.',
+		cadence: 'Every test run',
+		owner: 'publicPagesDesigner'
 	}
 ] as const satisfies ReadonlyArray<{ owner?: SeedPerson } & Record<string, string>>;
 
@@ -172,6 +185,20 @@ export const seedPromotions = [
 		publisher: 'tidewater-outdoors',
 		title: 'Pack list: three days on the coast trail',
 		preheader: 'What our guides carry, and what they leave at home.'
+	},
+	// The public pages e2e test's (issue 168): one it makes public, one that stays subscribers
+	// only, whose title must never reach a public page.
+	{
+		source: 'coast-trail',
+		publisher: 'public-pages-test-shop',
+		title: 'Public pages check',
+		preheader: 'Made public, then subscribers only again, by every test run.'
+	},
+	{
+		source: 'seconds-sale',
+		publisher: 'public-pages-test-shop',
+		title: 'Followers only check',
+		preheader: 'Never public.'
 	}
 ] as const satisfies ReadonlyArray<{ publisher: SeedPublisher } & Record<string, string>>;
 
@@ -216,9 +243,9 @@ export const seedSubscriptions: Record<
 	SeedSubscriber,
 	ReadonlyArray<{ publisher: SeedPublisher; unfollowed?: true }>
 > = {
-	// Every publisher but the core-flow test's, whose sends would land in this inbox.
+	// Every publisher but the e2e tests' own, whose sends would land in this inbox.
 	subscriberOne: seedPublishers
-		.filter((p) => p.slug !== coreFlowPublisher.slug)
+		.filter((p) => p.category !== 'Testing')
 		.map((p) => ({ publisher: p.slug })),
 	subscriberTwo: [
 		{ publisher: 'alder-oak' },
