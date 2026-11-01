@@ -1,11 +1,11 @@
 # ADR-002: Content trust boundary
 
-- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45), and for where the sanitizer runs (issue #44); previously titled "Promotion frame sandbox".
+- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45), for where the sanitizer runs (issue #44), and 2026-10-30 for public brand pages (issue #160); previously titled "Promotion frame sandbox".
 - **Context:** issues #16, #44 and #45; trust model in [PLAN.md](../PLAN.md#trust-model)
 
 ## Context
 
-Designer-authored HTML and CSS is untrusted. A malicious designer, or one whose account is taken over, could try credential theft, phishing overlays, tracking, reading another person's data or abusing resources. That content is shown in three places: the inbox reading pane, the immersive reader and the studio's live preview.
+Designer-authored HTML and CSS is untrusted. A malicious designer, or one whose account is taken over, could try credential theft, phishing overlays, tracking, reading another person's data or abusing resources. That content is shown in four places: the inbox reading pane, the immersive reader, the studio's live preview and, for promotions a publisher made public, the public brand pages.
 
 The plan called for rendering it in `<iframe sandbox="" srcdoc>`: no scripts, opaque origin. Building the frame showed a problem with a completely empty sandbox. Links still work, but with no popup permission a clicked link navigates the frame itself. The promotion is replaced inside the reading pane by the destination site, or by a blank frame when that site refuses to be embedded. Promotions exist to be clicked through, so this breaks the product's main action.
 
@@ -37,6 +37,16 @@ What the two added flags allow:
 
 - `allow-popups`: a link the reader clicks may open a new tab. Without scripts, content cannot open one by itself.
 - `allow-popups-to-escape-sandbox`: that new tab is an ordinary tab. Without it the destination site would inherit the sandbox and load with scripts disabled, which breaks nearly every site.
+
+### Public brand pages
+
+Public brand pages (`/brands/[slug]` and an email's own link, `/brands/[slug]/[promotionId]`) show a promotion's current revision to anyone, signed in or not. They change nothing here:
+
+- They render through the same `PromotionFrame`, with the same sandbox, CSP and `<base target="_blank">`, so a public email looks exactly as it does in the inbox.
+- They render the same stored sanitized artifact, unchanged. The anonymous query resolves it on the server from the promotion's current revision; it never accepts a revision or artifact ID from the client, and returns nothing for a promotion that isn't public, active and sent.
+- Artifacts were already identical for every recipient and carry no privileged data, so showing one to a visitor reveals nothing a follower couldn't see. A signed-out page has no Clerk session or Convex auth token to protect, and on a signed-in page the opaque origin keeps them out of reach as before.
+
+Making a promotion public widens who can see it, not what it can do. The move to a separate content origin applies to these pages with the rest.
 
 ### The studio preview
 
@@ -71,7 +81,7 @@ The sandbox gives promotion content an opaque origin inside the app's page. That
 The planned next step (Phase 7, hardening) is to serve artifacts from a separate, cookieless origin, for example `https://content.<app domain>/a/<artifact hash>`:
 
 1. Published artifacts are immutable and identical for every recipient, so they can be static files addressed by content hash, with no cookies, no auth and long cache lifetimes.
-2. `PromotionFrame` switches from `srcdoc` to `src` pointing at that origin, keeping the same sandbox flags. Every view changes with it, because there is only one frame.
+2. `PromotionFrame` switches from `srcdoc` to `src` pointing at that origin, keeping the same sandbox flags. Every view changes with it, public brand pages included, because there is only one frame.
 3. The content origin sends the CSP as a response header instead of a `<meta>` tag, and `frame-ancestors` limited to the app's origin.
 4. The studio preview keeps `srcdoc` for unpublished drafts, which have no artifact yet; it already runs with no same-origin access.
 
