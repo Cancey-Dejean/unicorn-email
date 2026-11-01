@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { maxNameLength } from '@/convex/lib/templateLimits';
+import { rateLimitRefusal } from '@/lib/rate-limits';
 import { editorHref } from '@/lib/studio';
 import { useStudioPublisher } from './use-studio-publisher';
 
@@ -66,7 +67,10 @@ export function NewPromotionDialog({
 							router.push(editorHref(started.templateId));
 						} catch (cause) {
 							console.error('Could not start the promotion', cause);
-							setError('Couldn’t create it. Check your connection and try again.');
+							setError(
+								rateLimitRefusal(cause) ??
+									'Couldn’t create it. Check your connection and try again.'
+							);
 							setPending(false);
 						}
 					}}

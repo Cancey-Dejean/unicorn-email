@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { rateLimitRefusal } from '@/lib/rate-limits';
 import {
 	isReportReason,
 	maxReportNoteLength,
@@ -61,17 +62,17 @@ function ReportForm({
 	const [reason, setReason] = useState<ReportReason | null>(null);
 	const [note, setNote] = useState('');
 	const [busy, setBusy] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 
 	const send = async () => {
 		if (reason === null) return;
 		setBusy(true);
-		setFailed(false);
+		setFailure(null);
 		try {
 			await report({ deliveryId, reason, note });
 			onClose();
-		} catch {
-			setFailed(true);
+		} catch (error) {
+			setFailure(rateLimitRefusal(error) ?? 'That didn’t go through. Try again.');
 			setBusy(false);
 		}
 	};
@@ -109,9 +110,9 @@ function ReportForm({
 					maxLength={maxReportNoteLength}
 				/>
 			</div>
-			{failed ? (
+			{failure ? (
 				<p role="alert" className="text-sm text-destructive">
-					That didn’t go through. Try again.
+					{failure}
 				</p>
 			) : null}
 			<DialogFooter>

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { api } from '@/convex/_generated/api';
 import type { Doc, Id } from '@/convex/_generated/dataModel';
+import { rateLimitRefusal } from '@/lib/rate-limits';
 import { PublisherAvatar } from './publisher-avatar';
 
 /** The consent a subscriber gives by following. Shown wherever a follow happens. */
@@ -49,15 +50,23 @@ export function FollowDialog({
 	const follow = useMutation(api.subscriptions.follow);
 	const unfollow = useMutation(api.subscriptions.unfollow);
 	const [pending, setPending] = useState(false);
+	const [refusal, setRefusal] = useState<string | null>(null);
+
+	const close = () => {
+		setRefusal(null);
+		onClose();
+	};
 
 	async function confirm({ publisher, action }: Confirming) {
 		setPending(true);
+		setRefusal(null);
 		try {
 			if (action === 'follow') await follow({ publisherId: publisher._id, source });
 			else await unfollow({ publisherId: publisher._id });
 			onClose();
 		} catch (error) {
 			console.error(`Could not ${action}`, error);
+			setRefusal(rateLimitRefusal(error));
 		} finally {
 			setPending(false);
 		}
@@ -66,7 +75,7 @@ export function FollowDialog({
 	const publisher = confirming?.publisher;
 	const following = confirming?.action === 'follow';
 	return (
-		<Dialog open={confirming !== null} onOpenChange={(open) => !open && onClose()}>
+		<Dialog open={confirming !== null} onOpenChange={(open) => !open && close()}>
 			<DialogContent className="sm:max-w-md">
 				{confirming && publisher ? (
 					<>
@@ -88,8 +97,13 @@ export function FollowDialog({
 							</div>
 						</div>
 						{following ? <p className="text-xs text-muted-foreground">{unfollowNote}</p> : null}
+						{refusal ? (
+							<p role="alert" className="text-sm text-destructive">
+								{refusal}
+							</p>
+						) : null}
 						<DialogFooter>
-							<Button variant="outline" onClick={onClose}>
+							<Button variant="outline" onClick={close}>
 								Cancel
 							</Button>
 							<Button
