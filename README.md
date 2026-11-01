@@ -9,6 +9,7 @@ A receive-only promotional inbox. Publishers author promotions in HTML, CSS and 
 - [Product & implementation plan](docs/PLAN.md) — source of truth for scope, phases and acceptance criteria
 - [Design references](docs/design/references.md) — the three options per screen, their Mobbin references, and the pick
 - [Designs](designs/README.md) — the design registry and mock data
+- [Running in production](docs/production.md) — deploying, errors, backups and rollback
 - [ADR-003](docs/adr/003-nextjs.md) — why the app moved to Next.js, and [the migration plan](https://github.com/Cancey-Dejean/email-mark/issues/112)
 
 Phase 1 (design) is signed off. The project is in **Phase 2 — Foundation**: Clerk for sign-in, Convex for data. The signed-off designs are being rebuilt in React as part of the migration.
