@@ -1,0 +1,105 @@
+'use client';
+
+// Follow on the public brand pages (design 12): Follow or Following once signed in, through the
+// consent dialog (04); Sign up to follow for a visitor, which asks them to make an account and
+// brings them back to this page with the consent dialog open, so they still agree to follow.
+import { CheckIcon, PlusIcon } from 'lucide-react';
+import Link from 'next/link';
+import { PublisherAvatar } from '@/components/inbox/publisher-avatar';
+import { Button } from '@/components/ui/button';
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle
+} from '@/components/ui/dialog';
+import { authHref } from '@/lib/auth-links';
+
+/** The query parameter that asks a page to offer following a brand, by slug. */
+export const followParam = 'follow';
+
+export function FollowButton({
+	name,
+	signedIn,
+	following,
+	onClick,
+	size = 'sm'
+}: {
+	name: string;
+	signedIn: boolean;
+	following: boolean;
+	onClick: () => void;
+	size?: React.ComponentProps<typeof Button>['size'];
+}) {
+	if (!signedIn) {
+		return (
+			<Button size={size} onClick={onClick}>
+				<PlusIcon />
+				Sign up to follow
+				<span className="sr-only"> {name}</span>
+			</Button>
+		);
+	}
+	return (
+		<Button
+			size={size}
+			variant={following ? 'outline' : 'default'}
+			aria-pressed={following}
+			onClick={onClick}
+		>
+			{following ? <CheckIcon /> : <PlusIcon />}
+			{following ? 'Following' : 'Follow'}
+			<span className="sr-only"> {name}</span>
+		</Button>
+	);
+}
+
+/**
+ * Shown when a visitor tries to follow. Both ways in come back to `returnTo` with the brand in
+ * `followParam`, where the page asks them to confirm following.
+ */
+export function SignUpPrompt({
+	brand,
+	returnTo,
+	onClose
+}: {
+	brand: { name: string; slug: string } | null;
+	returnTo: string;
+	onClose: () => void;
+}) {
+	const back = brand
+		? `${returnTo}?${new URLSearchParams({ [followParam]: brand.slug })}`
+		: returnTo;
+	return (
+		<Dialog open={brand !== null} onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="sm:max-w-sm">
+				{brand ? (
+					<>
+						<DialogHeader className="items-center text-center">
+							<PublisherAvatar name={brand.name} className="size-12" />
+							<DialogTitle>Follow {brand.name}</DialogTitle>
+							<DialogDescription>
+								Make a free account and their emails arrive in your Email Mark inbox, including the
+								ones only followers get. Nothing is sent to your email address.
+							</DialogDescription>
+						</DialogHeader>
+						<DialogFooter className="flex-col gap-2 sm:flex-col">
+							<Button nativeButton={false} render={<Link href={authHref('sign-up', back)} />}>
+								Sign up and follow
+							</Button>
+							<Button
+								variant="ghost"
+								nativeButton={false}
+								render={<Link href={authHref('sign-in', back)} />}
+							>
+								I have an account: sign in
+							</Button>
+						</DialogFooter>
+					</>
+				) : null}
+			</DialogContent>
+		</Dialog>
+	);
+}

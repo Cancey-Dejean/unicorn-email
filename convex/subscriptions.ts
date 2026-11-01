@@ -53,7 +53,8 @@ const followSource = v.union(
 	v.literal('search'),
 	v.literal('onboarding'),
 	v.literal('discover'),
-	v.literal('subscriptions')
+	v.literal('subscriptions'),
+	v.literal('brands')
 );
 
 /**
