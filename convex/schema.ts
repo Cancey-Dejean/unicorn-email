@@ -12,6 +12,7 @@ export const membershipRole = v.union(v.literal('owner'), v.literal('designer'))
 export const auditAction = v.union(
 	v.literal('publisher.approved'),
 	v.literal('publisher.suspended'),
+	v.literal('publisher.declined'),
 	v.literal('publisher.reinstated'),
 	v.literal('promotion.removed'),
 	v.literal('promotion.restored')
@@ -87,6 +88,11 @@ export default defineSchema({
 		cadence: v.optional(v.string()),
 		/** Who applied. */
 		createdBy: v.id('users'),
+		/**
+		 * Whoever applied in the app (issue 185), who becomes the owner on approval. Publishers from
+		 * the seed have none, as the seed gives them their members itself.
+		 */
+		appliedBy: v.optional(v.id('users')),
 		/** Why, when suspended. */
 		statusReason: v.optional(v.string()),
 		statusChangedAt: v.optional(v.number()),
@@ -97,7 +103,8 @@ export default defineSchema({
 		publishLimit: v.optional(v.number())
 	})
 		.index('by_slug', ['slug'])
-		.index('by_status', ['status']),
+		.index('by_status', ['status'])
+		.index('by_applied_by', ['appliedBy']),
 
 	/** Who may act for a publisher. Unique per (publisher, user): see `memberships.add`. */
 	publisherMemberships: defineTable({

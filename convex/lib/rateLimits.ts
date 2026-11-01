@@ -25,6 +25,8 @@ export const rateLimits = {
 	upload: { limit: 100, window: hour },
 	/** New follows, so following and unfollowing in a loop too. Unfollowing is never limited. */
 	follow: { limit: 60, window: hour },
+	/** Publisher applications. Per person. */
+	apply: { limit: 5, window: hour },
 	/** New reports. Per subscriber. */
 	report: { limit: 20, window: hour }
 } as const;

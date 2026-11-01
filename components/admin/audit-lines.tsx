@@ -7,6 +7,7 @@ import { formatReceived } from '@/lib/inbox';
 const auditVerbs = {
 	'publisher.approved': 'approved',
 	'publisher.suspended': 'suspended',
+	'publisher.declined': 'declined',
 	'publisher.reinstated': 'reinstated',
 	'promotion.removed': 'took down',
 	'promotion.restored': 'restored'

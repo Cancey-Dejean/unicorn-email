@@ -8,5 +8,7 @@ export const metadata: Metadata = { title: 'Sign up · Email Mark' };
 export const instant = false;
 
 export default function SignUpPage() {
-	return <SignUp />;
+	// A plain sign-up goes on to the persona choice. One from a Follow button has its own
+	// `redirect_url`, which wins, so it returns to that brand.
+	return <SignUp fallbackRedirectUrl="/welcome" />;
 }

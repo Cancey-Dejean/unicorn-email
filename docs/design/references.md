@@ -277,6 +277,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Promotions are listed but have no action yet.** Take down, Restore and the promotion sheet come with #54, the Audit log sheet with #55; the publisher's own History is here.
   - **Suspending cancels scheduled sends at once** and pauses one going out, as the dialog says. Reinstating doesn't bring a cancelled send back; a paused one waits for the publisher's Resume.
   - **The list and detail show only what the app has:** initials in place of artwork, the follower count, "Applied" or "Since" with the date, and the cadence and website when given.
+- **Built in #185, Decline (owner's decision on 2026-11-01):** a publisher waiting has Decline beside Approve, using the same reason dialog as Suspend. The applicant sees the reason, not the note, and can apply again. It reads as suspended afterwards, and reinstating it approves it.
 - **Built in #55, the audit log:**
   - **The Audit log sheet is as designed**, from a button in the header beside Reports: who, what, target, the reason and when, newest first. It adds Load more, as the log is paginated.
   - **Sensitive details are left out**, here and in a publisher's History: an actor shows by name or "An admin", never by email, and email addresses and long numbers in a note read "[redacted]". The stored event keeps the full note.
@@ -313,6 +314,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
   - **Application sent** says what happens next and offers the inbox in the meantime.
+- **Built in #185 (owner's decisions on 2026-11-01):** Application sent says "tell you here", as the app sends no email. The persona choice follows a plain sign-up at `/welcome`; a sign-up from a Follow button returns to the brand instead. Account (design 13) gains a third row, Publish on Email Mark: Apply to publish, then waiting for review, then the reason and Apply again if declined; it goes once they are part of a publisher.
 - **Review time removed on 2026-11-01 (#101):** the owner chose to promise no figure, so the screens no longer say "two working days".
 - **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
 

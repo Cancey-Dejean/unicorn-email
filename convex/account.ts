@@ -10,6 +10,7 @@ import {
 } from './_generated/server';
 import { requireUser } from './lib/auth';
 import { rateLimits, type RateLimitedAction } from './lib/rateLimits';
+import { applicationsBy } from './publishers';
 
 // Account (issue 57): downloading your data and deleting your account. Deleting removes what is
 // about the person and keeps the `users` row, with nothing in it, because records other people
@@ -51,7 +52,8 @@ export const deleteBlockers = query({
 
 /**
  * Everything held about the caller, for them to download: their profile, who they follow and the
- * consent behind it, what they received and did with it, their reports and their memberships.
+ * consent behind it, what they received and did with it, their reports, memberships and
+ * applications.
  * Promotions' content isn't theirs, so a delivery names it rather than copying it.
  */
 export const exportData = query({
@@ -86,7 +88,17 @@ export const exportData = query({
 				reportedAt: v.number()
 			})
 		),
-		publishers: v.array(v.object({ publisher: v.string(), role: v.string() }))
+		publishers: v.array(v.object({ publisher: v.string(), role: v.string() })),
+		applications: v.array(
+			v.object({
+				publisher: v.string(),
+				category: v.string(),
+				description: v.string(),
+				website: v.optional(v.string()),
+				appliedAt: v.number(),
+				status: v.string()
+			})
+		)
 	}),
 	handler: async (ctx) => {
 		const user = await requireUser(ctx);
@@ -144,7 +156,15 @@ export const exportData = query({
 					publisher: await nameOf(m.publisherId),
 					role: m.role
 				}))
-			)
+			),
+			applications: (await applicationsBy(ctx, user._id)).map((p) => ({
+				publisher: p.name,
+				category: p.category,
+				description: p.description,
+				website: p.website,
+				appliedAt: p._creationTime,
+				status: p.status
+			}))
 		};
 	}
 });
@@ -178,6 +198,11 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 		.withIndex('by_user', (q) => q.eq('userId', user._id))
 		.collect();
 	for (const role of roles) await ctx.db.delete(role._id);
+
+	// An application still waiting goes with them: nobody is left to approve it for.
+	for (const application of await applicationsBy(ctx, user._id)) {
+		if (application.status === 'pending') await ctx.db.delete(application._id);
+	}
 
 	for (const action of Object.keys(rateLimits) as RateLimitedAction[]) {
 		const limit = await ctx.db

@@ -26,6 +26,8 @@ const wording: Partial<Record<RateLimitedAction, (limit: number, when: string) =
 		`You’ve sent ${limit} reports in the last hour. You can send another ${when}.`,
 	upload: (limit, when) =>
 		`Your publisher has uploaded ${limit} images in the last hour. You can upload more ${when}.`,
+	apply: (limit, when) =>
+		`You’ve sent ${limit} applications in the last hour. You can send another ${when}.`,
 	createTemplate: (limit, when) =>
 		`You’ve created ${limit} templates and promotions in the last hour. You can create another ${when}.`,
 	compile: (limit, when) =>
