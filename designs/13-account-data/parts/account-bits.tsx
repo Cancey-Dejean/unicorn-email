@@ -60,6 +60,7 @@ export function WhoPicker({ state }: { state: AccountState }) {
 export function WhatGoes() {
 	return (
 		<div className="grid gap-3 text-sm">
+			<p>This removes:</p>
 			<ul className="grid list-disc gap-1 ps-5">
 				{whatGoes.map((line) => (
 					<li key={line}>{line}</li>
