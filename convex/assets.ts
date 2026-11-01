@@ -15,13 +15,20 @@ import {
 	assetPath,
 	maxAssetBytes,
 	maxAssetNameLength,
+	maxPublisherAssetBytes,
+	maxPublisherAssets,
 	sniffImageType
 } from './lib/assets';
+import { spendRate } from './lib/rateLimits';
 
 // Asset uploads (issue 46). Every function acts for one publisher and checks the caller's
 // membership of it; an asset of another publisher is refused with `FORBIDDEN`. Uploading takes
 // three steps, as Convex file storage does: an upload URL, the browser's POST of the file, then
 // `register`, which checks the stored bytes before the file becomes an asset.
+
+/** How long an upload may wait to be registered before its file is deleted. */
+const orphanAfter = 24 * 60 * 60_000;
+const orphanPageSize = 100;
 
 /** The asset's stable URL, or its path where the deployment's URL isn't known (tests). */
 function assetUrl(assetId: Id<'assets'>) {
@@ -45,20 +52,40 @@ const listedAsset = v.object({
 	published: v.boolean()
 });
 
-/** A URL the browser can POST one file to. The file is only an asset once registered. */
+/**
+ * Refuses with `QUOTA_EXCEEDED` when `adding` more bytes would take the publisher over its quota.
+ * Asset rows are small, so reading them all to add them up is cheap, and `list` does the same.
+ */
+async function checkQuota(ctx: QueryCtx, publisherId: Id<'publishers'>, adding: number) {
+	const assets = await ctx.db
+		.query('assets')
+		.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+		.collect();
+	const bytes = assets.reduce((sum, asset) => sum + asset.size, adding);
+	if (assets.length >= maxPublisherAssets || bytes > maxPublisherAssetBytes) {
+		throw new ConvexError({ code: 'QUOTA_EXCEEDED', limit: maxPublisherAssetBytes });
+	}
+}
+
+/**
+ * A URL the browser can POST one file to. The file is only an asset once registered. Refused with
+ * `QUOTA_EXCEEDED` when the publisher has no room left, and `RATE_LIMITED` after too many uploads.
+ */
 export const generateUploadUrl = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.string(),
 	handler: async (ctx, { publisherId }) => {
 		await requirePublisherMember(ctx, publisherId);
+		await checkQuota(ctx, publisherId, 1);
+		await spendRate(ctx, 'upload', publisherId);
 		return await ctx.storage.generateUploadUrl();
 	}
 });
 
 /**
  * Makes an uploaded file one of the publisher's assets, after checking its bytes: an allowed
- * image type and at most `maxAssetBytes`. A file that fails is deleted, with `TOO_LARGE` or
- * `UNSUPPORTED_TYPE`.
+ * image type, at most `maxAssetBytes`, and room in the publisher's quota. A file that fails is
+ * deleted, with `TOO_LARGE`, `UNSUPPORTED_TYPE` or `QUOTA_EXCEEDED`.
  */
 export const register = action({
 	args: { publisherId: v.id('publishers'), storageId: v.id('_storage'), name: v.string() },
@@ -78,13 +105,20 @@ export const register = action({
 			await ctx.storage.delete(storageId);
 			throw new ConvexError({ code: 'UNSUPPORTED_TYPE', allowed: allowedAssetTypes });
 		}
-		return await ctx.runMutation(internal.assets.insert, {
-			publisherId,
-			storageId,
-			name,
-			contentType,
-			size: file.size
-		});
+		try {
+			return await ctx.runMutation(internal.assets.insert, {
+				publisherId,
+				storageId,
+				name,
+				contentType,
+				size: file.size
+			});
+		} catch (error) {
+			if (error instanceof ConvexError && error.data.code === 'QUOTA_EXCEEDED') {
+				await ctx.storage.delete(storageId);
+			}
+			throw error;
+		}
 	}
 });
 
@@ -114,6 +148,7 @@ export const insert = internalMutation({
 			.withIndex('by_storage', (q) => q.eq('storageId', storageId))
 			.first();
 		if (existing !== null) throw new ConvexError({ code: 'ALREADY_REGISTERED' });
+		await checkQuota(ctx, publisherId, size);
 		const trimmed = name.trim().slice(0, maxAssetNameLength) || 'Untitled image';
 		const assetId = await ctx.db.insert('assets', {
 			publisherId,
@@ -203,6 +238,36 @@ export const remove = mutation({
 		}
 		await ctx.storage.delete(asset.storageId);
 		await ctx.db.delete(assetId);
+		return null;
+	}
+});
+
+/**
+ * Deletes files uploaded at least a day ago that never became assets, since only assets count
+ * towards a publisher's quota. Assets are the only thing kept in file storage. Oldest first, in
+ * pages, each page its own transaction.
+ */
+export const removeOrphanFiles = internalMutation({
+	args: { cursor: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { cursor }) => {
+		const page = await ctx.db.system
+			.query('_storage')
+			.paginate({ numItems: orphanPageSize, cursor: cursor ?? null });
+		const uploadedBefore = Date.now() - orphanAfter;
+		const old = page.page.filter((file) => file._creationTime < uploadedBefore);
+		for (const file of old) {
+			const asset = await ctx.db
+				.query('assets')
+				.withIndex('by_storage', (q) => q.eq('storageId', file._id))
+				.first();
+			if (asset === null) await ctx.storage.delete(file._id);
+		}
+		if (!page.isDone && old.length === page.page.length) {
+			await ctx.scheduler.runAfter(0, internal.assets.removeOrphanFiles, {
+				cursor: page.continueCursor
+			});
+		}
 		return null;
 	}
 });

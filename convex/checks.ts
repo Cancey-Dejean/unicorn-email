@@ -13,7 +13,12 @@ import { usesTailwind } from './lib/tailwind';
 export const inputs = internalQuery({
 	args: { templateId: v.id('templates') },
 	returns: v.union(
-		v.object({ html: v.string(), css: v.string(), assetIds: v.array(v.string()) }),
+		v.object({
+			publisherId: v.id('publishers'),
+			html: v.string(),
+			css: v.string(),
+			assetIds: v.array(v.string())
+		}),
 		v.null()
 	),
 	handler: async (ctx, { templateId }) => {
@@ -23,7 +28,12 @@ export const inputs = internalQuery({
 			.query('assets')
 			.withIndex('by_publisher', (q) => q.eq('publisherId', template.publisherId))
 			.collect();
-		return { html: template.html, css: template.css, assetIds: assets.map((a) => a._id) };
+		return {
+			publisherId: template.publisherId,
+			html: template.html,
+			css: template.css,
+			assetIds: assets.map((a) => a._id)
+		};
 	}
 });
 
@@ -33,6 +43,7 @@ export async function checkTemplate(ctx: ActionCtx, templateId: Id<'templates'>)
 	if (source === null) throw new ConvexError({ code: 'NOT_FOUND' });
 	const compiled = usesTailwind(source.css)
 		? await ctx.runAction(internal.tailwind.compileForPublish, {
+				publisherId: source.publisherId,
 				html: source.html,
 				css: source.css
 			})

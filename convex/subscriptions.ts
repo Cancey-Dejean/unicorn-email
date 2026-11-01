@@ -2,6 +2,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import type { consentSource } from './schema';
 
@@ -61,7 +62,7 @@ const followSource = v.union(
 /**
  * The caller follows an approved publisher, recording when and where they consented (issue 39).
  * Following again while subscribed changes nothing. Throws `NOT_FOUND` for a publisher that
- * doesn't exist or isn't approved.
+ * doesn't exist or isn't approved, and `RATE_LIMITED` after too many new follows.
  */
 export const follow = mutation({
 	args: { publisherId: v.id('publishers'), source: followSource },
@@ -71,6 +72,9 @@ export const follow = mutation({
 		const publisher = await ctx.db.get(publisherId);
 		if (publisher === null || publisher.status !== 'approved') {
 			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		if ((await activeSubscription(ctx, user._id, publisherId)) === null) {
+			await spendRate(ctx, 'follow', user._id);
 		}
 		await recordConsent(ctx, { subscriberId: user._id, publisherId, source });
 		return null;

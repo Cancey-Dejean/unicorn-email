@@ -2,6 +2,7 @@ import { v, type Infer } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation, internalQuery } from './_generated/server';
 import { candidatesOf, compileTailwind, tailwindPreset, usesTailwind } from './lib/tailwind';
+import { spendRate } from './lib/rateLimits';
 import { maxSourceLength } from './lib/templateLimits';
 import { sha256 } from './lib/sha256';
 
@@ -23,12 +24,14 @@ const compileResult = v.union(
 
 /**
  * The CSS to publish for a template's source: compiled with Tailwind when it imports it, as it
- * is otherwise. Problems come back with their place in the CSS, for the prepublish checks.
+ * is otherwise. Problems come back with their place in the CSS, for the prepublish checks. A
+ * compile counts towards the publisher's limit (`RATE_LIMITED`) unless it is cached; ones that
+ * fail count too, as they are never cached and publishing stops before its own limit.
  */
 export const compileForPublish = internalAction({
-	args: { html: v.string(), css: v.string() },
+	args: { publisherId: v.id('publishers'), html: v.string(), css: v.string() },
 	returns: compileResult,
-	handler: async (ctx, { html, css }): Promise<Infer<typeof compileResult>> => {
+	handler: async (ctx, { publisherId, html, css }): Promise<Infer<typeof compileResult>> => {
 		if (!usesTailwind(css)) return { ok: true, css };
 		if (html.length > maxSourceLength || css.length > maxSourceLength) {
 			return {
@@ -47,9 +50,19 @@ export const compileForPublish = internalAction({
 		const cached: string | null = await ctx.runQuery(internal.tailwind.cached, { key });
 		if (cached !== null) return { ok: true, css: cached };
 
+		await ctx.runMutation(internal.tailwind.countCompile, { publisherId });
 		const result = await compileTailwind({ html, css });
 		if (result.ok) await ctx.runMutation(internal.tailwind.remember, { key, css: result.css });
 		return result;
+	}
+});
+
+export const countCompile = internalMutation({
+	args: { publisherId: v.id('publishers') },
+	returns: v.null(),
+	handler: async (ctx, { publisherId }) => {
+		await spendRate(ctx, 'compile', publisherId);
+		return null;
 	}
 });
 
