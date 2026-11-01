@@ -242,6 +242,7 @@ describe('get', () => {
 		expect(await as('subscriber').query(api.inbox.get, { deliveryId: sent['Oak table'] })).toEqual({
 			delivery: expect.objectContaining({ title: 'Oak table', publisherName: 'Alder & Oak' }),
 			revisionNumber: 1,
+			reported: false,
 			publishedAt: expect.any(Number),
 			html: '<h1>Oak table</h1>',
 			css: 'h1{margin:0}'

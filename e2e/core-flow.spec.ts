@@ -4,7 +4,8 @@ import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedD
 
 // The core flow (issue 52): a designer creates a draft and previews it, a subscriber follows,
 // the designer publishes, and the subscriber receives it, reads it in the pane and full screen,
-// favorites it and archives it. It publishes the promotion as Public, then makes it subscribers
+// favorites it and archives it. An admin then takes it down and restores it (issue 54). It
+// publishes the promotion as Public, then makes it subscribers
 // only again from Promotions (issue 164). It runs on the core-flow test's own publisher and people from
 // the seed, which nothing else reads, and names its promotion uniquely, so runs never meet. The
 // subscriber follows before publishing, as only followers at that moment receive it. Cleanup
@@ -60,6 +61,8 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 	const subscriber = await signedIn(browser, 'coreFlowSubscriber');
 	let following = false;
 	let isPublic = false;
+	let admin: Page | undefined;
+	let takenDown = false;
 
 	try {
 		// The subscriber follows the shop from Brands, where it is alone in its category. A run
@@ -181,7 +184,80 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 				.or(subscriber.getByText('Your inbox is empty'))
 		).toBeVisible();
 		await expect(row).toHaveCount(0);
+
+		// The subscriber reports it, once: the button then says so, and stays that way.
+		await subscriber.goto('/inbox?folder=favorites');
+		await row.click();
+		const readerFrame = subscriber.getByRole('dialog').locator('iframe');
+		await expect(readerFrame).toBeVisible();
+		await subscriber.getByRole('button', { name: 'Report', exact: true }).click();
+		const report = subscriber.getByRole('dialog', { name: 'Report this promotion?' });
+		await expect(report.getByRole('button', { name: 'Report', exact: true })).toBeDisabled();
+		await report.getByRole('combobox', { name: 'Reason' }).click();
+		await subscriber.getByRole('option', { name: 'Spam or misleading' }).click();
+		await report.getByRole('textbox', { name: /Note/ }).fill('Checked by the core flow e2e test');
+		await report.getByRole('button', { name: 'Report', exact: true }).click();
+		await expect(report).toBeHidden();
+		await expect(subscriber.getByRole('button', { name: 'Reported' })).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+
+		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
+		admin = await signedIn(browser, 'admin');
+		await admin.goto('/admin');
+		// It is in the Reports list, which opens its sheet.
+		await admin.getByRole('button', { name: 'Reports', exact: true }).click();
+		const reports = admin.getByRole('dialog', { name: 'Reports' });
+		const reported = reports.getByRole('button', { name: new RegExp(title) });
+		await expect(reported).toContainText(`${shop} · 1 report · Spam or misleading`);
+		await reported.click();
+		await expect(admin.getByRole('dialog', { name: title })).toContainText('1 report');
+		await admin.keyboard.press('Escape');
+		await expect(admin.getByRole('dialog', { name: title })).toBeHidden();
+		await admin.keyboard.press('Escape');
+		await expect(reports).toBeHidden();
+		await admin
+			.getByRole('navigation', { name: 'Publishers' })
+			.getByRole('button', { name: shop })
+			.click();
+		await expect(admin.getByRole('heading', { level: 2, name: shop })).toBeVisible();
+		await expect(
+			admin
+				.getByRole('region', { name: 'Promotions' })
+				.getByRole('listitem')
+				.filter({ hasText: title })
+		).toContainText('1 report');
+		await admin.getByRole('button', { name: `Take down ${title}` }).click();
+		const reason = admin.getByRole('dialog', { name: `Take down “${title}”?` });
+		await reason.getByRole('combobox', { name: 'Reason' }).click();
+		await admin.getByRole('option', { name: 'Harmful or unsafe content' }).click();
+		await reason.getByRole('button', { name: 'Take down', exact: true }).click();
+		await expect(reason).toBeHidden();
+		takenDown = true;
+		await expect(subscriber.getByText(/It was removed for breaking/)).toBeVisible();
+		await expect(readerFrame).toHaveCount(0);
+		for (const folder of ['favorites', 'archive']) {
+			await subscriber.goto(`/inbox?folder=${folder}`);
+			// Loaded once it shows a row or says it is empty.
+			await expect(
+				subscriber
+					.locator('[data-row-open]')
+					.filter({ visible: true })
+					.first()
+					.or(subscriber.getByText(/^(No favorites yet|Nothing archived)$/))
+			).toBeVisible();
+			await expect(row).toHaveCount(0);
+		}
+
+		// Restored, it is back where the subscriber left it, favorited.
+		await admin.getByRole('button', { name: `Restore ${title}` }).click();
+		takenDown = false;
+		await subscriber.goto('/inbox?folder=favorites');
+		await expect(row).toBeVisible();
 	} finally {
+		if (takenDown && admin) await admin.getByRole('button', { name: `Restore ${title}` }).click();
+		await admin?.context().close();
 		// Unfollow, so the next run follows again.
 		if (following) await unfollow(subscriber);
 		// Never leave a run's promotion public.

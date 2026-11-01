@@ -158,6 +158,20 @@ export default defineSchema({
 		.index('by_publisher_visibility', ['publisherId', 'visibility']),
 
 	/**
+	 * A subscriber's report of a promotion they received (issue 54), at most one per subscriber
+	 * and promotion: see `inbox.report`. Read only by admins; publishers never see who reported.
+	 */
+	promotionReports: defineTable({
+		promotionId: v.id('promotions'),
+		publisherId: v.id('publishers'),
+		reporterId: v.id('users'),
+		/** The revision they were reading. */
+		revisionId: v.id('publicationRevisions'),
+		reason: v.string(),
+		note: v.optional(v.string())
+	}).index('by_promotion_reporter', ['promotionId', 'reporterId']),
+
+	/**
 	 * Designer-authored HTML and CSS (issue 41). Without `promotionId` it is a template in the
 	 * publisher's gallery, a starting point. With one, it is that promotion's own draft: new
 	 * promotions copy a gallery template, so editing one never changes another. `html` and `css`

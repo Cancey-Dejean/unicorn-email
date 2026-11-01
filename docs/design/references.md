@@ -277,6 +277,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Promotions are listed but have no action yet.** Take down, Restore and the promotion sheet come with #54, the Audit log sheet with #55; the publisher's own History is here.
   - **Suspending cancels scheduled sends at once** and pauses one going out, as the dialog says. Reinstating doesn't bring a cancelled send back; a paused one waits for the publisher's Resume.
   - **The list and detail show only what the app has:** initials in place of artwork, the follower count, "Applied" or "Since" with the date, and the cadence and website when given.
+- **Built in #54, takedown and reports (report design approved by the owner on 2026-11-01; "build as proposed", no separate design group):**
+  - **Take down and Restore are as designed:** on each promotion row and in the promotion sheet, through `PromotionFrame`, with the reason dialog. A reader who opens a taken-down promotion sees design 05's removed message, with no content. A scheduled send is cancelled and stays so after restoring; one going out pauses and waits for the publisher's Resume.
+  - **Report, for subscribers:** a button in the reader's action row, after Mark unread, in both the pane and the immersive reader. A small dialog asks for a reason (Spam or misleading, Harmful or unsafe content, Impersonation, Other) and an optional note. Then it reads Reported and is disabled. One report per subscriber and promotion; publishers never see who reported. Test sends have no Report.
+  - **Reports, for admins:** counts on promotion rows and in the sheet, as the mock showed, and a Reports button in the header, where the Audit log button goes, opening a side sheet of reported promotions, most reports first: title, publisher, count, latest reason. Each opens the promotion sheet.
 
 ### 10 — Auth and onboarding
 

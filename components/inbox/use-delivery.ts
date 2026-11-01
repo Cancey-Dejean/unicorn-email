@@ -1,31 +1,44 @@
 'use client';
 
 import { useMutation, useQuery } from 'convex/react';
-import { ArchiveIcon, ArchiveRestoreIcon, MailIcon, StarIcon, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import {
+	ArchiveIcon,
+	ArchiveRestoreIcon,
+	FlagIcon,
+	MailIcon,
+	StarIcon,
+	type LucideIcon
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/convex/_generated/api';
 
 /** `pressed` is set only for a toggle (Favorite), for `aria-pressed` and its filled star. */
 export type ReaderAction = {
 	/** Stable across label changes, so a toggled button keeps keyboard focus. */
-	id: 'favorite' | 'archive' | 'unread';
+	id: 'favorite' | 'archive' | 'unread' | 'report';
 	label: string;
 	icon: LucideIcon;
 	pressed?: boolean;
+	/** Done and can't be undone (Reported). It keeps keyboard focus, like a label change. */
+	disabled?: boolean;
 	run: () => void;
 };
 
 /**
  * One delivery for a reader, by the ID in the URL. Both the reading pane and the immersive view
  * use this, so they show the same revision: the one the delivery was sent with (`inbox.get`).
- * Undefined while loading, null when it isn't the caller's to read.
+ * Undefined while loading, null when it isn't the caller's to read, and then `removed` says
+ * whether that's because it was taken down.
  *
  * Opening a promotion marks it read, once per visit, so Mark unread sticks.
  */
 export function useDelivery(deliveryId: string) {
-	const reader = useQuery(api.inbox.get, { deliveryId });
+	const result = useQuery(api.inbox.get, { deliveryId });
+	const removed = result != null && 'removed' in result;
+	const reader = removed ? null : result;
 	const update = useMutation(api.inbox.update);
 	const marked = useRef<string | null>(null);
+	const [reporting, setReporting] = useState(false);
 
 	useEffect(() => {
 		if (!reader || reader.delivery.read || marked.current === deliveryId) return;
@@ -58,9 +71,21 @@ export function useDelivery(deliveryId: string) {
 					icon: delivery.archived ? ArchiveRestoreIcon : ArchiveIcon,
 					run: () => set({ archived: !delivery.archived })
 				},
-				{ id: 'unread', label: 'Mark unread', icon: MailIcon, run: () => set({ read: false }) }
+				{ id: 'unread', label: 'Mark unread', icon: MailIcon, run: () => set({ read: false }) },
+				// A test send is the member's own, so there is nothing to report.
+				...(delivery.test
+					? []
+					: [
+							{
+								id: 'report' as const,
+								label: reader?.reported ? 'Reported' : 'Report',
+								icon: FlagIcon,
+								disabled: reader?.reported,
+								run: () => setReporting(true)
+							}
+						])
 			]
 		: [];
 
-	return { reader, actions };
+	return { reader, removed, actions, reporting, closeReport: () => setReporting(false) };
 }

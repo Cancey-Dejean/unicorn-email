@@ -1,10 +1,22 @@
 import { ConvexError, v } from 'convex/values';
-import type { Id } from './_generated/dataModel';
-import { mutation, type MutationCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { mutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
 import { sanitizePromotion } from './lib/sanitize';
 import { sha256 } from './lib/sha256';
 import { promotionVisibility } from './schema';
+
+/**
+ * The deliveries a subscriber may still see: all but those of a promotion taken down (issue 54).
+ * Read here rather than copied onto each delivery, so a takedown reaches every recipient in one
+ * transaction, however many there are, and restoring leaves their flags as they were.
+ */
+export async function withoutTakenDown(ctx: QueryCtx, deliveries: Doc<'inboxDeliveries'>[]) {
+	const ids = [...new Set(deliveries.map((d) => d.promotionId))];
+	const promotions = await Promise.all(ids.map((id) => ctx.db.get(id)));
+	const removed = new Set(promotions.filter((p) => p?.status === 'removed').map((p) => p!._id));
+	return deliveries.filter((d) => !removed.has(d.promotionId));
+}
 
 /**
  * Sets who can read a promotion, for members of its publisher. A setting, not content: no

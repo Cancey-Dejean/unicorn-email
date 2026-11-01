@@ -16,3 +16,20 @@ export const maxAdminNoteLength = 500;
 
 export const isAdminReason = (value: unknown): value is AdminReason =>
 	adminReasons.some((reason) => reason === value);
+
+// What a subscriber can report a promotion for (issue 54): the same words, less the legal request.
+
+export const reportReasons = [
+	'Spam or misleading',
+	'Harmful or unsafe content',
+	'Impersonation',
+	'Other'
+] as const;
+
+export type ReportReason = (typeof reportReasons)[number];
+
+/** Longest note a subscriber can add to a report. */
+export const maxReportNoteLength = 500;
+
+export const isReportReason = (value: unknown): value is ReportReason =>
+	reportReasons.some((reason) => reason === value);

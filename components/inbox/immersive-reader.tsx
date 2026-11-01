@@ -17,8 +17,9 @@ import { api } from '@/convex/_generated/api';
 import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
+import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
-import { ReaderSkeleton, readerUnavailable, StateMessage } from './states';
+import { ReaderSkeleton, readerRemoved, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
 
 /** Back to Inbox, with the folder and filters the reader was opened from. */
@@ -68,7 +69,7 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, actions } = useDelivery(deliveryId);
+	const { reader, removed, actions, reporting, closeReport } = useDelivery(deliveryId);
 	// Paging follows the folder and publisher filter; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(
@@ -86,7 +87,7 @@ export function ImmersiveReader() {
 	if (reader === null) {
 		return (
 			<ReaderChrome>
-				<StateMessage words={readerUnavailable} error>
+				<StateMessage words={removed ? readerRemoved : readerUnavailable} error>
 					<Button nativeButton={false} render={<Link href={inboxHref(view)} />}>
 						Back to Inbox
 					</Button>
@@ -122,6 +123,9 @@ export function ImmersiveReader() {
 							variant="ghost"
 							size="sm"
 							aria-pressed={action.pressed}
+							disabled={action.disabled}
+							focusableWhenDisabled
+							className="aria-disabled:opacity-50"
 							onClick={action.run}
 						>
 							<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
@@ -168,8 +172,10 @@ export function ImmersiveReader() {
 					<Button
 						key={action.id}
 						variant="ghost"
-						className="h-auto flex-col gap-0.5 px-3 py-1.5 text-[11px]"
+						className="h-auto flex-col gap-0.5 px-2 py-1.5 text-[11px] aria-disabled:opacity-50"
 						aria-pressed={action.pressed}
+						disabled={action.disabled}
+						focusableWhenDisabled
 						onClick={action.run}
 					>
 						<action.icon
@@ -181,7 +187,7 @@ export function ImmersiveReader() {
 				{place ? (
 					<Button
 						variant="ghost"
-						className="h-auto flex-col gap-0.5 px-3 py-1.5 text-[11px]"
+						className="h-auto flex-col gap-0.5 px-2 py-1.5 text-[11px]"
 						disabled={!place.nextId}
 						onClick={() => go(place.nextId)}
 					>
@@ -190,6 +196,12 @@ export function ImmersiveReader() {
 					</Button>
 				) : null}
 			</footer>
+			<ReportDialog
+				open={reporting}
+				deliveryId={delivery._id}
+				publisher={delivery.publisherName}
+				onClose={closeReport}
+			/>
 		</div>
 	);
 }
