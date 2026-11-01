@@ -30,8 +30,10 @@ async function signedOut(browser: Browser): Promise<Page> {
 async function setVisibility(designer: Page, to: 'Public' | 'Subscribers only') {
 	await designer.goto('/studio/promotions');
 	const row = designer.getByRole('row').filter({ hasText: checked });
-	await expect(row).toContainText(/Public|Subscribers only/);
-	if ((await row.textContent())?.includes(to)) return;
+	// The title has "Public" in it, so read the Who can see it cell alone.
+	const who = (value: string | RegExp) => row.getByRole('cell', { name: value, exact: true });
+	await expect(who(/^(Public|Subscribers only)$/)).toBeVisible();
+	if (await who(to).isVisible()) return;
 	await row.getByRole('button', { name: `Actions for ${checked}` }).click();
 	if (to === 'Public') {
 		await designer.getByRole('menuitem', { name: 'Make public…' }).click();
@@ -41,7 +43,7 @@ async function setVisibility(designer: Page, to: 'Public' | 'Subscribers only') 
 	} else {
 		await designer.getByRole('menuitem', { name: 'Make subscribers only' }).click();
 	}
-	await expect(row).toContainText(to);
+	await expect(who(to)).toBeVisible();
 }
 
 /** Opens the shop in the admin's Publishers. */
@@ -75,6 +77,10 @@ async function reinstate(admin: Page) {
 	await expect(suspendButton).toBeVisible();
 }
 
+/** Next keeps a page you left mounted but hidden, so match only what is on screen. */
+const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
+	locator.filter({ visible: true });
+
 const notFound = (page: Page) => expect(page.getByText(/could not be found/i)).toBeVisible();
 
 test('only public content reaches a visitor, and it leaves when it should', async ({ browser }) => {
@@ -96,7 +102,7 @@ test('only public content reaches a visitor, and it leaves when it should', asyn
 		await emails.getByRole('link', { name: new RegExp(checked) }).click();
 		await expect(visitor).toHaveURL(new RegExp(`${brandPath}/[^/]+$`));
 		const link = new URL(visitor.url()).pathname;
-		const frame = visitor.locator(`iframe[title="Email from ${shop.name}: ${checked}"]`);
+		const frame = shown(visitor.locator(`iframe[title="Email from ${shop.name}: ${checked}"]`));
 		await expect(frame).toBeVisible();
 
 		// The frame is the reader's: sandboxed, and the page is out of its reach (ADR-002).
@@ -107,7 +113,7 @@ test('only public content reaches a visitor, and it leaves when it should', asyn
 
 		// Signed in, nothing of the session reaches the frame's document.
 		await designer.goto(link);
-		const signedInFrame = designer.locator('iframe').first();
+		const signedInFrame = shown(designer.locator('iframe'));
 		await expect(signedInFrame).toBeVisible();
 		const srcdoc = (await signedInFrame.getAttribute('srcdoc')) ?? '';
 		expect(srcdoc).toContain('<');
@@ -176,7 +182,9 @@ for (const viewport of [
 			.getByRole('link')
 			.first()
 			.click();
-		await expect(page.locator('iframe')).toBeVisible();
+		await expect(shown(page.locator('iframe'))).toBeVisible();
+		// The email's title arrives with its metadata, just after the page.
+		await expect(page).toHaveTitle(/· Northwind Coffee · Email Mark$/);
 		expect((await axe(page)).violations).toEqual([]);
 	});
 }
