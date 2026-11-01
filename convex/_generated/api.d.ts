@@ -10,6 +10,7 @@
 
 import type * as admin from "../admin.js";
 import type * as assets from "../assets.js";
+import type * as brands from "../brands.js";
 import type * as campaigns from "../campaigns.js";
 import type * as checks from "../checks.js";
 import type * as crons from "../crons.js";
@@ -50,6 +51,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   assets: typeof assets;
+  brands: typeof brands;
   campaigns: typeof campaigns;
   checks: typeof checks;
   crons: typeof crons;
