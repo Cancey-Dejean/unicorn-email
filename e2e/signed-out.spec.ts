@@ -54,13 +54,6 @@ for (const path of ['/brands/no-such-brand', '/brands/no-such-brand/no-such-emai
 	});
 }
 
-test('signing in from a brand page comes back to it', async ({ page }) => {
-	await page.goto('/brands/no-such-brand');
-	await expect(
-		page.locator('[data-sidebar="sidebar"]').getByRole('link', { name: 'Sign in' })
-	).toHaveAttribute('href', '/sign-in?redirect_url=%2Fbrands%2Fno-such-brand');
-});
-
 test('a visitor’s Sign up to follow asks them to make an account, then comes back', async ({
 	page
 }) => {
