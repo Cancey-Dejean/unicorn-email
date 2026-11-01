@@ -1,3 +1,4 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 // Uploaded assets (issue 46) are served by Convex HTTP actions. The studio shows them through
@@ -24,4 +25,11 @@ const nextConfig: NextConfig = {
 	}
 };
 
-export default nextConfig;
+// Uploads source maps when these are set, as on Vercel, so Sentry shows readable stack traces.
+export default withSentryConfig(nextConfig, {
+	org: process.env.SENTRY_ORG,
+	project: process.env.SENTRY_PROJECT,
+	authToken: process.env.SENTRY_AUTH_TOKEN,
+	silent: !process.env.CI,
+	telemetry: false
+});

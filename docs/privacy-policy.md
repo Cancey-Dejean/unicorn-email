@@ -38,13 +38,13 @@ We don't sell your data, show advertising or use advertising trackers.
 - **Clerk** for accounts and sign-in.
 - **Convex** for the database and stored images.
 - **Vercel** for hosting the app.
-- [Error monitoring service, once chosen in #59.]
+- **Sentry** for error reports: what went wrong, the address of the page and the type of browser, without your name or email address.
 
 [Their locations, and the safeguards for transfers outside your country.]
 
 ## Cookies
 
-We use the cookies Clerk needs to keep you signed in. We don't use advertising or analytics cookies. [Confirm once #59's monitoring is chosen.]
+We use the cookies Clerk needs to keep you signed in. We don't use advertising or analytics cookies. [Confirm on the live site that Sentry sets no cookies; see `docs/production.md`.]
 
 ## Emails
 
@@ -63,7 +63,7 @@ We remove your name, email address, picture and sign-in, your inbox, your member
 
 We keep records other people rely on, without your name: that a consent was given or revoked, reports you made, and promotions you published.
 
-[How long copies stay in backups, once #59 sets that.]
+Copies in our backups are gone within 7 days.
 
 ## How long we keep data
 

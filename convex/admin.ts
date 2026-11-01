@@ -1,7 +1,13 @@
 import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import {
+	internalMutation,
+	mutation,
+	query,
+	type MutationCtx,
+	type QueryCtx
+} from './_generated/server';
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { requireSuperAdmin } from './lib/auth';
@@ -325,6 +331,26 @@ async function callOffSends(ctx: MutationCtx, campaigns: Doc<'campaigns'>[]) {
 		}
 	}
 }
+
+/**
+ * Makes the first SuperAdmin of a new deployment (issue 59), which the seed refuses to do in
+ * production. Internal, so it takes the deploy key to run, and it refuses once there is one. The
+ * person signs in once first, for their `users` row. See docs/production.md.
+ */
+export const makeFirstSuperAdmin = internalMutation({
+	args: { email: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { email }) => {
+		if ((await ctx.db.query('platformRoles').first()) !== null) {
+			throw new ConvexError({ code: 'ALREADY_SET_UP' });
+		}
+		const users = await ctx.db.query('users').collect();
+		const matches = users.filter((user) => user.email === email);
+		if (matches.length !== 1) throw new ConvexError({ code: 'NOT_FOUND' });
+		await ctx.db.insert('platformRoles', { userId: matches[0]._id, role: 'superadmin' });
+		return null;
+	}
+});
 
 /** Reinstate a suspended publisher. Paused sends wait for the publisher to resume them. */
 export const reinstate = mutation({
