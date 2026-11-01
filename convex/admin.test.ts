@@ -3,7 +3,9 @@ import { ConvexError } from 'convex/values';
 import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
+import { deliver } from './deliveries';
 import { maxAdminNoteLength } from './lib/adminReasons';
+import { publishRevision, storeArtifact } from './promotions';
 import schema from './schema';
 import { modules } from './test.setup';
 
@@ -203,5 +205,238 @@ describe('actions', () => {
 				})
 			)
 		).toBe('NOT_FOUND');
+	});
+});
+
+describe('takedown', () => {
+	/** Alder & Oak's one published promotion, delivered to its follower, and that delivery. */
+	async function published(ids: Awaited<ReturnType<typeof seed>>) {
+		return await ids.t.run(async (ctx) => {
+			const { alderOak: publisherId } = ids;
+			const users = await ctx.db.query('users').collect();
+			const by = (clerkId: string) => users.find((u) => u.clerkId === clerkId)!._id;
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId,
+				title: 'Working title',
+				createdBy: by('designer'),
+				status: 'active',
+				visibility: 'public'
+			});
+			const artifactId = await storeArtifact(ctx, {
+				publisherId,
+				html: '<h1>Oak table</h1>',
+				css: 'h1{margin:0}'
+			});
+			const revisionId = await publishRevision(ctx, {
+				promotionId,
+				artifactId,
+				title: 'Oak table',
+				preheader: 'Solid oak',
+				publishedBy: by('designer')
+			});
+			const campaignId = await ctx.db.insert('campaigns', {
+				publisherId,
+				promotionId,
+				revisionId,
+				createdBy: by('designer'),
+				status: 'published',
+				idempotencyKey: 'first',
+				audience: 1,
+				delivered: 1,
+				startedAt: 0
+			});
+			const deliveryId = (await deliver(ctx, { campaignId, subscriberId: by('subscriber') }))!;
+			return { promotionId, revisionId, deliveryId, publisherId };
+		});
+	}
+
+	test('only a SuperAdmin can read, take down or restore a promotion', async () => {
+		const ids = await seed();
+		const { promotionId } = await published(ids);
+		for (const caller of [ids.as('designer'), ids.as('subscriber')]) {
+			expect(await errorCode(caller.query(api.admin.promotion, { promotionId }))).toBe('FORBIDDEN');
+			expect(
+				await errorCode(
+					caller.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' })
+				)
+			).toBe('FORBIDDEN');
+			expect(await errorCode(caller.mutation(api.admin.restore, { promotionId }))).toBe(
+				'FORBIDDEN'
+			);
+		}
+		expect((await ids.t.run((ctx) => ctx.db.get(promotionId)))!.status).toBe('active');
+	});
+
+	test('the subscriber loses it everywhere, the records stay, and restoring brings it back', async () => {
+		const ids = await seed();
+		const { t, admin, as, alderOak } = ids;
+		const { promotionId, deliveryId } = await published(ids);
+		const subscriber = as('subscriber');
+		const paginationOpts = { numItems: 20, cursor: null };
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [deliveryId], favorite: true });
+
+		await admin.mutation(api.admin.takeDown, {
+			promotionId,
+			reason: 'Other',
+			note: '  Misleading prices  '
+		});
+
+		// Unreadable, and no content comes back with the notice.
+		expect(await subscriber.query(api.inbox.get, { deliveryId })).toEqual({ removed: true });
+		expect(await subscriber.query(api.inbox.neighbors, { deliveryId, folder: 'inbox' })).toBeNull();
+		for (const folder of ['inbox', 'unread', 'favorites'] as const) {
+			const list = await subscriber.query(api.inbox.list, { folder, paginationOpts });
+			expect(list.page).toEqual([]);
+		}
+		expect(
+			(
+				await subscriber.query(api.inbox.search, {
+					text: 'Oak',
+					folder: 'inbox',
+					paginationOpts
+				})
+			).page
+		).toEqual([]);
+		expect(await subscriber.query(api.inbox.counts, {})).toEqual({
+			inbox: 0,
+			unread: 0,
+			favorites: 0,
+			archive: 0
+		});
+		// Someone else's delivery still reads as not theirs, taken down or not.
+		expect(await as('designer').query(api.inbox.get, { deliveryId })).toBeNull();
+
+		// It leaves the public pages too.
+		const slug = 'alder-oak';
+		expect(await t.query(api.brands.promotion, { slug, promotionId })).toBeNull();
+		expect((await t.query(api.brands.brand, { slug }))!.emails).toEqual([]);
+
+		// The records are kept, and it is audited with who and why.
+		const kept = await t.run(async (ctx) => ({
+			delivery: await ctx.db.get(deliveryId),
+			promotion: await ctx.db.get(promotionId)
+		}));
+		expect(kept.delivery).toMatchObject({ favorite: true, hidden: false });
+		expect(kept.promotion).toMatchObject({ status: 'removed', statusReason: 'Other' });
+		const detail = await admin.query(api.admin.publisher, { publisherId: alderOak });
+		expect(detail!.promotions[0]).toMatchObject({ title: 'Oak table', status: 'removed' });
+		expect(detail!.history[0]).toMatchObject({
+			actor: 'Morgan Reyes',
+			action: 'promotion.removed',
+			target: 'Oak table',
+			reason: 'Other',
+			note: 'Misleading prices'
+		});
+		// The admin can still look at it, to decide on restoring.
+		expect(await admin.query(api.admin.promotion, { promotionId })).toMatchObject({
+			title: 'Oak table',
+			publisher: 'Alder & Oak',
+			status: 'removed',
+			statusReason: 'Other',
+			delivered: 1,
+			html: expect.stringContaining('Oak table')
+		});
+
+		await admin.mutation(api.admin.restore, { promotionId });
+
+		expect(await subscriber.query(api.inbox.get, { deliveryId })).toMatchObject({
+			delivery: { title: 'Oak table', favorite: true }
+		});
+		expect((await t.query(api.brands.brand, { slug }))!.emails).toHaveLength(1);
+		expect((await t.run((ctx) => ctx.db.get(promotionId)))!.statusReason).toBeUndefined();
+		const restored = await admin.query(api.admin.publisher, { publisherId: alderOak });
+		expect(restored!.history.map((e) => e.action)).toEqual([
+			'promotion.restored',
+			'promotion.removed'
+		]);
+	});
+
+	test('each action is for its own status, and a reason is checked as for suspending', async () => {
+		const ids = await seed();
+		const { t, admin } = ids;
+		const { promotionId } = await published(ids);
+		const takeDown = (reason: string, note?: string) =>
+			errorCode(admin.mutation(api.admin.takeDown, { promotionId, reason, note }));
+		expect(await takeDown('Because')).toBe('INVALID_REASON');
+		expect(await takeDown('Other', ' ')).toBe('NOTE_REQUIRED');
+		expect(await takeDown('Impersonation', 'x'.repeat(maxAdminNoteLength + 1))).toBe(
+			'NOTE_TOO_LONG'
+		);
+		expect(await errorCode(admin.mutation(api.admin.restore, { promotionId }))).toBe(
+			'WRONG_STATUS'
+		);
+		expect(await t.run((ctx) => ctx.db.query('auditEvents').collect())).toEqual([]);
+
+		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Legal request' });
+		expect(await takeDown('Legal request')).toBe('WRONG_STATUS');
+		expect(await t.run((ctx) => ctx.db.query('auditEvents').collect())).toHaveLength(1);
+	});
+
+	test('a draft nobody has been sent can be neither read nor taken down', async () => {
+		const ids = await seed();
+		const promotionId = await ids.t.run(async (ctx) =>
+			ctx.db.insert('promotions', {
+				publisherId: ids.alderOak,
+				title: 'Draft',
+				createdBy: (await ctx.db.query('users').first())!._id,
+				status: 'active'
+			})
+		);
+		expect(await ids.admin.query(api.admin.promotion, { promotionId })).toBeNull();
+		expect(
+			await errorCode(
+				ids.admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' })
+			)
+		).toBe('NOT_FOUND');
+	});
+
+	test('a send of it is called off, and stays off until it is restored', async () => {
+		const ids = await seed();
+		const { t, admin, as, alderOak: publisherId } = ids;
+		const { promotionId, revisionId } = await published(ids);
+		const campaign = (status: 'publishing' | 'scheduled', jobStatus: 'running' | 'waiting') =>
+			t.run(async (ctx) => {
+				const createdBy = (await ctx.db.query('users').first())!._id;
+				const campaignId = await ctx.db.insert('campaigns', {
+					publisherId,
+					promotionId,
+					revisionId,
+					createdBy,
+					status,
+					idempotencyKey: status,
+					audience: 1,
+					delivered: 0,
+					startedAt: 0
+				});
+				await ctx.db.insert('deliveryJobs', {
+					campaignId,
+					status: jobStatus,
+					cursor: null,
+					batches: 0,
+					attempts: 0,
+					updatedAt: 0
+				});
+				return campaignId;
+			});
+		const going = await campaign('publishing', 'running');
+		const scheduled = await campaign('scheduled', 'waiting');
+		const designer = as('designer');
+
+		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' });
+
+		const status = (id: Id<'campaigns'>) => t.run(async (ctx) => (await ctx.db.get(id))!.status);
+		expect(await status(going)).toBe('paused');
+		expect(await status(scheduled)).toBe('canceled');
+		expect(await errorCode(designer.mutation(api.campaigns.resume, { campaignId: going }))).toBe(
+			'PROMOTION_REMOVED'
+		);
+
+		await admin.mutation(api.admin.restore, { promotionId });
+
+		expect(await status(going)).toBe('paused');
+		expect(await status(scheduled)).toBe('canceled');
+		await designer.mutation(api.campaigns.resume, { campaignId: going });
+		expect(await status(going)).toBe('publishing');
+		await t.finishAllScheduledFunctions(() => {});
 	});
 });

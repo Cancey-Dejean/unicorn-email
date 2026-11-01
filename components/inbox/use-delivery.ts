@@ -18,12 +18,15 @@ export type ReaderAction = {
 /**
  * One delivery for a reader, by the ID in the URL. Both the reading pane and the immersive view
  * use this, so they show the same revision: the one the delivery was sent with (`inbox.get`).
- * Undefined while loading, null when it isn't the caller's to read.
+ * Undefined while loading, null when it isn't the caller's to read, and then `removed` says
+ * whether that's because it was taken down.
  *
  * Opening a promotion marks it read, once per visit, so Mark unread sticks.
  */
 export function useDelivery(deliveryId: string) {
-	const reader = useQuery(api.inbox.get, { deliveryId });
+	const result = useQuery(api.inbox.get, { deliveryId });
+	const removed = result != null && 'removed' in result;
+	const reader = removed ? null : result;
 	const update = useMutation(api.inbox.update);
 	const marked = useRef<string | null>(null);
 
@@ -62,5 +65,5 @@ export function useDelivery(deliveryId: string) {
 			]
 		: [];
 
-	return { reader, actions };
+	return { reader, removed, actions };
 }

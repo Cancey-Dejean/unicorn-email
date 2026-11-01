@@ -18,7 +18,7 @@ import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/l
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
 import { TestBadge } from './test-badge';
-import { ReaderSkeleton, readerUnavailable, StateMessage } from './states';
+import { ReaderSkeleton, readerRemoved, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
 
 /** Back to Inbox, with the folder and filters the reader was opened from. */
@@ -68,7 +68,7 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, actions } = useDelivery(deliveryId);
+	const { reader, removed, actions } = useDelivery(deliveryId);
 	// Paging follows the folder and publisher filter; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(
@@ -86,7 +86,7 @@ export function ImmersiveReader() {
 	if (reader === null) {
 		return (
 			<ReaderChrome>
-				<StateMessage words={readerUnavailable} error>
+				<StateMessage words={removed ? readerRemoved : readerUnavailable} error>
 					<Button nativeButton={false} render={<Link href={inboxHref(view)} />}>
 						Back to Inbox
 					</Button>

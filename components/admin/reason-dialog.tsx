@@ -1,8 +1,8 @@
 'use client';
 
 // Confirms a destructive admin action, from the chosen design (09): it says what happens, and
-// the button stays disabled until a reason is chosen; "Other" also needs a note. Suspending a
-// publisher uses it now; taking down a promotion will too (issue 54).
+// the button stays disabled until a reason is chosen; "Other" also needs a note. For suspending
+// a publisher and taking down a promotion.
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {

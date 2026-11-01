@@ -7,11 +7,13 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { withoutTakenDown } from './promotions';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
 // a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
 // delivery shows is always resolved from the delivery row; no function takes a revision or
-// artifact ID (PLAN.md, "Authorization rules" 4).
+// artifact ID (PLAN.md, "Authorization rules" 4). A delivery of a promotion taken down (issue 54)
+// is kept but shows nowhere, so a page can hold fewer rows than asked for.
 
 export const folder = v.union(
 	v.literal('inbox'),
@@ -139,7 +141,7 @@ export const list = query({
 		const user = await getUser(ctx);
 		if (user === null) return noPage;
 		const page = await inFolder(ctx, user._id, folder, publisherId).paginate(paginationOpts);
-		return { ...page, page: page.page.map(toRow) };
+		return { ...page, page: (await withoutTakenDown(ctx, page.page)).map(toRow) };
 	}
 });
 
@@ -160,12 +162,15 @@ export const counts = query({
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
 		if (user === null) return { inbox: 0, unread: 0, favorites: 0, archive: 0 };
-		const visible = await ctx.db
-			.query('inboxDeliveries')
-			.withIndex('by_subscriber_archived', (q) =>
-				q.eq('subscriberId', user._id).eq('hidden', false)
-			)
-			.collect();
+		const visible = await withoutTakenDown(
+			ctx,
+			await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_subscriber_archived', (q) =>
+					q.eq('subscriberId', user._id).eq('hidden', false)
+				)
+				.collect()
+		);
 		const count = (keep: (d: Doc<'inboxDeliveries'>) => boolean) => visible.filter(keep).length;
 		return {
 			inbox: count((d) => !d.archived),
@@ -203,7 +208,11 @@ export const neighbors = query({
 		if (user === null) return null;
 		const current = await ownDelivery(ctx, user._id, deliveryId);
 		if (current === null) return null;
-		const items = await inFolder(ctx, user._id, folder, publisherId).collect();
+		if ((await withoutTakenDown(ctx, [current])).length === 0) return null;
+		const items = await withoutTakenDown(
+			ctx,
+			await inFolder(ctx, user._id, folder, publisherId).collect()
+		);
 		let index = items.findIndex((d) => d._id === current._id);
 		const missing = index === -1;
 		if (missing) {
@@ -244,18 +253,20 @@ export const search = query({
 				return folder === 'unread' ? s.eq('read', false) : s;
 			})
 			.paginate(paginationOpts);
-		return { ...page, page: page.page.map(toRow) };
+		return { ...page, page: (await withoutTakenDown(ctx, page.page)).map(toRow) };
 	}
 });
 
 /**
  * A delivery and the content to render, for the reader. The revision and artifact are the
- * ones the delivery was sent with. Null when the delivery isn't the caller's to read.
+ * ones the delivery was sent with. Null when the delivery isn't the caller's to read. If its
+ * promotion was taken down the caller is told so, and gets none of the content.
  */
 export const get = query({
 	args: { deliveryId: v.string() },
 	returns: v.union(
 		v.null(),
+		v.object({ removed: v.literal(true) }),
 		v.object({
 			delivery: row,
 			revisionNumber: v.number(),
@@ -271,6 +282,7 @@ export const get = query({
 		if (user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null) return null;
+		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return { removed: true as const };
 		const revision = await ctx.db.get(delivery.revisionId);
 		const artifact = revision && (await ctx.db.get(revision.artifactId));
 		if (revision === null || artifact === null) return null;

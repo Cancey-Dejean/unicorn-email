@@ -2,6 +2,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { withoutTakenDown } from './promotions';
 import type { consentSource } from './schema';
 
 /** The subscriber's unrevoked subscription to the publisher, or null when they don't follow it. */
@@ -244,7 +245,7 @@ export const overview = query({
 				q.eq('subscriberId', user._id).eq('hidden', false)
 			)
 			.collect();
-		for (const d of deliveries) {
+		for (const d of await withoutTakenDown(ctx, deliveries)) {
 			lastReceived.set(d.publisherId, Math.max(lastReceived.get(d.publisherId) ?? 0, d.receivedAt));
 		}
 		const ids = new Set([...followed, ...lastReceived.keys()]);

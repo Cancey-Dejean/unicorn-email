@@ -419,6 +419,12 @@ async function requireApproved(ctx: MutationCtx, publisherId: Id<'publishers'>) 
 	if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
 }
 
+/** Refuses a send that would go on while its promotion is taken down (issue 54). */
+async function requireNotTakenDown(ctx: MutationCtx, promotionId: Id<'promotions'>) {
+	const promotion = await ctx.db.get(promotionId);
+	if (promotion?.status !== 'active') throw new ConvexError({ code: 'PROMOTION_REMOVED' });
+}
+
 /** Sets the fan-out going again from where it stopped. */
 async function resumeFanOut(ctx: MutationCtx, campaign: Doc<'campaigns'>) {
 	const job = await jobOf(ctx, campaign._id);
@@ -439,6 +445,7 @@ export const retry = mutation({
 		await requirePublisherMember(ctx, campaign.publisherId);
 		expectStatus(campaign, 'failed');
 		await requireApproved(ctx, campaign.publisherId);
+		await requireNotTakenDown(ctx, campaign.promotionId);
 		await resumeFanOut(ctx, campaign);
 		return null;
 	}
@@ -468,6 +475,7 @@ export const resume = mutation({
 		await requirePublisherMember(ctx, campaign.publisherId);
 		expectStatus(campaign, 'paused');
 		await requireApproved(ctx, campaign.publisherId);
+		await requireNotTakenDown(ctx, campaign.promotionId);
 		await resumeFanOut(ctx, campaign);
 		return null;
 	}

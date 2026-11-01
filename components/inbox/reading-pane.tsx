@@ -19,7 +19,7 @@ import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/l
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
 import { TestBadge } from './test-badge';
-import { ReaderSkeleton, readerUnavailable, StateMessage } from './states';
+import { ReaderSkeleton, readerRemoved, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
 
 /**
@@ -50,7 +50,7 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, actions } = useDelivery(deliveryId);
+	const { reader, removed, actions } = useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -64,7 +64,7 @@ export function ReadingPane() {
 	if (reader === null) {
 		return (
 			<PaneSheet title={readerUnavailable.title}>
-				<StateMessage words={readerUnavailable} error>
+				<StateMessage words={removed ? readerRemoved : readerUnavailable} error>
 					<Button nativeButton={false} render={<Link href={inboxHref(view)} scroll={false} />}>
 						Back to Inbox
 					</Button>

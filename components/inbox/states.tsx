@@ -78,6 +78,14 @@ export const readerUnavailable: StateWords = {
 	description: 'It may have been hidden or removed, or the link is wrong.'
 };
 
+/** A promotion an admin took down, in the words of the chosen design (05). */
+export const readerRemoved: StateWords = {
+	icon: BanIcon,
+	title: 'This promotion is no longer available',
+	description:
+		'It was removed for breaking Email Mark’s content rules. You don’t need to do anything.'
+};
+
 /** A state's icon, title and help, with its actions below. Errors are announced. */
 export function StateMessage({
 	words,

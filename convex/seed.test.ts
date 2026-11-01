@@ -164,8 +164,9 @@ test('every seeded delivery opens with its reviewed content', async () => {
 
 	for (const { _id } of page) {
 		const reader = await subscriber.query(api.inbox.get, { deliveryId: _id });
-		expect(reader?.html).toMatch(/<main|<article|<div/);
-		expect(reader?.css.length).toBeGreaterThan(0);
+		if (reader === null || 'removed' in reader) throw new Error('The delivery should be readable');
+		expect(reader.html).toMatch(/<main|<article|<div/);
+		expect(reader.css.length).toBeGreaterThan(0);
 	}
 });
 

@@ -4,12 +4,14 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { requireSuperAdmin } from './lib/auth';
-import { auditAction, publisherStatus } from './schema';
+import { auditAction, promotionStatus, publisherStatus } from './schema';
 
 // Light admin (issue 53): a SuperAdmin approves, suspends and reinstates publishers. Every
 // action is checked against the publisher's current status and writes an audit event with who,
 // what, the reason and when. Suspending also calls off the publisher's sends: scheduled ones
 // are cancelled and one going out is paused, to be resumed by the publisher once reinstated.
+// Taking down a promotion (issue 54) is one status change, so it hides every delivery and the
+// public pages at once; nothing is deleted, and restoring brings it all back.
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -33,6 +35,19 @@ const toRow = (publisher: Doc<'publishers'>) => ({
 	since: publisher.statusChangedAt ?? publisher._creationTime,
 	statusReason: publisher.statusReason
 });
+
+/** The trimmed note, once the reason is one of `adminReasons` and "Other" has a note. */
+function checkedNote(reason: string, note: string | undefined) {
+	const trimmed = note?.trim() || undefined;
+	if (!isAdminReason(reason)) throw new ConvexError({ code: 'INVALID_REASON' });
+	if (reason === 'Other' && trimmed === undefined) {
+		throw new ConvexError({ code: 'NOTE_REQUIRED' });
+	}
+	if (trimmed !== undefined && trimmed.length > maxAdminNoteLength) {
+		throw new ConvexError({ code: 'NOTE_TOO_LONG' });
+	}
+	return trimmed;
+}
 
 /** Every publisher, waiting ones first, then by name. */
 export const publishers = query({
@@ -82,7 +97,7 @@ export const publisher = query({
 				v.object({
 					_id: v.id('promotions'),
 					title: v.string(),
-					status: v.union(v.literal('active'), v.literal('removed')),
+					status: promotionStatus,
 					publishedAt: v.number()
 				})
 			),
@@ -195,31 +210,27 @@ export const suspend = mutation({
 	returns: v.null(),
 	handler: async (ctx, { publisherId, reason, note }) => {
 		const actor = await requireSuperAdmin(ctx);
-		const trimmed = note?.trim() || undefined;
-		if (!isAdminReason(reason)) throw new ConvexError({ code: 'INVALID_REASON' });
-		if (reason === 'Other' && trimmed === undefined) {
-			throw new ConvexError({ code: 'NOTE_REQUIRED' });
-		}
-		if (trimmed !== undefined && trimmed.length > maxAdminNoteLength) {
-			throw new ConvexError({ code: 'NOTE_TOO_LONG' });
-		}
+		const trimmed = checkedNote(reason, note);
 		await publisherIn(ctx, publisherId, 'approved');
 		await changeStatus(ctx, actor, publisherId, 'suspended', 'publisher.suspended', {
 			reason,
 			note: trimmed
 		});
-		await callOffSends(ctx, publisherId);
+		await callOffSends(
+			ctx,
+			await ctx.db
+				.query('campaigns')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		);
 		return null;
 	}
 });
 
-/** Cancels the publisher's scheduled campaigns and pauses the one going out. */
-async function callOffSends(ctx: MutationCtx, publisherId: Id<'publishers'>) {
+/** Cancels those of the campaigns that are scheduled and pauses those going out. */
+async function callOffSends(ctx: MutationCtx, campaigns: Doc<'campaigns'>[]) {
 	const now = Date.now();
-	for (const campaign of await ctx.db
-		.query('campaigns')
-		.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
-		.collect()) {
+	for (const campaign of campaigns) {
 		if (campaign.status !== 'scheduled' && campaign.status !== 'publishing') continue;
 		const job = (await ctx.db
 			.query('deliveryJobs')
@@ -248,6 +259,128 @@ export const reinstate = mutation({
 		const actor = await requireSuperAdmin(ctx);
 		await publisherIn(ctx, publisherId, 'suspended');
 		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.reinstated');
+		return null;
+	}
+});
+
+/**
+ * The published promotion, when it is in `from`. Otherwise `NOT_FOUND`, or `WRONG_STATUS` when
+ * another admin acted first.
+ */
+async function promotionIn(
+	ctx: MutationCtx,
+	promotionId: Id<'promotions'>,
+	from: Doc<'promotions'>['status']
+) {
+	const promotion = await ctx.db.get(promotionId);
+	// Drafts are the publisher's own business.
+	if (promotion === null || promotion.currentRevisionId === undefined) {
+		throw new ConvexError({ code: 'NOT_FOUND' });
+	}
+	if (promotion.status !== from) throw new ConvexError({ code: 'WRONG_STATUS' });
+	return promotion;
+}
+
+/** One published promotion for the admin, with its content, to decide a takedown on. */
+export const promotion = query({
+	args: { promotionId: v.id('promotions') },
+	returns: v.union(
+		v.null(),
+		v.object({
+			_id: v.id('promotions'),
+			title: v.string(),
+			publisher: v.string(),
+			status: promotionStatus,
+			statusReason: v.optional(v.string()),
+			publishedAt: v.number(),
+			delivered: v.number(),
+			html: v.string(),
+			css: v.string()
+		})
+	),
+	handler: async (ctx, { promotionId }) => {
+		await requireSuperAdmin(ctx);
+		const promotion = await ctx.db.get(promotionId);
+		if (promotion === null || promotion.currentRevisionId === undefined) return null;
+		const revision = (await ctx.db.get(promotion.currentRevisionId))!;
+		const artifact = (await ctx.db.get(revision.artifactId))!;
+		const publisher = (await ctx.db.get(promotion.publisherId))!;
+		const campaigns = await ctx.db
+			.query('campaigns')
+			.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
+			.collect();
+		return {
+			_id: promotion._id,
+			title: revision.title,
+			publisher: publisher.name,
+			status: promotion.status,
+			statusReason: promotion.statusReason,
+			publishedAt: revision.publishedAt,
+			delivered: campaigns.reduce((total, campaign) => total + campaign.delivered, 0),
+			html: artifact.html,
+			css: artifact.css
+		};
+	}
+});
+
+/**
+ * Take down a published promotion, with one of `adminReasons`; "Other" also needs a note. Every
+ * recipient loses it at once and it leaves the public pages (`inbox.ts`, `brands.ts` read this
+ * status), but deliveries and revisions are kept. A scheduled send of it is cancelled and one
+ * going out pauses, so nothing more goes out; the publisher can't resume it while it is down.
+ */
+export const takeDown = mutation({
+	args: { promotionId: v.id('promotions'), reason: v.string(), note: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { promotionId, reason, note }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const trimmed = checkedNote(reason, note);
+		const promotion = await promotionIn(ctx, promotionId, 'active');
+		await ctx.db.patch(promotionId, {
+			status: 'removed',
+			statusReason: reason,
+			statusChangedAt: Date.now()
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'promotion.removed',
+			publisherId: promotion.publisherId,
+			promotionId,
+			reason,
+			note: trimmed
+		});
+		await callOffSends(
+			ctx,
+			await ctx.db
+				.query('campaigns')
+				.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
+				.collect()
+		);
+		return null;
+	}
+});
+
+/**
+ * Restore a taken-down promotion: it is back in every inbox, with each reader's flags as they
+ * were. A cancelled send stays cancelled; a paused one waits for the publisher's Resume.
+ */
+export const restore = mutation({
+	args: { promotionId: v.id('promotions') },
+	returns: v.null(),
+	handler: async (ctx, { promotionId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const promotion = await promotionIn(ctx, promotionId, 'removed');
+		await ctx.db.patch(promotionId, {
+			status: 'active',
+			statusReason: undefined,
+			statusChangedAt: Date.now()
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'promotion.restored',
+			publisherId: promotion.publisherId,
+			promotionId
+		});
 		return null;
 	}
 });

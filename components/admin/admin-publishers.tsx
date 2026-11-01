@@ -16,6 +16,7 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { formatReceived } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { AdminBadge, adminStatusInfo } from './admin-badge';
+import { PromotionAction, PromotionSheet } from './admin-promotion';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
 
 const noPublishers = {
@@ -138,6 +139,7 @@ export function AdminPublishers() {
 function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 	const publisher = useQuery(api.admin.publisher, { publisherId });
 	const id = useId();
+	const [viewing, setViewing] = useState<Id<'promotions'> | null>(null);
 	if (publisher === undefined) {
 		return (
 			<div className="grid gap-4" aria-busy="true">
@@ -188,12 +190,21 @@ function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 				) : (
 					<ul className="divide-y rounded-lg border text-sm">
 						{publisher.promotions.map((promotion) => (
-							<li key={promotion._id} className="p-3">
-								<span className="block truncate font-medium">{promotion.title}</span>
-								<span className="block text-xs text-muted-foreground">
-									{formatReceived(promotion.publishedAt)}
-									{promotion.status === 'removed' ? ' · Taken down' : ''}
-								</span>
+							<li key={promotion._id} className="flex items-center gap-3 p-3">
+								<button
+									type="button"
+									className="min-w-0 flex-1 rounded-sm text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+									onClick={() => setViewing(promotion._id)}
+								>
+									<span className="block truncate font-medium underline-offset-4 hover:underline">
+										{promotion.title}
+									</span>
+									<span className="block text-xs text-muted-foreground">
+										{formatReceived(promotion.publishedAt)}
+										{promotion.status === 'removed' ? ' · Taken down' : ''}
+									</span>
+								</button>
+								<PromotionAction promotion={promotion} publisher={publisher.name} />
 							</li>
 						))}
 					</ul>
@@ -233,6 +244,8 @@ function PublisherDetail({ publisherId }: { publisherId: Id<'publishers'> }) {
 					</ul>
 				)}
 			</section>
+
+			<PromotionSheet promotionId={viewing} onClose={() => setViewing(null)} />
 		</div>
 	);
 }

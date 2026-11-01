@@ -5,9 +5,9 @@ import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedD
 
 // Public brand pages (issue 168): what a signed-out visitor can reach, and that it goes away
 // when it should. It runs on the public pages test's own shop and designer from the seed,
-// which nobody follows: "Public pages check" is made public and back, "Followers only check"
-// never is. It publishes nothing. A run cut short can leave the check public or the shop
-// suspended, so it puts both back first and again at the end.
+// which nobody follows: "Public pages check" is made public and back, and taken down and
+// restored; "Followers only check" never is. It publishes nothing. A run cut short can leave the
+// check public or taken down, or the shop suspended, so it puts them back first and at the end.
 
 const shop = seedPublishers.find((p) => p.slug === 'public-pages-test-shop')!;
 const checked = 'Public pages check';
@@ -77,6 +77,38 @@ async function reinstate(admin: Page) {
 	await expect(suspendButton).toBeVisible();
 }
 
+/** The check's row in the shop's Promotions, in the admin. */
+const checkRow = (admin: Page) =>
+	admin
+		.getByRole('region', { name: 'Promotions' })
+		.getByRole('listitem')
+		.filter({ hasText: checked });
+
+async function takeDown(admin: Page) {
+	await openShop(admin);
+	await checkRow(admin)
+		.getByRole('button', { name: `Take down ${checked}` })
+		.click();
+	const dialog = admin.getByRole('dialog', { name: `Take down “${checked}”?` });
+	const confirm = dialog.getByRole('button', { name: 'Take down', exact: true });
+	await expect(confirm).toBeDisabled();
+	await dialog.getByRole('combobox', { name: 'Reason' }).click();
+	await admin.getByRole('option', { name: 'Spam or misleading' }).click();
+	await confirm.click();
+	await expect(dialog).toBeHidden();
+	await expect(checkRow(admin)).toContainText('Taken down');
+}
+
+/** Restores the check if a run left it taken down, or says it is live. */
+async function restoreCheck(admin: Page) {
+	await openShop(admin);
+	const restore = checkRow(admin).getByRole('button', { name: `Restore ${checked}` });
+	const down = checkRow(admin).getByRole('button', { name: `Take down ${checked}` });
+	await expect(restore.or(down)).toBeVisible();
+	if (await restore.isVisible()) await restore.click();
+	await expect(down).toBeVisible();
+}
+
 /** Next keeps a page you left mounted but hidden, so match only what is on screen. */
 const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
 	locator.filter({ visible: true });
@@ -91,6 +123,7 @@ test('only public content reaches a visitor, and it leaves when it should', asyn
 
 	try {
 		await reinstate(admin);
+		await restoreCheck(admin);
 		await setVisibility(designer, 'Subscribers only');
 		await visitor.goto(brandPath);
 		await expect(visitor.getByText('No public emails yet')).toBeVisible();
@@ -155,9 +188,64 @@ test('only public content reaches a visitor, and it leaves when it should', asyn
 	}
 });
 
-// Taking down a promotion arrives with issue 54; then a taken-down public email must leave the
-// public pages too (`brands.promotion` already returns nothing for `status: 'removed'`).
-test.fixme('a taken-down public email leaves the public pages', async () => {});
+test('a taken-down public email leaves the public pages, and restoring brings it back', async ({
+	browser
+}) => {
+	test.setTimeout(180_000);
+	const designer = await signedIn(browser, 'publicPagesDesigner');
+	const admin = await signedIn(browser, 'admin');
+	const visitor = await signedOut(browser);
+	const emails = visitor.getByRole('list', { name: `Public emails from ${shop.name}` });
+	const email = emails.getByRole('link', { name: new RegExp(checked) });
+
+	try {
+		await reinstate(admin);
+		await restoreCheck(admin);
+		await setVisibility(designer, 'Public');
+		await visitor.goto(brandPath);
+		await email.click();
+		await expect(visitor).toHaveURL(new RegExp(`${brandPath}/[^/]+$`));
+		const link = new URL(visitor.url()).pathname;
+
+		// The admin decides on the real thing, in the sheet, and the action is logged.
+		await openShop(admin);
+		await checkRow(admin)
+			.getByRole('button', { name: new RegExp(`^${checked}`) })
+			.click();
+		const sheet = admin.getByRole('dialog', { name: checked });
+		await expect(
+			sheet.locator(`iframe[title="Promotion from ${shop.name}: ${checked}"]`)
+		).toBeVisible();
+		await admin.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+
+		await takeDown(admin);
+		const history = admin.getByRole('region', { name: 'History' }).getByRole('listitem').first();
+		await expect(history).toContainText(`Morgan Reyes took down ${checked}`);
+		await expect(history).toContainText('Spam or misleading');
+
+		await visitor.goto(link);
+		await notFound(visitor);
+		await visitor.goto(brandPath);
+		await expect(visitor.getByText('No public emails yet')).toBeVisible();
+		expect(await (await visitor.request.get(brandPath)).text()).not.toContain(checked);
+
+		// Restored, it is back at the same address.
+		await checkRow(admin)
+			.getByRole('button', { name: `Restore ${checked}` })
+			.click();
+		await expect(
+			checkRow(admin).getByRole('button', { name: `Take down ${checked}` })
+		).toBeFocused();
+		await expect(history).toContainText(`Morgan Reyes restored ${checked}`);
+		await visitor.goto(link);
+		await expect(shown(visitor.locator('iframe'))).toBeVisible();
+	} finally {
+		await restoreCheck(admin);
+		await setVisibility(designer, 'Subscribers only');
+		for (const page of [designer, admin, visitor]) await page.context().close();
+	}
+});
 
 /** WCAG 2.2 AA rules axe can check. The promotion inside the frame is the publisher's own. */
 const axe = (page: Page) =>
