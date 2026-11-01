@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { api } from '@/convex/_generated/api';
 import { emailCount } from '@/lib/brands';
-import { FollowButton, SignUpPrompt, useFollowOnReturn } from './follow-button';
+import { FollowButton, SignUpPrompt, useFollowOnReturn, useSignedIn } from './follow-button';
 
 const all = 'All';
 
@@ -31,12 +31,13 @@ type Listed = ReturnType<typeof usePreloadedQuery<typeof api.brands.list>>['bran
 
 export function BrandsDirectory({
 	preloaded,
-	signedIn
+	signedIn: signedInOnServer
 }: {
 	preloaded: Preloaded<typeof api.brands.list>;
 	signedIn: boolean;
 }) {
 	const { brands, categories } = usePreloadedQuery(preloaded);
+	const signedIn = useSignedIn(signedInOnServer);
 	const [query, setQuery] = useState('');
 	const [category, setCategory] = useState(all);
 	const [confirming, setConfirming] = useState<Confirming | null>(null);

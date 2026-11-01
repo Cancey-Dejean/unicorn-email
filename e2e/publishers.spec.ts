@@ -83,6 +83,38 @@ test('following in Brands states the consent and moves the publisher to Subscrip
 	await expect(page.getByRole('switch', { name: 'Follow Lumen Running' })).toHaveCount(0);
 });
 
+test('a signed-in person gets Follow even when the server’s render says signed out', async ({
+	page,
+	playwright
+}) => {
+	await signIn(page);
+	// CI once saw Clerk's middleware answer one such request as signed out, with valid cookies.
+	const noCookies = await playwright.request.newContext();
+	await page.route(
+		(url) => url.pathname === '/brands' && url.searchParams.has('_rsc'),
+		async (route) => {
+			const { cookie: _, ...headers } = route.request().headers();
+			await route.fulfill({ response: await noCookies.fetch(route.request(), { headers }) });
+		}
+	);
+	const answered = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === '/brands' &&
+			response.headers()['x-clerk-auth-status'] === 'signed-out'
+	);
+	await page.goto('/inbox');
+	await page.getByRole('link', { name: 'Brands' }).click();
+	await answered;
+
+	await page.getByRole('searchbox', { name: 'Search brands' }).fill('lumen');
+	await page.getByRole('button', { name: 'Follow Lumen Running' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Follow Lumen Running?' });
+	await expect(dialog).toContainText('We record when you followed.');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	await noCookies.dispose();
+});
+
 test('search in Brands finds brands by name, description or category', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/brands');

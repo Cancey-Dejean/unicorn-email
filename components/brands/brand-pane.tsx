@@ -22,7 +22,7 @@ import {
 import type { api } from '@/convex/_generated/api';
 import { emailPath, followersNote, formatSent } from '@/lib/brands';
 import { cn } from '@/lib/utils';
-import { FollowButton, SignUpPrompt, useFollowOnReturn } from './follow-button';
+import { FollowButton, SignUpPrompt, useFollowOnReturn, useSignedIn } from './follow-button';
 
 type BrandPage = NonNullable<ReturnType<typeof usePreloadedQuery<typeof api.brands.brand>>>;
 
@@ -111,8 +111,15 @@ export function BrandPane({
 	);
 }
 
-function BrandDetails({ page, signedIn }: { page: BrandPage; signedIn: boolean }) {
+function BrandDetails({
+	page,
+	signedIn: signedInOnServer
+}: {
+	page: BrandPage;
+	signedIn: boolean;
+}) {
 	const { brand, following } = page;
+	const signedIn = useSignedIn(signedInOnServer);
 	const [confirming, setConfirming] = useState<Confirming | null>(null);
 	const [signingUp, setSigningUp] = useState(false);
 	const candidates = useMemo(() => [{ brand, following }], [brand, following]);
