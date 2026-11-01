@@ -83,7 +83,9 @@ test('closing the pane keeps the folder and returns focus to the row', async ({ 
 	await row(page, 'Studio seconds sale opens Friday').click();
 	await expect(page).toHaveURL(/\/inbox\/[^/?]+\?folder=archive$/);
 	// The address changes first; Escape does nothing until the pane has opened.
-	await expect(page.getByRole('dialog', { name: 'Studio seconds sale opens Friday' })).toBeVisible();
+	await expect(
+		page.getByRole('dialog', { name: 'Studio seconds sale opens Friday' })
+	).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page).toHaveURL('/inbox?folder=archive');
 	await expect(page.getByRole('tab', { name: /Archive/, selected: true })).toBeVisible();
