@@ -3,6 +3,7 @@
 // Follow on the public brand pages (design 12): Follow or Following once signed in, through the
 // consent dialog (04); Sign up to follow for a visitor, which asks them to make an account and
 // brings them back to this page with the consent dialog open, so they still agree to follow.
+import { useAuth } from '@clerk/nextjs';
 import { CheckIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -22,6 +23,16 @@ import { authHref } from '@/lib/auth-links';
 
 /** The query parameter that asks a page to offer following a brand, by slug. */
 export const followParam = 'follow';
+
+/**
+ * Whether to offer Follow or Sign up to follow. The browser's session wins once Clerk has loaded:
+ * the server can render a signed-in person as signed out (seen in CI on a client navigation), and
+ * they'd be asked to make an account they already have. Until then, what the server rendered.
+ */
+export function useSignedIn(onServer: boolean) {
+	const { isLoaded, isSignedIn } = useAuth();
+	return isLoaded ? isSignedIn : onServer;
+}
 
 export function FollowButton({
 	name,
