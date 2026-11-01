@@ -397,5 +397,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [Cloudflare — delete user](https://mobbin.com/screens/b84e5130-6386-4d7a-98c9-7bd738bc6456) — action required at the top, saying what must be resolved first
      - Mobbin: [Hume AI — manage account](https://mobbin.com/screens/61210660-ab2a-4e4f-950f-654580852d72) — settings as cards, Delete account in the last
      - Mobbin: [Dribbble — data export](https://mobbin.com/screens/ae21fb54-cd71-48f1-993e-729f93287cb4) — a sentence on what the download holds, right above its button
-- **Pick:** awaiting the owner.
-- **Reason:**
+- **Pick:** Option 1.
+- **Reason:** Owner's choice on 2026-11-01. It was the recommendation: the shortest of the three, and the only one needing no new way of working, since Account is a plain page in the shell.
+- **What this settles:**
+  - **Account in the user menu** opens a page in the sidebar shell: who you are, then Download your data and Delete your account as two rows, each ending in its action.
+  - **Download** is a JSON file straight away, with nothing sent by email.
+  - **Delete** asks in a dialog that says what goes and what stays without your name, with DELETE to type.
+  - **The only owner of a publisher can't delete**: the dialog says so and sends them to the admins. Other people's records stay, without the name; those are consent records, reports (without the note) and published promotions.

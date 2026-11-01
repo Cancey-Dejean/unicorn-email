@@ -1,0 +1,252 @@
+import { ConvexError, v } from 'convex/values';
+import { internal } from './_generated/api';
+import type { Doc, Id } from './_generated/dataModel';
+import {
+	internalMutation,
+	mutation,
+	query,
+	type MutationCtx,
+	type QueryCtx
+} from './_generated/server';
+import { requireUser } from './lib/auth';
+import { rateLimits, type RateLimitedAction } from './lib/rateLimits';
+
+// Account (issue 57): downloading your data and deleting your account. Deleting removes what is
+// about the person and keeps the `users` row, with nothing in it, because records other people
+// rely on point at it: revoked consent, reports without their note, audit events, and promotions
+// and revisions they published.
+
+/** Deliveries erased in one transaction. */
+const eraseBatch = 200;
+
+/** The publishers the user is the only owner of, whose promotions and followers depend on them. */
+async function soleOwnerOf(ctx: QueryCtx, userId: Id<'users'>) {
+	const memberships = await ctx.db
+		.query('publisherMemberships')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.collect();
+	const names: string[] = [];
+	for (const membership of memberships) {
+		if (membership.role !== 'owner') continue;
+		const members = await ctx.db
+			.query('publisherMemberships')
+			.withIndex('by_publisher_user', (q) => q.eq('publisherId', membership.publisherId))
+			.collect();
+		if (members.some((m) => m.role === 'owner' && m.userId !== userId)) continue;
+		const publisher = await ctx.db.get(membership.publisherId);
+		if (publisher) names.push(publisher.name);
+	}
+	return names.sort((a, b) => a.localeCompare(b));
+}
+
+/** The publishers standing in the way of deleting the caller's account. */
+export const deleteBlockers = query({
+	args: {},
+	returns: v.array(v.string()),
+	handler: async (ctx) => {
+		const user = await requireUser(ctx);
+		return await soleOwnerOf(ctx, user._id);
+	}
+});
+
+/**
+ * Everything held about the caller, for them to download: their profile, who they follow and the
+ * consent behind it, what they received and did with it, their reports and their memberships.
+ * Promotions' content isn't theirs, so a delivery names it rather than copying it.
+ */
+export const exportData = query({
+	args: {},
+	returns: v.object({
+		exportedAt: v.number(),
+		profile: v.object({ name: v.optional(v.string()), email: v.optional(v.string()) }),
+		follows: v.array(
+			v.object({
+				publisher: v.string(),
+				consentedAt: v.number(),
+				source: v.string(),
+				revokedAt: v.optional(v.number())
+			})
+		),
+		inbox: v.array(
+			v.object({
+				publisher: v.string(),
+				title: v.string(),
+				receivedAt: v.number(),
+				read: v.boolean(),
+				favorite: v.boolean(),
+				archived: v.boolean(),
+				hidden: v.boolean()
+			})
+		),
+		reports: v.array(
+			v.object({
+				title: v.string(),
+				reason: v.string(),
+				note: v.optional(v.string()),
+				reportedAt: v.number()
+			})
+		),
+		publishers: v.array(v.object({ publisher: v.string(), role: v.string() }))
+	}),
+	handler: async (ctx) => {
+		const user = await requireUser(ctx);
+		const [subscriptions, deliveries, reports, memberships] = await Promise.all([
+			ctx.db
+				.query('subscriptions')
+				.withIndex('by_subscriber_publisher', (q) => q.eq('subscriberId', user._id))
+				.collect(),
+			ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', user._id))
+				.order('desc')
+				.collect(),
+			ctx.db
+				.query('promotionReports')
+				.withIndex('by_reporter', (q) => q.eq('reporterId', user._id))
+				.collect(),
+			ctx.db
+				.query('publisherMemberships')
+				.withIndex('by_user', (q) => q.eq('userId', user._id))
+				.collect()
+		]);
+		const nameOf = async (publisherId: Id<'publishers'>) =>
+			(await ctx.db.get(publisherId))?.name ?? 'A publisher';
+		return {
+			exportedAt: Date.now(),
+			profile: { name: user.name, email: user.email },
+			follows: await Promise.all(
+				subscriptions.map(async (s) => ({
+					publisher: await nameOf(s.publisherId),
+					consentedAt: s.consentedAt,
+					source: s.source,
+					revokedAt: s.revokedAt
+				}))
+			),
+			inbox: deliveries.map((d) => ({
+				publisher: d.publisherName,
+				title: d.title,
+				receivedAt: d.receivedAt,
+				read: d.read,
+				favorite: d.favorite,
+				archived: d.archived,
+				hidden: d.hidden
+			})),
+			reports: await Promise.all(
+				reports.map(async (r) => ({
+					title: (await ctx.db.get(r.revisionId))?.title ?? 'A promotion',
+					reason: r.reason,
+					note: r.note,
+					reportedAt: r._creationTime
+				}))
+			),
+			publishers: await Promise.all(
+				memberships.map(async (m) => ({
+					publisher: await nameOf(m.publisherId),
+					role: m.role
+				}))
+			)
+		};
+	}
+});
+
+/** Removes what is about the user, in one transaction apart from their deliveries. */
+async function erase(ctx: MutationCtx, user: Doc<'users'>) {
+	const now = Date.now();
+	const active = await ctx.db
+		.query('subscriptions')
+		.withIndex('by_subscriber_revoked', (q) =>
+			q.eq('subscriberId', user._id).eq('revokedAt', undefined)
+		)
+		.collect();
+	for (const subscription of active) await ctx.db.patch(subscription._id, { revokedAt: now });
+
+	const reports = await ctx.db
+		.query('promotionReports')
+		.withIndex('by_reporter', (q) => q.eq('reporterId', user._id))
+		.collect();
+	for (const report of reports) {
+		if (report.note !== undefined) await ctx.db.patch(report._id, { note: undefined });
+	}
+
+	const memberships = await ctx.db
+		.query('publisherMemberships')
+		.withIndex('by_user', (q) => q.eq('userId', user._id))
+		.collect();
+	for (const membership of memberships) await ctx.db.delete(membership._id);
+	const roles = await ctx.db
+		.query('platformRoles')
+		.withIndex('by_user', (q) => q.eq('userId', user._id))
+		.collect();
+	for (const role of roles) await ctx.db.delete(role._id);
+
+	for (const action of Object.keys(rateLimits) as RateLimitedAction[]) {
+		const limit = await ctx.db
+			.query('rateLimits')
+			.withIndex('by_key', (q) => q.eq('key', `${action}:${user._id}`))
+			.unique();
+		if (limit) await ctx.db.delete(limit._id);
+	}
+
+	// The Clerk IDs go too, so nothing links this row to the person, and signing in again with the
+	// same Clerk user would start a new, empty account.
+	await ctx.db.patch(user._id, {
+		tokenIdentifier: `deleted|${user._id}`,
+		clerkId: `deleted|${user._id}`,
+		email: undefined,
+		name: undefined,
+		imageUrl: undefined,
+		deletedAt: now
+	});
+	await ctx.scheduler.runAfter(0, internal.account.eraseDeliveries, { subscriberId: user._id });
+}
+
+/**
+ * Deletes the caller's account from the app; the client then deletes the Clerk user. Refused with
+ * `ONLY_OWNER`, naming the publishers, while they are the only owner of any.
+ */
+export const deleteMine = mutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const user = await requireUser(ctx);
+		const publishers = await soleOwnerOf(ctx, user._id);
+		if (publishers.length) throw new ConvexError({ code: 'ONLY_OWNER', publishers });
+		await erase(ctx, user);
+		return null;
+	}
+});
+
+/**
+ * A Clerk user is gone (`user.deleted`). Usually they deleted from Account and there is nothing
+ * left to do. Deleted in Clerk's dashboard, they can't be refused, so a publisher they alone own
+ * is left for an admin.
+ */
+export const eraseDeletedClerkUser = internalMutation({
+	args: { clerkId: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { clerkId }) => {
+		const user = await ctx.db
+			.query('users')
+			.withIndex('by_clerk_id', (q) => q.eq('clerkId', clerkId))
+			.unique();
+		if (user) await erase(ctx, user);
+		return null;
+	}
+});
+
+/** Deletes a deleted account's inbox, a batch at a time. */
+export const eraseDeliveries = internalMutation({
+	args: { subscriberId: v.id('users') },
+	returns: v.null(),
+	handler: async (ctx, { subscriberId }) => {
+		const deliveries = await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', subscriberId))
+			.take(eraseBatch);
+		for (const delivery of deliveries) await ctx.db.delete(delivery._id);
+		if (deliveries.length === eraseBatch) {
+			await ctx.scheduler.runAfter(0, internal.account.eraseDeliveries, { subscriberId });
+		}
+		return null;
+	}
+});

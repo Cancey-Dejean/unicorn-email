@@ -12,7 +12,7 @@ const port = 5180;
 /**
  * Smoke tests (issue 35). `signed-out` needs only the app. `personas`, `inbox` (issue 38),
  * `publishers` (issue 135), `studio` (issues 42 and 140), `core-flow` (issue 52), `admin`
- * (issue 53) and `public-pages` (issue 168) sign in as the people `vp run seed` creates, so
+ * (issue 53), `public-pages` (issue 168) and `account` (issue 57) sign in as the people `vp run seed` creates, so
  * they need real Clerk development keys and a seeded Convex deployment.
  */
 export default defineConfig({
@@ -60,6 +60,12 @@ export default defineConfig({
 		{
 			name: 'public-pages',
 			testMatch: 'public-pages.spec.ts',
+			dependencies: ['clerk-setup'],
+			use: devices['Desktop Chrome']
+		},
+		{
+			name: 'account',
+			testMatch: 'account.spec.ts',
 			dependencies: ['clerk-setup'],
 			use: devices['Desktop Chrome']
 		},

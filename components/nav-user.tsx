@@ -17,9 +17,11 @@ import {
 	useSidebar
 } from '@/components/ui/sidebar';
 import { EllipsisVerticalIcon, CircleUserRoundIcon, BellIcon, LogOutIcon } from 'lucide-react';
+import Link from 'next/link';
 
 export function NavUser({
 	user,
+	accountHref,
 	onLogOut
 }: {
 	user: {
@@ -27,6 +29,8 @@ export function NavUser({
 		email: string;
 		avatar: string;
 	};
+	/** Where Account goes. Without it the item does nothing, as in the design mocks. */
+	accountHref?: string;
 	onLogOut?: () => void;
 }) {
 	const { isMobile } = useSidebar();
@@ -76,7 +80,7 @@ export function NavUser({
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator />
 						<DropdownMenuGroup>
-							<DropdownMenuItem>
+							<DropdownMenuItem render={accountHref ? <Link href={accountHref} /> : undefined}>
 								<CircleUserRoundIcon />
 								Account
 							</DropdownMenuItem>

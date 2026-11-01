@@ -149,14 +149,25 @@ describe('Clerk webhook', () => {
 		expect(await users()).toEqual([]);
 	});
 
-	test('ignores user.deleted', async () => {
+	test('user.deleted erases the person and keeps the empty row', async () => {
 		const { users, post } = setup();
 
 		await post(webhook('user.created', clerkUser()));
 		const response = await post(webhook('user.deleted', clerkUser()));
 
 		expect(response.status).toBe(200);
-		expect(await users()).toHaveLength(1);
+		const [user, ...others] = await users();
+		expect(others).toEqual([]);
+		expect(user.clerkId).toMatch(/^deleted\|/);
+		expect(user.email).toBeUndefined();
+		expect(user.name).toBeUndefined();
+	});
+
+	test('user.deleted for someone unknown changes nothing', async () => {
+		const { users, post } = setup();
+		const response = await post(webhook('user.deleted', clerkUser()));
+		expect(response.status).toBe(200);
+		expect(await users()).toEqual([]);
 	});
 });
 

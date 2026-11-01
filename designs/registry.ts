@@ -1128,12 +1128,13 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The Account item in the user menu: downloading your data, deleting your account, and what an only owner of a publisher sees instead.',
 		persona: 'shared',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 57,
 		options: [
 			{
 				slug: 'option-1',
 				title: 'One Account page',
+				chosen: true,
 				summary:
 					'A short page in the sidebar shell with two plain rows, each ending in its action. Delete asks in a dialog, with DELETE to type.',
 				mobbin: [
