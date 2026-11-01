@@ -66,7 +66,7 @@ We keep records other people rely on, without your name: that a consent was give
 
 ## How long we keep data
 
-We keep your data while you have an account, and remove it as above when you delete it. Images uploaded but never used in the studio are deleted after a day. [Any limits for inactive accounts, and for what's kept after deletion.]
+We keep your data while you have an account, and remove it as above when you delete it. Image uploads that are never finished are deleted after a day. [Any limits for inactive accounts, and for what's kept after deletion.]
 
 ## Security
 
