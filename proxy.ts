@@ -2,7 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import { accessFor, landingPath } from '@/lib/access';
 
-// The private areas: the subscriber's inbox and Subscriptions, the studio and admin. Brands
+// The private areas: the subscriber's inbox, Subscriptions and Account, the studio and admin. Brands
 // (`/brands`) is open to everyone, and `/discover` redirects there (`next.config.ts`).
 // Signed-out requests go to sign-in and come back afterwards; which persona may open which area
 // is checked by each route group's layout (`AppShell`), and again by every Convex function
@@ -10,6 +10,7 @@ import { accessFor, landingPath } from '@/lib/access';
 const isPrivate = createRouteMatcher([
 	'/inbox(.*)',
 	'/subscriptions(.*)',
+	'/account',
 	'/studio(.*)',
 	'/admin(.*)'
 ]);

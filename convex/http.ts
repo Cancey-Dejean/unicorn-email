@@ -7,11 +7,10 @@ const http = httpRouter();
 
 /**
  * Clerk's user webhook (issue 32). In the Clerk dashboard, point an endpoint at
- * `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribe it to `user.created` and
- * `user.updated`, and set its signing secret on the deployment as `CLERK_WEBHOOK_SECRET`.
- *
- * `user.deleted` is acknowledged and ignored: a deleted Clerk user can't get a token, and the
- * row stays because audit events and publishers point at it.
+ * `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribe it to `user.created`,
+ * `user.updated` and `user.deleted`, and set its signing secret on the deployment as
+ * `CLERK_WEBHOOK_SECRET`. `user.deleted` erases the person's data, as deleting from Account does
+ * (issue 57), for a user deleted in Clerk itself.
  */
 http.route({
 	path: '/clerk-users-webhook',
@@ -29,6 +28,9 @@ http.route({
 				clerkId: event.data.id,
 				...profileFromClerk(event.data)
 			});
+		}
+		if (event.type === 'user.deleted') {
+			await ctx.runMutation(internal.account.eraseDeletedClerkUser, { clerkId: event.data.id });
 		}
 		return new Response(null, { status: 200 });
 	})
