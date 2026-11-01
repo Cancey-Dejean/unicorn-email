@@ -378,3 +378,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Signed out, the sidebar holds only Brands**, with Sign in and Sign up at its foot. Sign up to follow asks them to make an account and brings them back following.
   - **Studio:** the publish panel (08) gains "Who can see it?" as two radio choices, Subscribers only (the default) and Public, before confirm, and the confirm line says when it will also show on the brand page. The promotions list (06) gains a "Who can see it" column; its menu makes a promotion public, asking first, or subscribers only again.
 - **Changes to chosen designs:** 08 and 06 as above, shown in option 1's studio screen and picked with it.
+
+### 13 — Account and your data
+
+- **Date:** 2026-11-01
+- **Issue:** #57. All three options share the wording and a mock download (`designs/13-account-data/parts/`). A control at the bottom right switches between a reader and the only owner of a publisher (`?as=subscriber|owner`). It is for review only.
+- **Options:**
+  1. [`designs/13-account-data/option-1.tsx`](../../designs/13-account-data/option-1.tsx) — One Account page: two plain rows, each ending in its action; Delete asks in a dialog, with DELETE to type.
+     - Mobbin: [Grok — your data](https://mobbin.com/screens/f8336774-2fae-41e1-a33f-3d952433b1fc) — plain rows, a title and a line on the left and one button on the right
+     - Mobbin: [Greptile — delete account](https://mobbin.com/screens/9ff8bdbd-7405-45cc-967c-be2ebe409d19) — a small dialog that asks for DELETE before the button works
+     - Mobbin: [Twenty — data deletion](https://mobbin.com/screens/8d785b0e-e683-4b58-b5ed-cbe0ceac1d14) — the dialog naming exactly what will go
+  2. [`designs/13-account-data/option-2.tsx`](../../designs/13-account-data/option-2.tsx) — A dialog over the inbox: no new page; Download lists what the file holds, and Delete replaces the dialog's content.
+     - Mobbin: [Claude — export data](https://mobbin.com/screens/bbabc6b5-8534-45d8-bdca-a19c9aa6863c) — the export dialog listing what the file will include
+     - Mobbin: [Sana — account settings](https://mobbin.com/screens/ccf9c61e-23ab-4baf-87f2-d71d148e8dc4) — settings in a dialog over the app, export and delete as separate blocks
+     - Mobbin: [StackAI — delete my account](https://mobbin.com/screens/70497520-f973-4cc8-904d-2e84d47b36f8) — typing a phrase before the red button works
+  3. [`designs/13-account-data/option-3.tsx`](../../designs/13-account-data/option-3.tsx) — Deleting gets its own page: Account is two cards; Delete leads to a calm page with what to expect, a nudge to download first, and a box to tick.
+     - Mobbin: [The New York Times — delete your account](https://mobbin.com/screens/52105797-62bf-4d3b-8a65-a2266dabae4a) — a full page, What to expect, and a checkbox instead of a word to type
+     - Mobbin: [Cloudflare — delete user](https://mobbin.com/screens/b84e5130-6386-4d7a-98c9-7bd738bc6456) — action required at the top, saying what must be resolved first
+     - Mobbin: [Hume AI — manage account](https://mobbin.com/screens/61210660-ab2a-4e4f-950f-654580852d72) — settings as cards, Delete account in the last
+     - Mobbin: [Dribbble — data export](https://mobbin.com/screens/ae21fb54-cd71-48f1-993e-729f93287cb4) — a sentence on what the download holds, right above its button
+- **Pick:** Option 1.
+- **Reason:** Owner's choice on 2026-11-01. It was the recommendation: the shortest of the three, and the only one needing no new way of working, since Account is a plain page in the shell.
+- **What this settles:**
+  - **Account in the user menu** opens a page in the sidebar shell: who you are, then Download your data and Delete your account as two rows, each ending in its action.
+  - **Download** is a JSON file straight away, with nothing sent by email.
+  - **Delete** asks in a dialog that says what goes and what stays without your name, with DELETE to type.
+  - **The only owner of a publisher can't delete**: the dialog says so and sends them to the admins. Other people's records stay, without the name; those are consent records, reports (without the note) and published promotions.

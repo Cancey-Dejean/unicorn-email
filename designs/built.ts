@@ -42,7 +42,10 @@ export const builtDesigns = [
 	'12-public-brands/option-1',
 	'12-public-brands/option-2',
 	'12-public-brands/option-3',
-	'12-public-brands/chosen'
+	'12-public-brands/chosen',
+	'13-account-data/option-1',
+	'13-account-data/option-2',
+	'13-account-data/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

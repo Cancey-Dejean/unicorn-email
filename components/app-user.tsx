@@ -11,6 +11,7 @@ export function AppUser() {
 	return (
 		<NavUser
 			user={{ name: user?.fullName || email, email, avatar: user?.imageUrl ?? '' }}
+			accountHref="/account"
 			onLogOut={() => void signOut({ redirectUrl: '/' })}
 		/>
 	);
