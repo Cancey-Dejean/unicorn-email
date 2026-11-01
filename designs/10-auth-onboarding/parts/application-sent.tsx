@@ -16,8 +16,8 @@ export function ApplicationSent({ flow }: { flow: AuthFlow }) {
 					Application sent
 				</h1>
 				<p className="text-muted-foreground">
-					We review {flow.name.trim() || 'your application'} within two working days and tell you
-					here and by email. Until then your inbox is ready to use.
+					We review {flow.name.trim() || 'your application'} and tell you here and by email. Until
+					then your inbox is ready to use.
 				</p>
 			</div>
 			<Button className="justify-self-start">Go to my inbox</Button>

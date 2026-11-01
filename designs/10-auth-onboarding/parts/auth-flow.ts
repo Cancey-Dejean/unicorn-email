@@ -31,7 +31,7 @@ export const cadences = ['Weekly', 'A few times a month', 'Monthly', 'Occasional
 /** What happens after applying. Shared so every option promises the same thing. */
 export const reviewSteps = [
 	'You send a short application.',
-	'We review it, usually within two working days.',
+	'We review it.',
 	'Once approved, the studio opens and you can publish.'
 ];
 

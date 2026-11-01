@@ -313,7 +313,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
   - **Application sent** says what happens next and offers the inbox in the meantime.
-- **To confirm before launch:** the "two working days" review time is a placeholder.
+- **Review time removed on 2026-11-01 (#101):** the owner chose to promise no figure, so the screens no longer say "two working days".
 - **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
 
 ### 11 — Studio: assets
