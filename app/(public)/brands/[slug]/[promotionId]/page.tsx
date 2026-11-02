@@ -1,6 +1,7 @@
 import { fetchQuery } from 'convex/nextjs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { PublicEmail } from '@/components/brands/public-email';
 import { api } from '@/convex/_generated/api';
@@ -8,6 +9,8 @@ import { api } from '@/convex/_generated/api';
 export async function generateMetadata({
 	params
 }: PageProps<'/brands/[slug]/[promotionId]'>): Promise<Metadata> {
+	// Convex's client calls `Math.random()` when created, so it has to wait for the request.
+	await connection();
 	const found = await fetchQuery(api.brands.promotion, await params);
 	if (found === null) return { title: 'Not found · Email Mark' };
 	return {
@@ -28,6 +31,7 @@ export default function BrandEmailPage({ params }: PageProps<'/brands/[slug]/[pr
 }
 
 async function BrandEmail({ params }: Pick<PageProps<'/brands/[slug]/[promotionId]'>, 'params'>) {
+	await connection();
 	const found = await fetchQuery(api.brands.promotion, await params);
 	if (found === null) notFound();
 	return <PublicEmail {...found} />;

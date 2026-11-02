@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { preloadQuery } from 'convex/nextjs';
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { BrandsDirectory } from '@/components/brands/brands-directory';
 import { SiteHeader } from '@/components/site-header';
@@ -37,6 +38,8 @@ export default function BrandsPage() {
  * token lets `brands.list` say which brands they follow.
  */
 async function Directory() {
+	// Convex's client calls `Math.random()` when created, so it has to wait for the request.
+	await connection();
 	const { userId, getToken } = await auth();
 	const token = userId ? ((await getToken({ template: 'convex' })) ?? undefined) : undefined;
 	const preloaded = await preloadQuery(api.brands.list, {}, { token });
