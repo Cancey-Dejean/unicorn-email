@@ -1,0 +1,264 @@
+// The privacy policy (issue 193), written from what the code does. It is the one copy: a change to
+// what the app holds or who sees it changes this too. A blank is a detail still to fill in, and
+// docs/privacy-policy.md lists what must be settled before this is in force.
+
+function Blank({ children }: { children: React.ReactNode }) {
+	return <mark className="rounded-sm bg-muted px-1 text-foreground">[{children}]</mark>;
+}
+
+export const lastUpdated = <Blank>date</Blank>;
+
+const holdings = [
+	[
+		'Your account: name, email address and picture, and your sign-in details, handled by Clerk',
+		'To sign you in',
+		'Providing the service'
+	],
+	[
+		'Who you follow: when you agreed, where in the app, and when you stopped',
+		'To deliver only what you agreed to, and to show that you agreed',
+		'Consent'
+	],
+	[
+		'Your inbox: what you received, and what you read, favorited, archived or hid',
+		'To run your inbox',
+		'Providing the service'
+	],
+	[
+		'Reports you make: the reason and any note',
+		'To review promotions that may break the rules',
+		'Legitimate interests'
+	],
+	[
+		'If you apply to publish: your publisher’s name, category, website and what you’ll publish',
+		'To review your application',
+		'Providing the service'
+	],
+	[
+		'If you publish: your publisher’s details, your role, your templates, images and promotions, and who changed them',
+		'To run the studio and show who did what',
+		'Providing the service'
+	],
+	[
+		'Counts of recent actions, such as follows and uploads',
+		'To limit abuse',
+		'Legitimate interests'
+	]
+];
+
+export const sections: { id: string; title: string; body: React.ReactNode }[] = [
+	{
+		id: 'who-we-are',
+		title: 'Who we are',
+		body: (
+			<>
+				<p>
+					Email Mark is run by <Blank>legal name</Blank>, <Blank>address</Blank>. Contact us about
+					privacy at <Blank>email</Blank>. <Blank>EU or UK representative, if needed</Blank>
+				</p>
+				<p>
+					Email Mark lets people follow brands and receive their promotions in an inbox inside the
+					app. It doesn’t use your email inbox, and you can’t send mail through it.
+				</p>
+			</>
+		)
+	},
+	{
+		id: 'what-we-hold',
+		title: 'What we hold, and why',
+		body: (
+			<>
+				<div className="overflow-x-auto">
+					<table className="w-full min-w-lg text-left">
+						<thead>
+							<tr className="border-b text-foreground">
+								<th className="py-2 pr-4 font-medium">What</th>
+								<th className="py-2 pr-4 font-medium">Why</th>
+								<th className="py-2 font-medium">
+									Our basis <Blank>confirm</Blank>
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{holdings.map(([what, why, basis]) => (
+								<tr key={what} className="border-b align-top">
+									<td className="py-2 pr-4">{what}</td>
+									<td className="py-2 pr-4">{why}</td>
+									<td className="py-2">{basis}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<p>We don’t sell your data, show advertising or use advertising trackers.</p>
+			</>
+		)
+	},
+	{
+		id: 'who-can-see-it',
+		title: 'Who can see it',
+		body: (
+			<>
+				<ul className="list-disc space-y-1 pl-5">
+					<li>
+						<strong className="font-medium text-foreground">Publishers</strong> see totals, such as
+						how many people follow them or received a promotion. They don’t see who you are, what
+						you read, or who reported them.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Email Mark’s admins</strong> can see
+						publishers’ details, promotions and reports. Reports are shown to them as counts and
+						reasons, without who reported.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Anyone</strong> can read a promotion its
+						publisher made public on their brand page, with no account. That page doesn’t show who
+						follows the brand.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Publisher members</strong> can see each
+						other’s names on the work they changed.
+					</li>
+				</ul>
+				<p>
+					<strong className="font-medium text-foreground">Images in promotions</strong> come from
+					Email Mark, so opening one tells no other site that you did. If you click a link in a
+					promotion, you go to that site, and its own privacy policy applies.
+				</p>
+			</>
+		)
+	},
+	{
+		id: 'services',
+		title: 'Services we use',
+		body: (
+			<>
+				<ul className="list-disc space-y-1 pl-5">
+					<li>
+						<strong className="font-medium text-foreground">Clerk</strong> for accounts and sign-in.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Convex</strong> for the database and
+						stored images.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Vercel</strong> for hosting the app.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Sentry</strong> for error reports: what
+						went wrong, the address of the page and the type of browser, without your name or email
+						address.
+					</li>
+				</ul>
+				<p>
+					<Blank>Their locations, and the safeguards for transfers outside your country</Blank>
+				</p>
+			</>
+		)
+	},
+	{
+		id: 'cookies',
+		title: 'Cookies',
+		body: (
+			<p>
+				We use the cookies Clerk needs to keep you signed in. We don’t use advertising or analytics
+				cookies. <Blank>Confirm on the live site that Sentry sets no cookies</Blank>
+			</p>
+		)
+	},
+	{
+		id: 'emails',
+		title: 'Emails',
+		body: (
+			<p>
+				Promotions are delivered only inside the app. Nothing a publisher sends goes to your email
+				address. Your email address is used for your account, such as signing in. We don’t email the
+				outcome of a publisher application; it shows in your account.
+			</p>
+		)
+	},
+	{
+		id: 'your-rights',
+		title: 'Your choices and rights',
+		body: (
+			<ul className="list-disc space-y-1 pl-5">
+				<li>
+					<strong className="font-medium text-foreground">Unfollow</strong> at any time. New
+					promotions stop straight away. What you already received stays until you archive or hide
+					it.
+				</li>
+				<li>
+					<strong className="font-medium text-foreground">Download your data</strong> from Account:
+					a file with your profile, who you follow, your inbox and your reports.
+				</li>
+				<li>
+					<strong className="font-medium text-foreground">Delete your account</strong> from Account.
+					If you are the only owner of a publisher, ask us to close it or give it a new owner first.
+				</li>
+				<li>
+					<Blank>
+						Other rights where you live, such as correcting your data or complaining to a regulator,
+						and how to use them
+					</Blank>
+				</li>
+			</ul>
+		)
+	},
+	{
+		id: 'deleting',
+		title: 'What happens when you delete your account',
+		body: (
+			<>
+				<p>
+					We remove your name, email address, picture and sign-in, your inbox, your memberships, any
+					application still waiting, and the notes on your reports. Your follows end.
+				</p>
+				<p>
+					We keep records other people rely on, without your name: that a consent was given or
+					revoked, reports you made, and promotions you published.
+				</p>
+				<p>Copies in our backups are gone within 7 days.</p>
+			</>
+		)
+	},
+	{
+		id: 'keeping',
+		title: 'How long we keep data',
+		body: (
+			<p>
+				We keep your data while you have an account, and remove it as above when you delete it.
+				Image uploads that are never finished are deleted after a day.{' '}
+				<Blank>Any limits for inactive accounts, and for what’s kept after deletion</Blank>
+			</p>
+		)
+	},
+	{
+		id: 'security',
+		title: 'Security',
+		body: (
+			<p>
+				Promotions are sanitized and shown in a sandbox that can’t run scripts or reach your
+				account.
+			</p>
+		)
+	},
+	{
+		id: 'children',
+		title: 'Children',
+		body: (
+			<p>
+				<Blank>Minimum age, and what we do if we learn a child has an account</Blank>
+			</p>
+		)
+	},
+	{
+		id: 'changes',
+		title: 'Changes',
+		body: (
+			<p>
+				We’ll change the date above when this policy changes, and{' '}
+				<Blank>how we’ll tell people about big changes</Blank>.
+			</p>
+		)
+	}
+];

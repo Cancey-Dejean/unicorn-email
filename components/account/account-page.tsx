@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PrivacyLink } from '@/components/privacy/privacy-link';
 import { Separator } from '@/components/ui/separator';
 import { api } from '@/convex/_generated/api';
 
@@ -109,6 +110,10 @@ export function AccountPage() {
 					Delete account
 				</Button>
 			</section>
+			<Separator />
+			<p className="text-sm text-muted-foreground">
+				How we handle your data is in our <PrivacyLink />.
+			</p>
 			<DeleteDialog open={deleting} onOpenChange={setDeleting} />
 		</div>
 	);

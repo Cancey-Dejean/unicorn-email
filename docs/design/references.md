@@ -406,3 +406,28 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Download** is a JSON file straight away, with nothing sent by email.
   - **Delete** asks in a dialog that says what goes and what stays without your name, with DELETE to type.
   - **The only owner of a publisher can't delete**: the dialog says so and sends them to the admins. Other people's records stay, without the name; those are consent records, reports (without the note) and published promotions.
+
+### 14 — Privacy policy
+
+- **Date:** 2026-11-01
+- **Issue:** #193. All three options show the same draft text (`designs/14-privacy-policy/parts/`). A control at the bottom right switches to the sign-up card.
+- **Options:**
+  1. [`designs/14-privacy-policy/option-1.tsx`](../../designs/14-privacy-policy/option-1.tsx) — One plain document: one column, a list of sections at the top, everything open; a line above Continue at sign-up.
+     - Mobbin: [Product Hunt — privacy policy](https://mobbin.com/screens/c319e421-72e6-4a45-aedd-c78bf386d44a) — the title and date, then a list of what it covers
+     - Mobbin: [Perplexity — privacy policy](https://mobbin.com/screens/b6a26aec-5adf-420b-8147-0680c9a31e47) — one narrow column of plain headings and short paragraphs
+     - Mobbin: [Dropbox Dash — sign up](https://mobbin.com/screens/1395a5fa-546e-4eae-acec-152c9866722e) — a line above the button linking the policy, with no checkbox
+  2. [`designs/14-privacy-policy/option-2.tsx`](../../designs/14-privacy-policy/option-2.tsx) — Contents beside the text: the list stays beside the text on wide screens, everything open; a line below Continue at sign-up, and a footer link.
+     - Mobbin: [Devin — document](https://mobbin.com/screens/c3936cdb-13b2-4b54-b2a2-c7ccf723dd1b) — sections down the left of a long document, the current one marked
+     - Mobbin: [The New York Times — account](https://mobbin.com/screens/15672867-8ff4-42bb-a3f4-1fdeacf78708) — a short plain list on the left, the heading and text on the right
+     - Mobbin: [Workable — sign up](https://mobbin.com/screens/d9f5a690-d4fe-48c8-b7fb-7e9ef42660d8) — a line under the form, and Privacy policy in a footer
+  3. [`designs/14-privacy-policy/option-3.tsx`](../../designs/14-privacy-policy/option-3.tsx) — The short version first: four summary cards, then sections that open one at a time; a checkbox at sign-up.
+     - Mobbin: [Uniswap — legal and privacy](https://mobbin.com/screens/9fa03c8b-bcbb-4106-8927-bea5e0440c31) — short cards saying what happens with your data
+     - Mobbin: [GetYourGuide — help](https://mobbin.com/screens/1261aff1-3d66-43d9-b3b0-46c22631b788) — plain rows that each open in place
+     - Mobbin: [Basecamp — sign up](https://mobbin.com/screens/eb9b2478-3cda-4f70-8684-32cdaadb9ef1) — a checkbox on the form, linking the policy
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-01. It was the recommendation: with 12 sections the contents list helps, all the text stays visible, and sign-up needs no extra step.
+- **What this settles:**
+  - **`/privacy`** is open to everyone, with the contents beside the text, above it on a phone.
+  - **Sign-up** has a line below Clerk's card rather than inside it, since the card is Clerk's. No checkbox.
+  - **Links:** a Privacy link below the card on the sign-in, sign-up and onboarding pages, and a line on Account.
+  - **Added in the build:** a link back to Email Mark, and a Draft notice until the policy is in force.
