@@ -1210,5 +1210,86 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '14-privacy-policy',
+		title: 'Privacy policy',
+		scope:
+			'The public privacy policy page, and how sign-up links to it. All three show the same draft text, with blanks for what the owner still has to fill in. The control at the bottom right switches to the sign-up card.',
+		persona: 'shared',
+		status: 'draft',
+		issue: 193,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One plain document',
+				summary:
+					'One reading column with a list of what is inside and every section open. Sign-up says in a line that continuing accepts it.',
+				mobbin: [
+					{
+						app: 'Product Hunt',
+						url: 'https://mobbin.com/screens/c319e421-72e6-4a45-aedd-c78bf386d44a',
+						taken: 'The title and date at the top, then a list of what the policy covers.'
+					},
+					{
+						app: 'Perplexity',
+						url: 'https://mobbin.com/screens/b6a26aec-5adf-420b-8147-0680c9a31e47',
+						taken: 'One narrow column of plain headings and short paragraphs.'
+					},
+					{
+						app: 'Dropbox Dash',
+						url: 'https://mobbin.com/screens/1395a5fa-546e-4eae-acec-152c9866722e',
+						taken: 'A line above the sign-up button, linking the policy, with no checkbox.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Contents beside the text',
+				summary:
+					'A contents list stays beside the text on a wide screen. Sign-up has the line below the button, and a quiet footer link.',
+				mobbin: [
+					{
+						app: 'Devin',
+						url: 'https://mobbin.com/screens/c3936cdb-13b2-4b54-b2a2-c7ccf723dd1b',
+						taken:
+							'A list of sections down the left of a long document, with the current one marked.'
+					},
+					{
+						app: 'The New York Times',
+						url: 'https://mobbin.com/screens/15672867-8ff4-42bb-a3f4-1fdeacf78708',
+						taken: 'A short plain list on the left, the heading and text on the right.'
+					},
+					{
+						app: 'Workable',
+						url: 'https://mobbin.com/screens/d9f5a690-d4fe-48c8-b7fb-7e9ef42660d8',
+						taken: 'A line under the sign-up form, and Privacy policy in a footer below the card.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'The short version first',
+				summary:
+					'Four plain cards with the main points, then each section opens on its own. Sign-up asks for a tick.',
+				mobbin: [
+					{
+						app: 'Uniswap',
+						url: 'https://mobbin.com/screens/9fa03c8b-bcbb-4106-8927-bea5e0440c31',
+						taken: 'Short cards, each saying in a sentence or two what happens with your data.'
+					},
+					{
+						app: 'GetYourGuide',
+						url: 'https://mobbin.com/screens/1261aff1-3d66-43d9-b3b0-46c22631b788',
+						taken: 'A list of plain rows that each open in place.'
+					},
+					{
+						app: 'Basecamp',
+						url: 'https://mobbin.com/screens/eb9b2478-3cda-4f70-8684-32cdaadb9ef1',
+						taken: 'A checkbox on the sign-up form, linking the policy.'
+					}
+				]
+			}
+		]
 	}
 ];
