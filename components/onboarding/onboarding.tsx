@@ -96,7 +96,7 @@ export function Onboarding({ start }: { start: 'persona' | 'apply' }) {
 							data-slot="card-title"
 							className="font-heading text-xl leading-normal font-medium outline-none"
 						>
-							{showing === 'persona' ? 'How will you use Email Mark?' : 'Apply to publish'}
+							{showing === 'persona' ? 'How will you use Unicorn Email?' : 'Apply to publish'}
 						</h1>
 						<CardDescription>
 							{showing === 'persona'
@@ -110,7 +110,7 @@ export function Onboarding({ start }: { start: 'persona' | 'apply' }) {
 				{showing === 'persona' ? (
 					<>
 						<fieldset
-							aria-label="How you will use Email Mark"
+							aria-label="How you will use Unicorn Email"
 							className="grid min-w-0 gap-3 sm:grid-cols-2"
 						>
 							{personas.map(({ value, title, description, icon: Icon }) => (

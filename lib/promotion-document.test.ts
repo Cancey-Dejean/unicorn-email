@@ -25,7 +25,7 @@ describe('the promotion frame trust boundary', () => {
 		expect(csp).toMatch(
 			/^default-src 'none'; style-src 'unsafe-inline'; img-src (https:\/\/\S+\/assets\/ )?data:; font-src data:; form-action 'none'$/
 		);
-		// Only images on Email Mark can load: another site would learn who opened the promotion.
+		// Only images on Unicorn Email can load: another site would learn who opened the promotion.
 		expect(csp).not.toMatch(/img-src https: /);
 		expect(doc).toContain('<base target="_blank">');
 	});

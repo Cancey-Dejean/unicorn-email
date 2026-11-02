@@ -79,7 +79,7 @@ export const emailCount = (count: number) =>
 export const emailFrameTitle = (e: PublicEmail) => `Email from ${e.brand.name}: ${e.title}`;
 
 /** The shareable address of one email, as the real app will give it. */
-export const emailUrl = (e: PublicEmail) => `emailmark.app/brands/${e.brand.slug}/${e.id}`;
+export const emailUrl = (e: PublicEmail) => `unicornemail.com/brands/${e.brand.slug}/${e.id}`;
 
 /** One line telling followers where the rest goes. */
 export const followersNote = 'Followers also get subscribers-only emails in their inbox.';

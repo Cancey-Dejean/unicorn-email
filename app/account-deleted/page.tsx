@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
-export const metadata: Metadata = { title: 'Account deleted · Email Mark' };
+export const metadata: Metadata = { title: 'Account deleted · Unicorn Email' };
 
 // Where deleting an account ends (design 13), signed out, so it is open to everyone.
 export default function AccountDeleted() {
@@ -16,7 +16,7 @@ export default function AccountDeleted() {
 					Your name, email address and inbox are gone. Thanks for reading.
 				</p>
 				<Button variant="outline" nativeButton={false} render={<Link href="/" />}>
-					Go to Email Mark
+					Go to Unicorn Email
 				</Button>
 			</div>
 		</main>

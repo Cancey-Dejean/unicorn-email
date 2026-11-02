@@ -1,8 +1,8 @@
-# Email Mark design foundations
+# Unicorn Email design foundations
 
 **Status:** Frozen at design sign-off on 2026-10-10. All ten screen groups are approved by the product owner (see `/design` and [`references.md`](references.md)). Changes from here need the owner's approval and an entry in `references.md`.
 
-Email Mark uses [shadcn/ui](https://ui.shadcn.com/) on Tailwind CSS v4 **as-is**. There are no custom color tokens, type scale or spacing scale to maintain.
+Unicorn Email uses [shadcn/ui](https://ui.shadcn.com/) on Tailwind CSS v4 **as-is**. There are no custom color tokens, type scale or spacing scale to maintain.
 
 ## What we use
 
@@ -34,7 +34,7 @@ Email Mark uses [shadcn/ui](https://ui.shadcn.com/) on Tailwind CSS v4 **as-is**
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`dashboard-01`](https://ui.shadcn.com/blocks) | The app shell: collapsible sidebar, header and inset layout. Its cards, chart and data table are the starting point for the studio dashboard and list screens. | `components/app-sidebar.tsx`, `nav-*.tsx`, `site-header.tsx`. The block's cards, chart and data table are re-added with `bunx --bun shadcn@latest add dashboard-01` when the studio screens (06) are rebuilt. |
 
-Changes made to the block for Email Mark: navigation and user data replaced with subscriber placeholders; the "Quick Create" and mail buttons removed from the sidebar (Email Mark has no compose); sidebar collapses to icons instead of off-canvas; header takes a title and action slot.
+Changes made to the block for Unicorn Email: navigation and user data replaced with subscriber placeholders; the "Quick Create" and mail buttons removed from the sidebar (Unicorn Email has no compose); sidebar collapses to icons instead of off-canvas; header takes a title and action slot.
 
 ## Chosen direction
 
@@ -113,9 +113,9 @@ Shared wording lives in these files and should move with them: `followConsent` a
 
 No design decision is open for an MVP screen. These follow-ups are tracked as issues:
 
-- [#99](https://github.com/Cancey-Dejean/email-mark/issues/99) — Storybook stories for composite components (Phase 2)
-- [#100](https://github.com/Cancey-Dejean/email-mark/issues/100) — keyboard focus when onboarding changes step (Phase 2)
-- [#101](https://github.com/Cancey-Dejean/email-mark/issues/101) — launch wording: follow consent and publisher review time (Phase 6)
-- [#102](https://github.com/Cancey-Dejean/email-mark/issues/102) — remove unused `dashboard-01` block files (Phase 2)
+- [#99](https://github.com/Cancey-Dejean/unicorn-email/issues/99) — Storybook stories for composite components (Phase 2)
+- [#100](https://github.com/Cancey-Dejean/unicorn-email/issues/100) — keyboard focus when onboarding changes step (Phase 2)
+- [#101](https://github.com/Cancey-Dejean/unicorn-email/issues/101) — launch wording: follow consent and publisher review time (Phase 6)
+- [#102](https://github.com/Cancey-Dejean/unicorn-email/issues/102) — remove unused `dashboard-01` block files (Phase 2)
 
 Also noted in `references.md` for the build: restoring inbox scroll position and focus on Back (03), joining the editor's Publish panel to the publish flow (07, 08), and whether the admin sidebar keeps a Promotions link (09).

@@ -36,7 +36,7 @@ const whatGoes = [
 const blockedBody = (publishers: string[]) =>
 	`You’re the only owner of ${new Intl.ListFormat('en').format(publishers)}, and ${
 		publishers.length === 1 ? 'its' : 'their'
-	} promotions and followers depend on it. Ask Email Mark’s admins to close ${
+	} promotions and followers depend on it. Ask Unicorn Email’s admins to close ${
 		publishers.length === 1 ? 'it' : 'them'
 	} or give ${publishers.length === 1 ? 'it' : 'them'} a new owner.`;
 
@@ -63,7 +63,7 @@ export function AccountPage() {
 		setExporting(true);
 		setExportFailed(false);
 		try {
-			saveJson(await convex.query(api.account.exportData, {}), 'email-mark-data.json');
+			saveJson(await convex.query(api.account.exportData, {}), 'unicorn-email-data.json');
 		} catch (error) {
 			console.error('Could not export the account', error);
 			setExportFailed(true);
@@ -128,7 +128,7 @@ function PublishRow() {
 			<Separator />
 			<section className="flex flex-wrap items-center justify-between gap-4">
 				<div className="min-w-0 flex-1 basis-64">
-					<h2 className="text-sm font-medium">Publish on Email Mark</h2>
+					<h2 className="text-sm font-medium">Publish on Unicorn Email</h2>
 					<p className="text-sm text-muted-foreground">
 						{application.state === 'waiting'
 							? `${application.name} is waiting for review.`

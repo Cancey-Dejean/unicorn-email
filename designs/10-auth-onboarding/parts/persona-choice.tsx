@@ -1,6 +1,6 @@
 'use client';
 
-// The two ways to use Email Mark, as a pair of toggle buttons. Rows stack; cards sit side by side.
+// The two ways to use Unicorn Email, as a pair of toggle buttons. Rows stack; cards sit side by side.
 import { InboxIcon, SendIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { personas, type AuthFlow } from './auth-flow';
@@ -16,7 +16,7 @@ export function PersonaChoice({
 }) {
 	return (
 		<fieldset
-			aria-label="How you will use Email Mark"
+			aria-label="How you will use Unicorn Email"
 			className={cn('grid min-w-0 gap-3', layout === 'cards' && 'sm:grid-cols-2')}
 		>
 			{personas.map((persona) => {

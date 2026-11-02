@@ -1,6 +1,6 @@
 'use client';
 
-// A subscriber reports a promotion to Email Mark's admins, in the shape of the admin's reason
+// A subscriber reports a promotion to Unicorn Email's admins, in the shape of the admin's reason
 // dialog (issue 54; the owner's choice, noted under design 09): a reason from a list and an
 // optional note. The publisher never learns who reported it.
 import { useMutation } from 'convex/react';
@@ -82,7 +82,7 @@ function ReportForm({
 			<DialogHeader>
 				<DialogTitle>Report this promotion?</DialogTitle>
 				<DialogDescription>
-					Email Mark’s admins will look at it. {publisher} won’t see who reported it.
+					Unicorn Email’s admins will look at it. {publisher} won’t see who reported it.
 				</DialogDescription>
 			</DialogHeader>
 			<div className="grid gap-2">

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: 'Email Mark',
+	title: 'Unicorn Email',
 	description: 'Promotional email, kept out of your inbox.'
 };
 

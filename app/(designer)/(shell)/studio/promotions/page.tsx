@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/site-header';
 import { PromotionsList } from '@/components/studio/lists/promotions-table';
 import { StudioNav } from '@/components/studio/lists/studio-nav';
 
-export const metadata: Metadata = { title: 'Promotions · Studio · Email Mark' };
+export const metadata: Metadata = { title: 'Promotions · Studio · Unicorn Email' };
 
 export default function PromotionsPage() {
 	return (

@@ -40,9 +40,9 @@ export default function WorkhorseInbox() {
 				<SidebarHeader>
 					<div className="flex items-center gap-2 px-2 py-1.5">
 						<span className="grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
-							E
+							U
 						</span>
-						<span className="font-semibold">Email Mark</span>
+						<span className="font-semibold">Unicorn Email</span>
 					</div>
 					<SidebarInput placeholder="Search" aria-label="Search inbox" />
 				</SidebarHeader>

@@ -38,7 +38,7 @@ export default function CentredAndBare() {
 					) : flow.stage === 'persona' ? (
 						<>
 							<h1 {...stepHeading} className="text-center text-2xl font-semibold outline-none">
-								How will you use Email Mark?
+								How will you use Unicorn Email?
 							</h1>
 							<div className="grid w-full gap-6">
 								<PersonaChoice flow={flow} />

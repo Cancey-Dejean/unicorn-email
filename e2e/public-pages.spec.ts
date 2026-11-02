@@ -284,7 +284,7 @@ for (const viewport of [
 			.click();
 		await expect(shown(page.locator('iframe'))).toBeVisible();
 		// The email's title arrives with its metadata, just after the page.
-		await expect(page).toHaveTitle(/· Northwind Coffee · Email Mark$/);
+		await expect(page).toHaveTitle(/· Northwind Coffee · Unicorn Email$/);
 		expect((await axe(page)).violations).toEqual([]);
 	});
 }

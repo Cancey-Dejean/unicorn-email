@@ -34,7 +34,7 @@ export default function EditorialFeed() {
 	return (
 		<div className="mx-auto flex min-h-svh max-w-6xl bg-background">
 			<aside className="sticky top-0 hidden h-svh w-52 shrink-0 flex-col px-3 py-6 md:flex">
-				<p className="px-3 font-serif text-2xl font-semibold tracking-tight">Email Mark</p>
+				<p className="px-3 font-serif text-2xl font-semibold tracking-tight">Unicorn Email</p>
 				<nav aria-label="Main" className="mt-8 flex flex-col gap-1">
 					{nav.map((item) => (
 						<Button

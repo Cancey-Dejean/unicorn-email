@@ -53,7 +53,7 @@ function Directory({ state }: { state: BrandsState }) {
 	const brands = state.visibleBrands;
 	return (
 		<div className="mx-auto max-w-3xl px-4 py-8">
-			<h2 className="text-lg font-semibold">Brands on Email Mark</h2>
+			<h2 className="text-lg font-semibold">Brands on Unicorn Email</h2>
 			<p className="mt-1 text-sm text-muted-foreground">
 				Read what they’ve made public, no account needed. Follow to get everything in your inbox.
 			</p>

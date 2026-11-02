@@ -14,9 +14,9 @@ export async function generateMetadata({
 	// Convex's client calls `Math.random()` when created, so it has to wait for the request.
 	await connection();
 	const page = await fetchQuery(api.brands.brand, { slug: (await params).slug });
-	if (page === null) return { title: 'Not found · Email Mark' };
+	if (page === null) return { title: 'Not found · Unicorn Email' };
 	return {
-		title: `${page.brand.name} · Brands · Email Mark`,
+		title: `${page.brand.name} · Brands · Unicorn Email`,
 		description: page.brand.description
 	};
 }

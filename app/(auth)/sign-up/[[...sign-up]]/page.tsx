@@ -2,7 +2,7 @@ import { SignUp } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import { PrivacyLink } from '@/components/privacy/privacy-link';
 
-export const metadata: Metadata = { title: 'Sign up · Email Mark' };
+export const metadata: Metadata = { title: 'Sign up · Unicorn Email' };
 
 // Clerk's catch-all route has no static params to validate against, so instant-navigation
 // validation can't render it. Navigation here may wait for the server.

@@ -106,7 +106,7 @@ test('a visitor browses a brand and opens an email by its own link', async ({ pa
 	// The link works on its own, signed out, with the email's title in the page's.
 	const other = await (await browser.newContext()).newPage();
 	await other.goto(link);
-	await expect(other).toHaveTitle(`${guji} · Northwind Coffee · Email Mark`);
+	await expect(other).toHaveTitle(`${guji} · Northwind Coffee · Unicorn Email`);
 	await expect(other.locator(`iframe[title="Email from Northwind Coffee: ${guji}"]`)).toBeVisible();
 	await other.context().close();
 });

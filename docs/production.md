@@ -1,4 +1,4 @@
-# Running Email Mark in production
+# Running Unicorn Email in production
 
 Production is the Next.js app on Vercel, Convex for data and Clerk for sign-in. Merging to `main` deploys both the app and the Convex functions. Other branches don't deploy.
 
@@ -10,7 +10,7 @@ Production is the Next.js app on Vercel, Convex for data and Clerk for sign-in. 
 
 | Service | Plan             | What that means                                                                                                               |
 | ------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Vercel  | Hobby            | Non-commercial only. Move to Pro before Email Mark charges or otherwise earns anything.                                       |
+| Vercel  | Hobby            | Non-commercial only. Move to Pro before Unicorn Email charges or otherwise earns anything.                                    |
 | Convex  | Free             | No exception reporting or log streams, and backups are manual. Check whether production shares the 1 GB monthly I/O with dev. |
 | Sentry  | Developer (free) | One user, with email alerts.                                                                                                  |
 | Clerk   | Check on sign-up | The production instance needs a domain you control, with access to its DNS.                                                   |

@@ -63,7 +63,7 @@ export default function StorefrontOfEmails() {
 function Directory({ state }: { state: BrandsState }) {
 	return (
 		<div className="mx-auto max-w-6xl px-4 py-8 lg:px-6">
-			<h2 className="text-lg font-semibold">Brands on Email Mark</h2>
+			<h2 className="text-lg font-semibold">Brands on Unicorn Email</h2>
 			<p className="mt-1 text-sm text-muted-foreground">
 				See what each brand sends. No account needed to look.
 			</p>

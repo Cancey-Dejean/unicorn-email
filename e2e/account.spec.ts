@@ -33,7 +33,7 @@ test('Account is in the user menu, and Download gives the person’s own data', 
 		page.waitForEvent('download'),
 		page.getByRole('button', { name: 'Download' }).click()
 	]);
-	expect(download.suggestedFilename()).toBe('email-mark-data.json');
+	expect(download.suggestedFilename()).toBe('unicorn-email-data.json');
 	const data = JSON.parse(await readFile(await download.path(), 'utf8'));
 	expect(data.profile.email).toBe(email);
 	expect(data.follows.length).toBeGreaterThan(0);

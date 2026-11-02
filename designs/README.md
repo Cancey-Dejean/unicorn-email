@@ -1,8 +1,8 @@
 # Designs
 
-Design work for Email Mark, built with React and shadcn/ui so it is as close to the real app as possible. Nothing here is imported by the app itself.
+Design work for Unicorn Email, built with React and shadcn/ui so it is as close to the real app as possible. Nothing here is imported by the app itself.
 
-> **Being rebuilt.** The signed-off screens are being rebuilt in React as step 2 of the Next.js migration ([issue 112](https://github.com/Cancey-Dejean/email-mark/issues/112)); until then this folder holds only the registry and the mock data. The originals are in `main`'s history.
+> **Being rebuilt.** The signed-off screens are being rebuilt in React as step 2 of the Next.js migration ([issue 112](https://github.com/Cancey-Dejean/unicorn-email/issues/112)); until then this folder holds only the registry and the mock data. The originals are in `main`'s history.
 
 ## Viewing
 

@@ -530,7 +530,7 @@ test('Assets: upload an image, refuse an SVG, insert it from the editor, then de
 		await toStart(page, html(page));
 		await page.getByRole('button', { name: 'Images' }).click();
 		draftChanged = true;
-		// The preview loads it: the frame allows images from Email Mark.
+		// The preview loads it: the frame allows images from Unicorn Email.
 		const previewed = page.waitForResponse((response) => response.url() === src && response.ok());
 		await page.getByRole('button', { name: `Insert ${name}` }).click();
 		await expect(html(page)).toContainText(`<img src="${src}" alt="">`);

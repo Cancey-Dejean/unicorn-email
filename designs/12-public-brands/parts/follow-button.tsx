@@ -64,8 +64,8 @@ export function SignUpPrompt({ state }: { state: BrandsState }) {
 							<PublisherAvatar publisher={brand} className="size-12" />
 							<DialogTitle>Follow {brand.name}</DialogTitle>
 							<DialogDescription>
-								Make a free account and their emails arrive in your Email Mark inbox, including the
-								ones only followers get. Nothing is sent to your email address.
+								Make a free account and their emails arrive in your Unicorn Email inbox, including
+								the ones only followers get. Nothing is sent to your email address.
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter className="flex-col gap-2 sm:flex-col">

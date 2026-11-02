@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/site-header';
 import { StudioNav } from '@/components/studio/lists/studio-nav';
 import { TemplateGallery } from '@/components/studio/lists/template-gallery';
 
-export const metadata: Metadata = { title: 'Templates · Studio · Email Mark' };
+export const metadata: Metadata = { title: 'Templates · Studio · Unicorn Email' };
 
 export default function TemplatesPage() {
 	return (

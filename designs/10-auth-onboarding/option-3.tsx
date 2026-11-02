@@ -62,7 +62,9 @@ export default function OneCardOnQuietCanvas() {
 										data-slot="card-title"
 										className="font-heading text-xl leading-normal font-medium outline-none"
 									>
-										{flow.stage === 'persona' ? 'How will you use Email Mark?' : 'Apply to publish'}
+										{flow.stage === 'persona'
+											? 'How will you use Unicorn Email?'
+											: 'Apply to publish'}
 									</h1>
 									<CardDescription>
 										{flow.stage === 'persona'

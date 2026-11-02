@@ -39,7 +39,7 @@ export const cannotUndo =
 
 export const blockedTitle = 'You can’t delete your account yet';
 export const blockedBody = (publisher: string) =>
-	`You’re the only owner of ${publisher}, and its promotions and followers depend on it. Ask Email Mark’s admins to close it or give it a new owner.`;
+	`You’re the only owner of ${publisher}, and its promotions and followers depend on it. Ask Unicorn Email’s admins to close it or give it a new owner.`;
 
 export const deletedTitle = 'Your account is deleted';
 export const deletedBody = 'Your name, email address and inbox are gone. Thanks for reading.';
@@ -78,7 +78,7 @@ export function downloadExport() {
 	);
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = 'email-mark-data.json';
+	link.download = 'unicorn-email-data.json';
 	link.click();
 	URL.revokeObjectURL(url);
 }

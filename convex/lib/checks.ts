@@ -115,7 +115,7 @@ function missingAssets(
 	return places;
 }
 
-/** Images loaded from anywhere but Email Mark, which would learn who opened the promotion. */
+/** Images loaded from anywhere but Unicorn Email, which would learn who opened the promotion. */
 function remoteImages(
 	all: Element[],
 	css: string,
@@ -241,7 +241,7 @@ export function prepublishChecks({
 			: {
 					id: 'images',
 					level: 'pass',
-					title: 'Images come from Email Mark',
+					title: 'Images come from Unicorn Email',
 					detail: 'Uploaded through Images, so no other site sees who opens your promotion.',
 					places: []
 				}

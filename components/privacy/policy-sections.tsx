@@ -53,12 +53,12 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 		body: (
 			<>
 				<p>
-					Email Mark is run by <Blank>legal name</Blank>, <Blank>address</Blank>. Contact us about
-					privacy at <Blank>email</Blank>. <Blank>EU or UK representative, if needed</Blank>
+					Unicorn Email is run by <Blank>legal name</Blank>, <Blank>address</Blank>. Contact us
+					about privacy at <Blank>email</Blank>. <Blank>EU or UK representative, if needed</Blank>
 				</p>
 				<p>
-					Email Mark lets people follow brands and receive their promotions in an inbox inside the
-					app. It doesn’t use your email inbox, and you can’t send mail through it.
+					Unicorn Email lets people follow brands and receive their promotions in an inbox inside
+					the app. It doesn’t use your email inbox, and you can’t send mail through it.
 				</p>
 			</>
 		)
@@ -106,7 +106,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 						you read, or who reported them.
 					</li>
 					<li>
-						<strong className="font-medium text-foreground">Email Mark’s admins</strong> can see
+						<strong className="font-medium text-foreground">Unicorn Email’s admins</strong> can see
 						publishers’ details, promotions and reports. Reports are shown to them as counts and
 						reasons, without who reported.
 					</li>
@@ -122,7 +122,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 				</ul>
 				<p>
 					<strong className="font-medium text-foreground">Images in promotions</strong> come from
-					Email Mark, so opening one tells no other site that you did. If you click a link in a
+					Unicorn Email, so opening one tells no other site that you did. If you click a link in a
 					promotion, you go to that site, and its own privacy policy applies.
 				</p>
 			</>

@@ -90,7 +90,7 @@ export const mockAssets: MockAsset[] = [
 
 /** The stable URL the real asset route serves. */
 export const assetUrl = (asset: MockAsset) =>
-	`https://assets.email-mark.example/assets/${asset.id}`;
+	`https://assets.unicorn-email.example/assets/${asset.id}`;
 
 /** What Copy pastes into the HTML. */
 export const imgTag = (asset: MockAsset) => `<img src="${assetUrl(asset)}" alt="">`;

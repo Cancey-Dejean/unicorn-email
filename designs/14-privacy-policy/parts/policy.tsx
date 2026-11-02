@@ -60,12 +60,12 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 		body: (
 			<>
 				<p>
-					Email Mark is run by <Blank>legal name</Blank>, <Blank>address</Blank>. Contact us about
-					privacy at <Blank>email</Blank>.
+					Unicorn Email is run by <Blank>legal name</Blank>, <Blank>address</Blank>. Contact us
+					about privacy at <Blank>email</Blank>.
 				</p>
 				<p>
-					Email Mark lets people follow brands and receive their promotions in an inbox inside the
-					app. It doesn’t use your email inbox, and you can’t send mail through it.
+					Unicorn Email lets people follow brands and receive their promotions in an inbox inside
+					the app. It doesn’t use your email inbox, and you can’t send mail through it.
 				</p>
 			</>
 		)
@@ -111,7 +111,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 						reported them.
 					</li>
 					<li>
-						<strong className="font-medium">Email Mark’s admins</strong> can see publishers’
+						<strong className="font-medium">Unicorn Email’s admins</strong> can see publishers’
 						details, promotions and reports. Reports are shown to them as counts and reasons,
 						without who reported.
 					</li>
@@ -126,7 +126,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 					</li>
 				</ul>
 				<p>
-					Images in promotions come from Email Mark, so opening one tells no other site that you
+					Images in promotions come from Unicorn Email, so opening one tells no other site that you
 					did. If you click a link in a promotion, you go to that site, and its own privacy policy
 					applies.
 				</p>
@@ -275,7 +275,7 @@ export function SignUpCard({
 			<div className="grid w-full max-w-sm gap-4 rounded-xl border bg-card p-6">
 				<div className="text-center">
 					<h1 className="font-semibold">Create your account</h1>
-					<p className="text-sm text-muted-foreground">to continue to Email Mark</p>
+					<p className="text-sm text-muted-foreground">to continue to Unicorn Email</p>
 				</div>
 				<Button variant="outline">Continue with Google</Button>
 				<div className="grid gap-1.5">

@@ -22,7 +22,7 @@ import { PublisherAvatar } from './publisher-avatar';
 
 /** The consent a subscriber gives by following. Shown wherever a follow happens. */
 export const followConsent = (name: string) =>
-	`Following lets ${name} deliver promotions to your Email Mark inbox. Nothing is sent to your email address, and they never see who you are. We record when you followed.`;
+	`Following lets ${name} deliver promotions to your Unicorn Email inbox. Nothing is sent to your email address, and they never see who you are. We record when you followed.`;
 
 export const unfollowNote =
 	'Unfollowing stops new promotions straight away. Ones you already received stay until you archive or hide them, and you can follow again at any time.';

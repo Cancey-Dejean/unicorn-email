@@ -1,4 +1,4 @@
-# Email Mark
+# Unicorn Email
 
 A receive-only promotional inbox. Publishers author promotions in HTML, CSS and Tailwind; subscribers who follow them read those promotions in a familiar inbox, in a reading pane or an immersive full-screen view. No compose, reply or forward.
 
@@ -11,7 +11,7 @@ A receive-only promotional inbox. Publishers author promotions in HTML, CSS and 
 - [Designs](designs/README.md) — the design registry and mock data
 - [Running in production](docs/production.md) — deploying, errors, backups and rollback
 - [Launch checklist results](docs/launch-checklist.md) — what has been checked, and what is still open
-- [ADR-003](docs/adr/003-nextjs.md) — why the app moved to Next.js, and [the migration plan](https://github.com/Cancey-Dejean/email-mark/issues/112)
+- [ADR-003](docs/adr/003-nextjs.md) — why the app moved to Next.js, and [the migration plan](https://github.com/Cancey-Dejean/unicorn-email/issues/112)
 
 Phase 1 (design) is signed off. The project is in **Phase 2 — Foundation**: Clerk for sign-in, Convex for data. The signed-off designs are being rebuilt in React as part of the migration.
 

@@ -48,7 +48,7 @@ function PreviewDialog({
 					<DialogTitle>{promotion.title}</DialogTitle>
 					<DialogDescription>
 						{promotion.status === 'removed'
-							? 'Taken down by Email Mark’s admins. Subscribers can no longer read it.'
+							? 'Taken down by Unicorn Email’s admins. Subscribers can no longer read it.'
 							: promotion.status === 'published'
 								? 'The published version, as subscribers see it.'
 								: 'The draft as last saved.'}
