@@ -1217,7 +1217,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The public privacy policy page, and how sign-up links to it. All three show the same draft text, with blanks for what the owner still has to fill in. The control at the bottom right switches to the sign-up card.',
 		persona: 'shared',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 193,
 		options: [
 			{
@@ -1246,6 +1246,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'Contents beside the text',
+				chosen: true,
 				summary:
 					'A contents list stays beside the text on a wide screen. Sign-up has the line below the button, and a quiet footer link.',
 				mobbin: [

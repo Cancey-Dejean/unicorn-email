@@ -146,3 +146,18 @@ test('another brand’s email under this brand’s address is not found', async 
 	await page.goto(`/brands/lumen-running/${id}`);
 	await expect(page.getByText(/could not be found/i)).toBeVisible();
 });
+
+// The privacy policy (issue 193): open to everyone, and sign-up points to it.
+test('sign-up links to the privacy policy, which opens signed out', async ({ page }) => {
+	await page.goto('/sign-up');
+	await page.getByRole('link', { name: 'Privacy Policy' }).click();
+	await expect(page).toHaveURL('/privacy');
+	await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+
+	await page
+		.getByRole('navigation', { name: 'On this page' })
+		.getByRole('link', { name: 'Cookies' })
+		.click();
+	await expect(page).toHaveURL('/privacy#cookies');
+	await expect(page.getByRole('heading', { level: 2, name: 'Cookies' })).toBeInViewport();
+});

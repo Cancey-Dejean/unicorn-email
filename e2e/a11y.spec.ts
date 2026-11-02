@@ -61,7 +61,8 @@ test('signed-out screens', async ({ page }) => {
 		'/brands/alder-oak',
 		'/sign-in',
 		'/sign-up',
-		'/account-deleted'
+		'/account-deleted',
+		'/privacy'
 	]) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
