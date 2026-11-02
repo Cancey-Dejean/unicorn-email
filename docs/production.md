@@ -74,6 +74,7 @@ Check each of these on the live site:
 - [ ] Sentry sets no cookies. Update the policy with the result.
 - [ ] Before any public launch, finish `docs/privacy-policy.md`, so `/privacy` is no longer a draft.
 - [ ] A rollback works, as below. Record the date here.
+- [ ] Update `docs/launch-checklist.md`, which has only been run on development. Repeat the signed-out and subscribers-only checks by hand on the live site.
 
 ## Errors
 

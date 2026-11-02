@@ -171,17 +171,19 @@ test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with red
 
 	for (let i = 0; i < 6; i++) {
 		await page.keyboard.press('Tab');
-		// Base UI's focus guards and the document take a turn between loops (#188), but nothing on
-		// the page behind the dialog ever gets focus.
-		const behind = await page.evaluate(() => {
-			const active = document.activeElement as HTMLElement;
-			return (
-				active !== document.body &&
-				active.getAttribute('data-base-ui-focus-guard') === null &&
-				active.closest('[role=dialog]') === null
-			);
-		});
-		expect(behind).toBe(false);
+		// Base UI's focus guards and the document take a turn between loops (#188), and a guard
+		// passes focus on a moment after it arrives, so this waits for focus to settle. Nothing on the
+		// page behind the dialog keeps it.
+		const behind = () =>
+			page.evaluate(() => {
+				const active = document.activeElement as HTMLElement;
+				const inside =
+					active === document.body ||
+					active.getAttribute('data-base-ui-focus-guard') !== null ||
+					active.closest('[role=dialog]') !== null;
+				return inside ? null : `${active.tagName} ${active.textContent?.slice(0, 40)}`;
+			});
+		await expect.poll(behind, { timeout: 1000 }).toBeNull();
 	}
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
