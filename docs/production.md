@@ -73,6 +73,7 @@ Check each of these on the live site:
 - [ ] A deliberate test error reaches Sentry, the alert email arrives, and the stack trace is readable.
 - [ ] Sentry sets no cookies. Update `docs/privacy-policy.md` with the result.
 - [ ] A rollback works, as below. Record the date here.
+- [ ] Update `docs/launch-checklist.md`, which has only been run on development. Repeat the signed-out and subscribers-only checks by hand on the live site.
 
 ## Errors
 

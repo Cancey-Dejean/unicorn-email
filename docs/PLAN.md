@@ -267,14 +267,16 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 
 ## Launch checklist (end of Phase 6)
 
-- [ ] Direct route and function access tested for every persona and publisher boundary.
-- [ ] Sanitized content cannot execute scripts or reach app credentials.
-- [ ] Opt-in is recorded and re-checked before each fan-out; unfollow blocks later deliveries.
-- [ ] Delivery retries cannot duplicate inbox entries.
-- [ ] A published revision renders identically in pane and immersive view apart from responsive adaptation.
-- [ ] Keyboard, screen reader, mobile and reduced-motion experiences reviewed (WCAG 2.2 AA).
-- [ ] Admin can suspend a publisher and take down a promotion.
-- [ ] Monitoring, backups, rollback and incident ownership documented.
-- [ ] No compose / reply / forward anywhere in UI or API.
-- [ ] Signed-out visitors reach only public content: the brands routes and nothing else, and anonymous functions return only approved publishers' public, active promotions.
-- [ ] Subscribers-only promotions never appear on public pages, including by a guessed or shared link.
+Results and evidence, from development only so far: [launch-checklist.md](launch-checklist.md).
+
+- [x] Direct route and function access tested for every persona and publisher boundary.
+- [x] Sanitized content cannot execute scripts or reach app credentials.
+- [x] Opt-in is recorded and re-checked before each fan-out; unfollow blocks later deliveries.
+- [x] Delivery retries cannot duplicate inbox entries.
+- [x] A published revision renders identically in pane and immersive view apart from responsive adaptation.
+- [ ] Keyboard, screen reader, mobile and reduced-motion experiences reviewed (WCAG 2.2 AA). Open: #188.
+- [x] Admin can suspend a publisher and take down a promotion.
+- [ ] Monitoring, backups, rollback and incident ownership documented. Open: #59.
+- [x] No compose / reply / forward anywhere in UI or API.
+- [x] Signed-out visitors reach only public content: the brands routes and nothing else, and anonymous functions return only approved publishers' public, active promotions.
+- [x] Subscribers-only promotions never appear on public pages, including by a guessed or shared link.
