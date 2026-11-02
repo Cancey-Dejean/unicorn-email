@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/site-header';
 import { StudioDashboard } from '@/components/studio/lists/dashboard';
 import { StudioNav } from '@/components/studio/lists/studio-nav';
 
-export const metadata: Metadata = { title: 'Studio · Email Mark' };
+export const metadata: Metadata = { title: 'Studio · Unicorn Email' };
 
 export default function StudioPage() {
 	return (

@@ -82,7 +82,7 @@ export const readerUnavailable: StateWords = {
 export const readerRemoved: StateWords = {
 	icon: BanIcon,
 	title: 'This promotion is no longer available',
-	description: 'It was removed by Email Mark’s admins. You don’t need to do anything.'
+	description: 'It was removed by Unicorn Email’s admins. You don’t need to do anything.'
 };
 
 /** A state's icon, title and help, with its actions below. Errors are announced. */

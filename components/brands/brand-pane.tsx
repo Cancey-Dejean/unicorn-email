@@ -179,7 +179,7 @@ function Gone() {
 	return (
 		<Empty className="flex-1">
 			<EmptyHeader>
-				<EmptyTitle>This brand isn’t on Email Mark any more</EmptyTitle>
+				<EmptyTitle>This brand isn’t on Unicorn Email any more</EmptyTitle>
 				<EmptyDescription>
 					<Link href="/brands" className="underline">
 						See all brands

@@ -68,9 +68,9 @@ The frame contains content; it does not clean it. The sanitizer (issue #44, `con
 
 The plan called for a Convex Node action. Neither parse5 nor the parts of css-tree used need Node, so the sanitizer runs in Convex's default runtime and in the browser, inside the mutation that stores the artifact. That makes "only sanitized output is stored" a property of the one write path rather than of every caller. A near-limit promotion takes about 30 ms. Tailwind's compiler doesn't need Node either, so its publish compile (#43, `convex/tailwind.ts`) is an ordinary internal action. It runs before this step, and its output is sanitized like any other CSS.
 
-### Images only from Email Mark
+### Images only from Unicorn Email
 
-Decided by the owner on 2026-11-01 (#101). A promotion's images load only from Email Mark's own asset route: the frame's CSP is `img-src <site URL>/assets/ data:`, and a prepublish check blocks an image on another site in `src`, `srcset`, a style attribute or the CSS. An image on another site works as a tracking pixel, telling that site the reader's IP address and when they opened it, which breaks the follow consent's promise that publishers never see who you are and the plan's rule against tracking pixels. Promotions already published with such images stop showing them. The sanitizer's syntax rules are unchanged; the CSP is what enforces this for every view, and the check is what tells the designer.
+Decided by the owner on 2026-11-01 (#101). A promotion's images load only from Unicorn Email's own asset route: the frame's CSP is `img-src <site URL>/assets/ data:`, and a prepublish check blocks an image on another site in `src`, `srcset`, a style attribute or the CSS. An image on another site works as a tracking pixel, telling that site the reader's IP address and when they opened it, which breaks the follow consent's promise that publishers never see who you are and the plan's rule against tracking pixels. Promotions already published with such images stop showing them. The sanitizer's syntax rules are unchanged; the CSP is what enforces this for every view, and the check is what tells the designer.
 
 ### Uploaded images
 

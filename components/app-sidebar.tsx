@@ -116,11 +116,11 @@ export function AppSidebar({
 			<SidebarHeader>
 				<SidebarMenu>
 					<SidebarMenuItem>
-						<SidebarMenuButton size="lg" tooltip="Email Mark">
+						<SidebarMenuButton size="lg" tooltip="Unicorn Email">
 							<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-								E
+								U
 							</span>
-							<span className="text-base font-semibold">Email Mark</span>
+							<span className="text-base font-semibold">Unicorn Email</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 				</SidebarMenu>

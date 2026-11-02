@@ -22,7 +22,7 @@ export function ClerkStandIn({ flow, className }: { flow: AuthFlow; className?: 
 			<div className="grid gap-6 p-6 sm:p-8">
 				<div className="grid gap-1 text-center">
 					<h1 {...stepHeading} className="text-lg font-semibold outline-none">
-						{signUp ? 'Create your account' : 'Sign in to Email Mark'}
+						{signUp ? 'Create your account' : 'Sign in to Unicorn Email'}
 					</h1>
 					<p className="text-sm text-muted-foreground">
 						{signUp ? 'It takes less than a minute.' : 'Welcome back.'}
@@ -58,7 +58,7 @@ export function ClerkStandIn({ flow, className }: { flow: AuthFlow; className?: 
 			</div>
 			<div className="grid gap-2 border-t bg-muted/50 p-4 text-center text-sm">
 				<p className="text-muted-foreground">
-					{signUp ? 'Already have an account?' : 'New to Email Mark?'}{' '}
+					{signUp ? 'Already have an account?' : 'New to Unicorn Email?'}{' '}
 					<button
 						type="button"
 						className="font-medium text-foreground underline-offset-4 hover:underline"

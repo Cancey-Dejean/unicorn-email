@@ -5,8 +5,8 @@ import { PolicyContents } from '@/components/privacy/policy-contents';
 import { lastUpdated, sections } from '@/components/privacy/policy-sections';
 
 export const metadata: Metadata = {
-	title: 'Privacy policy · Email Mark',
-	description: 'What Email Mark holds about you, why, who can see it, and your choices.'
+	title: 'Privacy policy · Unicorn Email',
+	description: 'What Unicorn Email holds about you, why, who can see it, and your choices.'
 };
 
 // Open to everyone (design 14, option 2), with the contents beside the text.
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
 			<PolicyContents sections={sections} />
 			<div className="max-w-2xl min-w-0">
 				<Link href="/" className="text-sm text-muted-foreground underline-offset-2 hover:underline">
-					Email Mark
+					Unicorn Email
 				</Link>
 				<h1 className="mt-2 text-2xl font-semibold">Privacy policy</h1>
 				<p className="mt-1 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>

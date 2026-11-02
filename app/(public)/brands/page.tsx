@@ -9,8 +9,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 
 export const metadata: Metadata = {
-	title: 'Brands · Email Mark',
-	description: 'Every brand on Email Mark, and the emails they’ve made public.'
+	title: 'Brands · Unicorn Email',
+	description: 'Every brand on Unicorn Email, and the emails they’ve made public.'
 };
 
 const loading = (

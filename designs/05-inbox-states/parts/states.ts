@@ -87,7 +87,7 @@ export const states: InboxStateInfo[] = [
 		icon: BanIcon,
 		title: 'This promotion is no longer available',
 		description:
-			'It was removed for breaking Email Mark’s content rules. You don’t need to do anything.',
+			'It was removed for breaking Unicorn Email’s content rules. You don’t need to do anything.',
 		action: 'Back to Inbox',
 		secondary: 'Unfollow Kiln Ceramics'
 	}

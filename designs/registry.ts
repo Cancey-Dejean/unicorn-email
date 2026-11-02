@@ -52,7 +52,7 @@ export type DesignGroup = {
 };
 
 export const issueUrl = (issue: number) =>
-	`https://github.com/Cancey-Dejean/email-mark/issues/${issue}`;
+	`https://github.com/Cancey-Dejean/unicorn-email/issues/${issue}`;
 
 const notionMail: MobbinRef = {
 	app: 'Notion Mail',

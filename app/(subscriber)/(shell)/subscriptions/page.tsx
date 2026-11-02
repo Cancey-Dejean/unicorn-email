@@ -3,7 +3,7 @@ import { WhenAuthenticated } from '@/components/inbox/when-authenticated';
 import { SubscriptionsList } from '@/components/publishers/subscriptions-list';
 import { SiteHeader } from '@/components/site-header';
 
-export const metadata: Metadata = { title: 'Subscriptions · Email Mark' };
+export const metadata: Metadata = { title: 'Subscriptions · Unicorn Email' };
 
 export default function SubscriptionsPage() {
 	return (

@@ -36,7 +36,7 @@ export default function ShowcaseInbox() {
 		<div className="dark flex h-svh overflow-hidden bg-background text-sm text-foreground">
 			<aside className="hidden w-18 shrink-0 flex-col items-center gap-2 py-4 md:flex">
 				<span className="grid size-9 place-items-center rounded-xl bg-primary text-base font-black text-primary-foreground">
-					E
+					U
 				</span>
 				<nav aria-label="Main" className="mt-4 flex flex-col gap-1">
 					{nav.map((item) => (

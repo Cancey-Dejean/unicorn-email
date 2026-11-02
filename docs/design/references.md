@@ -101,7 +101,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Subscriptions** is a list of switches. Switching a publisher off unfollows immediately with no dialog; the row stays so it can be switched back on. The explanation of what unfollowing does sits above the list.
   - **Discover** is a card grid filtered by category. Follow always goes through a confirmation dialog that states the consent, and the same wording is used wherever a follow happens (`followConsent` in `parts/publishers-state.ts`).
   - The Search / Subscriptions / Discover tabs in the design's header only stand in for the sidebar's Inbox, Subscriptions and Discover links.
-- **Consent wording reviewed on 2026-11-01 (#101):** the follow text stands as written. To keep its promise that publishers never see who their followers are, the owner chose to limit promotion images to ones uploaded to Email Mark (ADR-002). It was reviewed against the draft `docs/privacy-policy.md`, which still needs legal review.
+- **Consent wording reviewed on 2026-11-01 (#101):** the follow text stands as written. To keep its promise that publishers never see who their followers are, the owner chose to limit promotion images to ones uploaded to Unicorn Email (ADR-002). It was reviewed against the draft `docs/privacy-policy.md`, which still needs legal review.
 
 ### 05 — Empty, loading and error states
 
@@ -284,7 +284,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Built in #54, takedown and reports (report design approved by the owner on 2026-11-01; "build as proposed", no separate design group):**
   - **Take down and Restore are as designed:** on each promotion row and in the promotion sheet, through `PromotionFrame`, with the reason dialog. A reader who opens a taken-down promotion sees design 05's removed message, with no content. A scheduled send is cancelled and stays so after restoring; one going out pauses and waits for the publisher's Resume.
   - **Report, for subscribers:** a button in the reader's action row, after Mark unread, in both the pane and the immersive reader. A small dialog asks for a reason (Spam or misleading, Harmful or unsafe content, Impersonation, Other) and an optional note. Then it reads Reported and is disabled. One report per subscriber and promotion; publishers never see who reported. Test sends have no Report.
-  - **Follow-ups the owner chose on 2026-11-01:** the removed message reads "It was removed by Email Mark's admins. You don't need to do anything.", replacing design 05's content rules wording, as a takedown can have other reasons. A taken-down promotion stays in the studio's Promotions with a Taken down badge and the admin's reason, never the note, and can only be previewed; that is how the publisher learns of it. Its status tab shows only when something is under it.
+  - **Follow-ups the owner chose on 2026-11-01:** the removed message reads "It was removed by Unicorn Email's admins. You don't need to do anything.", replacing design 05's content rules wording, as a takedown can have other reasons. A taken-down promotion stays in the studio's Promotions with a Taken down badge and the admin's reason, never the note, and can only be previewed; that is how the publisher learns of it. Its status tab shows only when something is under it.
   - **Reports, for admins:** counts on promotion rows and in the sheet, as the mock showed, and a Reports button in the header, where the Audit log button goes, opening a side sheet of reported promotions, most reports first: title, publisher, count, latest reason. Each opens the promotion sheet.
 - **Built in #56, rate limits and quotas (wording approved by the owner on 2026-11-01; "use as proposed", no separate design group):** a refusal says what was limited and when it is allowed again, in the words of the publish panel (08), in the place that screen already shows an error. Follow dialog (04): "You've followed 60 publishers in the last hour. You can follow another today at 3:40 PM." Report dialog: "You've sent 20 reports in the last hour. You can send another today at 3:40 PM." Uploads, in the refusal list (07): "Your publisher's image storage is full. Delete images you no longer need." and "Your publisher has uploaded 100 images in the last hour. You can upload more today at 3:40 PM." New template and New promotion dialogs (06): "You've created 60 templates and promotions in the last hour. You can create another today at 3:40 PM." Publish panel (08): "Your publisher has compiled Tailwind 100 times in the last hour. You can try again today at 3:40 PM." Autosave and named saves use the editor's existing save status, and Duplicate stays silent, as it has nowhere to show a message.
 
@@ -308,13 +308,13 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Pick:** Option 3, as built.
 - **Reason:** Owner's choice.
 - **What this settles:**
-  - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Email Mark name above one centred card. It starts from the layout of the shadcn/ui `login-03` block, built by hand.
+  - **These screens sit outside the dashboard shell.** The page is `bg-muted` with the Unicorn Email name above one centred card. It starts from the layout of the shadcn/ui `login-03` block, built by hand.
   - **Clerk's component sits straight on the canvas**, not inside another card, since it brings its own. The design uses a stand-in (`parts/clerk-stand-in.tsx`) sized like Clerk's card: 25rem at most and shrinking with its container. Every screen fits a 320px-wide phone without horizontal scrolling.
   - **Persona choice comes after the first sign-in:** Read promotions or Publish promotions, as two toggle buttons. Choosing to read ends onboarding; choosing to publish goes on to the application. Publishers get an inbox too, and applying later stays possible.
   - **Onboarding shows "Step n of 2"** in the card.
   - **The application asks for five things:** publisher name, category and what they will publish (required); how often and website (optional).
   - **Application sent** says what happens next and offers the inbox in the meantime.
-- **Built in #185 (owner's decisions on 2026-11-01):** Application sent says "tell you here", as the app sends no email. The persona choice follows a plain sign-up at `/welcome`; a sign-up from a Follow button returns to the brand instead. Account (design 13) gains a third row, Publish on Email Mark: Apply to publish, then waiting for review, then the reason and Apply again if declined; it goes once they are part of a publisher.
+- **Built in #185 (owner's decisions on 2026-11-01):** Application sent says "tell you here", as the app sends no email. The persona choice follows a plain sign-up at `/welcome`; a sign-up from a Follow button returns to the brand instead. Account (design 13) gains a third row, Publish on Unicorn Email: Apply to publish, then waiting for review, then the reason and Apply again if declined; it goes once they are part of a publisher.
 - **Review time removed on 2026-11-01 (#101):** the owner chose to promise no figure, so the screens no longer say "two working days".
 - **Not wired in the design:** the real Clerk components (Phase 2) and where "Go to my inbox" leads.
 
@@ -430,4 +430,4 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **`/privacy`** is open to everyone, with the contents beside the text, above it on a phone.
   - **Sign-up** has a line below Clerk's card rather than inside it, since the card is Clerk's. No checkbox.
   - **Links:** a Privacy link below the card on the sign-in, sign-up and onboarding pages, and a line on Account.
-  - **Added in the build:** a link back to Email Mark, and a Draft notice until the policy is in force.
+  - **Added in the build:** a link back to Unicorn Email, and a Draft notice until the policy is in force.

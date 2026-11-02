@@ -1,7 +1,7 @@
 # ADR-003: Next.js App Router with shadcn/ui, keeping Convex and Vite+
 
 - **Status:** Accepted, 2026-10-24
-- **Context:** [issue 112](https://github.com/Cancey-Dejean/email-mark/issues/112) (migration plan)
+- **Context:** [issue 112](https://github.com/Cancey-Dejean/unicorn-email/issues/112) (migration plan)
 
 ## Context
 

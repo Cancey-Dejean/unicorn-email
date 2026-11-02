@@ -46,7 +46,7 @@ export default function SplitWithPromotion() {
 										{...stepHeading}
 										className="justify-self-start text-2xl font-semibold outline-none"
 									>
-										How will you use Email Mark?
+										How will you use Unicorn Email?
 									</h1>
 									<div className="grid w-full gap-6">
 										<PersonaChoice flow={flow} layout="cards" />

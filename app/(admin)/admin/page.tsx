@@ -5,7 +5,7 @@ import { AuditLog } from '@/components/admin/audit-log';
 import { WhenAuthenticated } from '@/components/inbox/when-authenticated';
 import { SiteHeader } from '@/components/site-header';
 
-export const metadata: Metadata = { title: 'Admin · Email Mark' };
+export const metadata: Metadata = { title: 'Admin · Unicorn Email' };
 
 export default function AdminPage() {
 	return (

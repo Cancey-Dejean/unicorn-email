@@ -1,4 +1,4 @@
-# Email Mark — Product & Implementation Plan
+# Unicorn Email — Product & Implementation Plan
 
 **Status:** Approved 2026-10-10 · **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Clerk, Convex · **Framework:** moved to Next.js in Phase 2, see [ADR-003](adr/003-nextjs.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-Email Mark is a receive-only promotional inbox. Publishers author promotions in HTML, CSS and Tailwind v4 in a code-first studio; subscribers who have chosen to follow a publisher read those promotions in a familiar inbox, either in a reading pane or in an immersive full-screen view. It is a web-native product, not an SMTP/IMAP mail client: an "email" is an internal inbox delivery pointing at an immutable published web promotion.
+Unicorn Email is a receive-only promotional inbox. Publishers author promotions in HTML, CSS and Tailwind v4 in a code-first studio; subscribers who have chosen to follow a publisher read those promotions in a familiar inbox, either in a reading pane or in an immersive full-screen view. It is a web-native product, not an SMTP/IMAP mail client: an "email" is an internal inbox delivery pointing at an immutable published web promotion.
 
 Decisions locked for the MVP:
 
@@ -15,7 +15,7 @@ Decisions locked for the MVP:
 - **Phase 1 is design:** live prototype routes under `app/design/` with mock data, no auth or backend
 - **MVP scope:** subscriber inbox + designer studio + publishing, with a light admin
 - **Package manager:** bun, through Vite+ (`vp install`)
-- **Tracking:** a GitHub milestone per phase, an issue per task, on the Email Mark Projects board
+- **Tracking:** a GitHub milestone per phase, an issue per task, on the Unicorn Email Projects board
 
 ### Non-goals for the MVP
 
@@ -49,7 +49,7 @@ Authorization rules:
 
 ## How this differs from the starter plan
 
-| Starter plan                                     | Email Mark                                                                                                                                                                                                                                |
+| Starter plan                                     | Unicorn Email                                                                                                                                                                                                                             |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Postgres + Drizzle, migrations                   | Convex schema (`convex/schema.ts`), indexes instead of SQL constraints                                                                                                                                                                    |
 | "Select auth provider"                           | Clerk via `@clerk/nextjs`; Convex trusts Clerk JWTs (`convex/auth.config.ts`, JWT template `convex`)                                                                                                                                      |

@@ -20,7 +20,7 @@ export type NavItem = {
 	badge?: string;
 };
 
-// Email Mark has no compose, so the block's "Quick Create" and mail buttons are gone.
+// Unicorn Email has no compose, so the block's "Quick Create" and mail buttons are gone.
 export function NavMain({ items }: { items: NavItem[] }) {
 	const pathname = usePathname();
 	const isActive = (item: NavItem) =>

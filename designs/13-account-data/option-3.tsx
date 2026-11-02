@@ -110,7 +110,7 @@ export default function DeletingHasItsOwnPage() {
 									checked={sure}
 									onCheckedChange={(checked) => setSure(checked === true)}
 								/>
-								<Label htmlFor="sure">I want to delete my Email Mark account.</Label>
+								<Label htmlFor="sure">I want to delete my Unicorn Email account.</Label>
 							</div>
 							<div className="flex gap-2">
 								<Button variant="destructive" disabled={!sure} onClick={state.confirmDelete}>
