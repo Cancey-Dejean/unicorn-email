@@ -42,6 +42,18 @@ async function seed() {
 	return { t, as, ...ids };
 }
 
+/** The first page of a template's history, newest first. */
+async function historyOf(
+	who: ReturnType<Awaited<ReturnType<typeof seed>>['as']>,
+	templateId: Id<'templates'>
+) {
+	const result = await who.query(api.templates.history, {
+		templateId,
+		paginationOpts: { numItems: 50, cursor: null }
+	});
+	return result.page;
+}
+
 /** A gallery template for Alder & Oak with some content, saved by its owner. */
 async function withTemplate() {
 	const fixture = await seed();
@@ -85,7 +97,7 @@ describe('saving', () => {
 			version: 1,
 			updatedByName: 'Sam O.'
 		});
-		expect(await owner.query(api.templates.history, { templateId })).toMatchObject([
+		expect(await historyOf(owner, templateId)).toMatchObject([
 			{ number: 1, note: 'Created', authorName: 'Sam O.' }
 		]);
 	});
@@ -105,12 +117,12 @@ describe('saving', () => {
 			html: '<h1>Autumn sale</h1>',
 			version: 3
 		});
-		expect(await owner.query(api.templates.history, { templateId })).toHaveLength(2);
+		expect(await historyOf(owner, templateId)).toHaveLength(2);
 	});
 
 	test('save records the working copy in the history with its note', async () => {
 		const { owner, templateId } = await withTemplate();
-		expect(await owner.query(api.templates.history, { templateId })).toMatchObject([
+		expect(await historyOf(owner, templateId)).toMatchObject([
 			{ number: 2, note: 'First draft' },
 			{ number: 1, note: 'Created' }
 		]);
@@ -170,7 +182,7 @@ describe('saving', () => {
 			note: 'Stale'
 		});
 		expect(result.status).toBe('conflict');
-		expect(await owner.query(api.templates.history, { templateId })).toHaveLength(2);
+		expect(await historyOf(owner, templateId)).toHaveLength(2);
 	});
 
 	test('oversized source is refused', async () => {
@@ -208,6 +220,42 @@ describe('saving', () => {
 	});
 });
 
+describe('history', () => {
+	test('comes a page at a time, newest first', async () => {
+		const { t, owner, templateId } = await withTemplate();
+		await t.run(async (ctx) => {
+			const template = (await ctx.db.get(templateId))!;
+			const createdBy = template.updatedBy;
+			for (let number = 3; number <= 60; number++) {
+				await ctx.db.insert('templateRevisions', {
+					templateId,
+					publisherId: template.publisherId,
+					number,
+					version: template.version,
+					html: template.html,
+					css: template.css,
+					note: `Version ${number}`,
+					createdBy
+				});
+			}
+		});
+
+		const first = await owner.query(api.templates.history, {
+			templateId,
+			paginationOpts: { numItems: 50, cursor: null }
+		});
+		expect(first.page).toHaveLength(50);
+		expect(first.page[0].number).toBe(60);
+		expect(first.isDone).toBe(false);
+
+		const rest = await owner.query(api.templates.history, {
+			templateId,
+			paginationOpts: { numItems: 50, cursor: first.continueCursor }
+		});
+		expect(rest.page.map((r) => r.number)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+	});
+});
+
 describe('restore', () => {
 	test('creates a new revision and leaves the old ones as they were', async () => {
 		const { owner, templateId } = await withTemplate();
@@ -218,7 +266,7 @@ describe('restore', () => {
 			css: '',
 			note: 'Winter version'
 		});
-		const [, firstDraft] = await owner.query(api.templates.history, { templateId });
+		const [, firstDraft] = await historyOf(owner, templateId);
 
 		const result = await owner.mutation(api.templates.restore, {
 			templateId,
@@ -231,7 +279,7 @@ describe('restore', () => {
 			html: '<h1>Autumn</h1>',
 			css: 'h1{color:brown}'
 		});
-		expect(await owner.query(api.templates.history, { templateId })).toMatchObject([
+		expect(await historyOf(owner, templateId)).toMatchObject([
 			{ number: 4, note: 'Restored revision 2' },
 			{ number: 3, note: 'Winter version' },
 			{ number: 2, note: 'First draft' },
@@ -246,7 +294,7 @@ describe('restore', () => {
 
 	test('is refused like a save when someone wrote since', async () => {
 		const { owner, templateId } = await withTemplate();
-		const [latest] = await owner.query(api.templates.history, { templateId });
+		const [latest] = await historyOf(owner, templateId);
 		const result = await owner.mutation(api.templates.restore, {
 			templateId,
 			revisionId: latest._id,
@@ -255,13 +303,27 @@ describe('restore', () => {
 		expect(result.status).toBe('conflict');
 	});
 
+	test('restoring a copy of what is already there adds no revision', async () => {
+		const { owner, templateId } = await withTemplate();
+		const [latest] = await historyOf(owner, templateId);
+
+		const result = await owner.mutation(api.templates.restore, {
+			templateId,
+			revisionId: latest._id,
+			expectedVersion: 2
+		});
+
+		expect(result).toEqual({ status: 'saved', version: 2 });
+		expect(await historyOf(owner, templateId)).toHaveLength(2);
+	});
+
 	test('a revision of another template is not found', async () => {
 		const { as, alderOak, owner, templateId } = await withTemplate();
 		const otherId = await as('owner').mutation(api.templates.create, {
 			publisherId: alderOak,
 			name: 'Other'
 		});
-		const [otherRevision] = await owner.query(api.templates.history, { templateId: otherId });
+		const [otherRevision] = await historyOf(owner, otherId);
 		expect(
 			await errorCode(
 				owner.mutation(api.templates.restore, {
@@ -284,7 +346,7 @@ describe('duplicate and start a promotion', () => {
 			html: '<h1>Autumn</h1>',
 			version: 1
 		});
-		expect(await owner.query(api.templates.history, { templateId: copyId })).toMatchObject([
+		expect(await historyOf(owner, copyId)).toMatchObject([
 			{ note: 'Duplicated from “Seasonal collection”' }
 		]);
 		expect(
@@ -309,9 +371,9 @@ describe('duplicate and start a promotion', () => {
 			title: 'Holiday gift guide',
 			publisherId: alderOak
 		});
-		expect(
-			await owner.query(api.templates.history, { templateId: started.templateId })
-		).toMatchObject([{ note: 'Started from “Seasonal collection”' }]);
+		expect(await historyOf(owner, started.templateId)).toMatchObject([
+			{ note: 'Started from “Seasonal collection”' }
+		]);
 
 		await owner.mutation(api.templates.autosave, {
 			templateId: started.templateId,
@@ -373,7 +435,7 @@ describe('rename and open', () => {
 		expect(await errorCode(owner.query(api.templates.get, { templateId: 'not-an-id' }))).toBe(
 			'NOT_FOUND'
 		);
-		const revisionId = (await owner.query(api.templates.history, { templateId }))[0]._id;
+		const revisionId = (await historyOf(owner, templateId))[0]._id;
 		// A real ID from another table is no template either.
 		expect(await errorCode(owner.query(api.templates.get, { templateId: revisionId }))).toBe(
 			'NOT_FOUND'
@@ -384,14 +446,14 @@ describe('rename and open', () => {
 describe('cross-publisher access', () => {
 	test("another publisher's designer is denied every function", async () => {
 		const { as, alderOak, owner, templateId } = await withTemplate();
-		const [latest] = await owner.query(api.templates.history, { templateId });
+		const [latest] = await historyOf(owner, templateId);
 
 		for (const who of ['other-designer', 'subscriber']) {
 			const outsider = as(who);
 			const denied = [
 				outsider.query(api.templates.gallery, { publisherId: alderOak }),
 				outsider.query(api.templates.get, { templateId }),
-				outsider.query(api.templates.history, { templateId }),
+				historyOf(outsider, templateId),
 				outsider.query(api.templates.revision, { revisionId: latest._id }),
 				outsider.mutation(api.templates.create, { publisherId: alderOak, name: 'Mine now' }),
 				outsider.mutation(api.templates.rename, { templateId, name: 'Mine now' }),

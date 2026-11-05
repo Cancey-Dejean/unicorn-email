@@ -1,3 +1,4 @@
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
@@ -211,10 +212,13 @@ export const get = query({
 	}
 });
 
-/** A template's revisions, newest first, for the History panel. */
+/**
+ * A template's revisions, newest first, a page at a time for the History panel. Each revision
+ * holds a full copy of the source, so reading them all at once fails once there are many.
+ */
 export const history = query({
-	args: { templateId: v.id('templates') },
-	returns: v.array(
+	args: { templateId: v.id('templates'), paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(
 		v.object({
 			_id: v.id('templateRevisions'),
 			number: v.number(),
@@ -223,23 +227,26 @@ export const history = query({
 			authorName: v.optional(v.string())
 		})
 	),
-	handler: async (ctx, { templateId }) => {
+	handler: async (ctx, { templateId, paginationOpts }) => {
 		const template = await getTemplate(ctx, templateId);
 		await requirePublisherMember(ctx, template.publisherId);
-		const revisions = await ctx.db
+		const result = await ctx.db
 			.query('templateRevisions')
 			.withIndex('by_template_number', (q) => q.eq('templateId', templateId))
 			.order('desc')
-			.collect();
-		return await Promise.all(
-			revisions.map(async (r) => ({
-				_id: r._id,
-				number: r.number,
-				note: r.note,
-				createdAt: r._creationTime,
-				authorName: await nameOf(ctx, r.createdBy)
-			}))
-		);
+			.paginate(paginationOpts);
+		return {
+			...result,
+			page: await Promise.all(
+				result.page.map(async (r) => ({
+					_id: r._id,
+					number: r.number,
+					note: r.note,
+					createdAt: r._creationTime,
+					authorName: await nameOf(ctx, r.createdBy)
+				}))
+			)
+		};
 	}
 });
 
@@ -419,6 +426,14 @@ export const restore = mutation({
 		const old = await ctx.db.get(revisionId);
 		if (old === null || old.templateId !== templateId) {
 			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		// Restoring a copy of what is already there changes nothing, so it adds no revision.
+		if (
+			template.version === expectedVersion &&
+			old.html === template.html &&
+			old.css === template.css
+		) {
+			return { status: 'saved' as const, version: template.version };
 		}
 		const { result, written } = await writeIfCurrent(
 			ctx,

@@ -45,10 +45,28 @@ async function toStart(page: Page, editor: Locator) {
 const seededFirstLine = '<main class="bg-[#f6efe6] font-sans text-stone-900">';
 
 /**
+ * With the history open, restores the walnut draft's seeded first revision, showing older
+ * revisions until it appears. Restoring what is already there adds no revision.
+ */
+async function restoreSeeded(page: Page) {
+	const restore = page.getByRole('button', { name: 'Restore revision 1', exact: true });
+	const older = page.getByRole('button', { name: 'Show older revisions', disabled: false });
+	await expect(
+		page.getByRole('list', { name: 'Revisions, newest first' }).getByRole('listitem').first()
+	).toBeVisible();
+	while (!(await restore.isVisible()) && (await older.isVisible())) {
+		await older.click();
+		await expect(restore.or(older)).toBeVisible();
+	}
+	await restore.click();
+	await expect(page.getByText('Restored revision 1.')).toBeVisible();
+}
+
+/**
  * Opens the seeded walnut draft from the dashboard, put back to its seeded revision first. The
  * draft is shared, and a run that stopped partway (CI cancels a run when a newer commit arrives)
  * can leave its edit anywhere in it, not only where tests type, so it is always restored rather
- * than checked. Each restore adds a revision to its history, which tests don't rely on.
+ * than checked.
  */
 async function openWalnut(page: Page) {
 	await page.goto('/studio');
@@ -57,14 +75,7 @@ async function openWalnut(page: Page) {
 	await expect(page.getByRole('heading', { name: walnut })).toBeAttached();
 	await expect(saveStatus(page)).toHaveText('Saved');
 	await page.getByRole('button', { name: 'Revision history' }).click();
-	const revisions = page
-		.getByRole('list', { name: 'Revisions, newest first' })
-		.getByRole('listitem');
-	await expect(revisions.first()).toBeVisible();
-	const before = await revisions.count();
-	await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
-	// The restore has landed once it is in the history.
-	await expect(revisions).toHaveCount(before + 1);
+	await restoreSeeded(page);
 	await page.keyboard.press('Escape');
 	await expect(html(page).locator('.cm-line').first()).toHaveText(seededFirstLine);
 	await expect(saveStatus(page)).toHaveText('Saved');
@@ -324,7 +335,7 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 		if (draftChanged) {
 			await page.keyboard.press('Escape');
 			await page.getByRole('button', { name: 'Revision history' }).click();
-			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+			await restoreSeeded(page);
 			await page.keyboard.press('Escape');
 		}
 	}
@@ -366,7 +377,7 @@ test('an image on another site must be fixed, and the frame never loads it', asy
 		if (draftChanged) {
 			await page.keyboard.press('Escape');
 			await page.getByRole('button', { name: 'Revision history' }).click();
-			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+			await restoreSeeded(page);
 			await page.keyboard.press('Escape');
 		}
 	}
@@ -548,7 +559,7 @@ test('Assets: upload an image, refuse an SVG, insert it from the editor, then de
 		if (draftChanged) {
 			await openWalnut(page).catch(() => {});
 			await page.getByRole('button', { name: 'Revision history' }).click();
-			await page.getByRole('button', { name: 'Restore revision 1', exact: true }).click();
+			await restoreSeeded(page);
 			await page.keyboard.press('Escape');
 		}
 		// Delete every image a run of this test uploaded, however far it got.
