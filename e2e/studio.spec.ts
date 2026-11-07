@@ -22,12 +22,14 @@ const saveStatus = (page: Page) => page.locator('header output');
 /**
  * Puts the cursor at the very start of an editor's file, and checks it got there: in CI a
  * Ctrl+Home pressed as the editor takes focus has been lost, and the text typed after it went
- * wherever the click left the cursor.
+ * wherever the click left the cursor. Focus is taken again on each try because a popover or
+ * menu closed just before hands focus back to its trigger only once its exit animation ends,
+ * which can be after the editor took it.
  */
 async function toStart(page: Page, editor: Locator) {
-	await editor.focus();
-	await expect(editor).toBeFocused();
 	await expect(async () => {
+		await editor.focus();
+		await expect(editor).toBeFocused({ timeout: 500 });
 		await page.keyboard.press('ControlOrMeta+Home');
 		const atStart = await editor.evaluate((content) => {
 			const selection = getSelection();
@@ -195,6 +197,8 @@ test('the live preview follows edits once typing pauses, at the chosen width', a
 	await custom.fill('300');
 	await expect.poll(canvasWidth).toBe(300 + 2);
 	await page.keyboard.press('Escape');
+	// The menu has closed once focus is back on its trigger.
+	await expect(width).toBeFocused();
 
 	// An edit reaches the preview after a pause, and is taken out again.
 	await toStart(page, html(page));
@@ -276,6 +280,7 @@ test('Use Tailwind CSS compiles utilities the app never ships, and flags @plugin
 		await nameMenu.click();
 		if ((await useTailwind.getAttribute('aria-checked')) === 'true') await useTailwind.click();
 		await page.keyboard.press('Escape');
+		await expect(nameMenu).toBeFocused();
 		await page.getByRole('tab', { name: 'HTML' }).click();
 		await toStart(page, html(page));
 		if ((await html(page).textContent())?.startsWith(added)) {
@@ -304,6 +309,8 @@ test('Publish shows the prepublish checks; a script must be fixed, and Go to fin
 		await expect(checksRow).toContainText('All passed');
 		await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
 		await page.keyboard.press('Escape');
+		// The panel has closed once focus is back on Publish.
+		await expect(publish).toBeFocused();
 
 		// A script must be fixed.
 		draftChanged = true;
