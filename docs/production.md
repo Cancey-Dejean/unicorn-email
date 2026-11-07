@@ -15,6 +15,26 @@ Production is the Next.js app on Vercel, Convex for data and Clerk for sign-in. 
 | Sentry  | Developer (free) | One user, with email alerts.                                                                                                  |
 | Clerk   | Check on sign-up | The production instance needs a domain you control, with access to its DNS.                                                   |
 
+## Before production: on the development services
+
+To see the app working on Vercel before the production services exist, it can run on the development Convex deployment and Clerk instance, the ones `.env.local` uses. `scripts/vercel-build.sh` (the build command) only builds the app when there is no `CONVEX_DEPLOY_KEY`, so a Vercel build never pushes functions to the shared development deployment. Push them the usual way, and only with the owner's OK.
+
+Set these in Vercel for the Production environment, from `.env.local`:
+
+| Variable                                                | Value                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------ |
+| `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` | The development deployment's URLs                      |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | The development instance's `pk_test_…` and `sk_test_…` |
+| The four `NEXT_PUBLIC_CLERK_…_URL` variables            | As in the table under "First deploy"                   |
+
+What to expect:
+
+- It shares data, the seed people and the 1 GB monthly I/O with local development and CI. Use it to look around, not for real people.
+- Clerk shows its development-mode notice, and development instances have strict usage limits.
+- The functions are whatever was last pushed to the development deployment, which may be from a branch rather than `main`.
+
+When the steps below are done, delete `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` and `CONVEX_DEPLOYMENT` from Vercel, replace the Clerk keys with the live ones, and add `CONVEX_DEPLOY_KEY`.
+
 ## First deploy
 
 Do these in order. The domain has to be chosen first.
