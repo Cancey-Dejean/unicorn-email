@@ -244,6 +244,10 @@ describe('saves', () => {
 					.withIndex('by_template_number', (q) => q.eq('templateId', templateId))
 					.first())!._id
 		);
+		// Restoring a copy of what is there is a no-op, so make the working copy differ.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(templateId, { html: '<p>Changed</p>' });
+		});
 		await exhaust('saveVersion', designer);
 		expect(
 			(

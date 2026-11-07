@@ -3,7 +3,7 @@
 // Revision history in a side sheet from the bar (07). Autosave keeps the working copy; a
 // revision is kept when the designer saves a version with a note, starts or duplicates a
 // template, or restores. Restoring makes a new revision, so nothing is ever lost.
-import { useQuery } from 'convex/react';
+import { usePaginatedQuery, useQuery } from 'convex/react';
 import { HistoryIcon } from 'lucide-react';
 import { useState } from 'react';
 import { DraftFrame } from '@/components/studio/draft-frame';
@@ -33,6 +33,9 @@ import { maxNoteLength } from '@/convex/lib/templateLimits';
 import { formatReceived } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import type { Outcome, TemplateEditor } from './use-template-editor';
+
+/** Revisions to load at a time. Each holds a full copy of the source on the server. */
+const pageSize = 50;
 
 /** Why a save or restore from here didn't happen, in the designer's terms. */
 const refusal: Record<Exclude<Outcome, 'saved'>, string> = {
@@ -111,10 +114,12 @@ function RevisionPreview({
 
 export function HistorySheet({ editor }: { editor: TemplateEditor }) {
 	const [open, setOpen] = useState(false);
-	const history = useQuery(
+	const { results, status, loadMore } = usePaginatedQuery(
 		api.templates.history,
-		open && editor.template ? { templateId: editor.template._id } : 'skip'
+		open && editor.template ? { templateId: editor.template._id } : 'skip',
+		{ initialNumItems: pageSize }
 	);
+	const history = status === 'LoadingFirstPage' ? undefined : results;
 	const [previewing, setPreviewing] = useState<Id<'templateRevisions'> | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
 
@@ -188,6 +193,17 @@ export function HistorySheet({ editor }: { editor: TemplateEditor }) {
 								))}
 							</ol>
 						)}
+						{status === 'CanLoadMore' || status === 'LoadingMore' ? (
+							<Button
+								variant="ghost"
+								size="sm"
+								className="mt-2 w-full"
+								disabled={status === 'LoadingMore'}
+								onClick={() => loadMore(pageSize)}
+							>
+								Show older revisions
+							</Button>
+						) : null}
 					</div>
 					<output className="block text-xs text-muted-foreground">
 						{message ?? 'Restoring makes a new revision, so nothing is ever lost.'}
