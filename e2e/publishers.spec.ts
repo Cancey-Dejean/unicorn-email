@@ -32,6 +32,12 @@ test('unfollowing in Subscriptions asks first and keeps what was received', asyn
 	await expect(page).toHaveURL('/subscriptions');
 
 	const northwind = page.getByRole('switch', { name: 'Follow Northwind Coffee' });
+	await expect(northwind).toBeVisible();
+	// A run stopped partway (before the finally below existed) left Northwind unfollowed on the
+	// shared dev deployment: follow it again so this run starts from the seeded state.
+	if ((await northwind.getAttribute('aria-checked')) === 'false') {
+		await toggle(page, 'Northwind Coffee', 'Follow');
+	}
 	await expect(northwind).toBeChecked();
 	// An unfollowed publisher whose promotion is still in the inbox is listed, switched off.
 	await expect(page.getByRole('switch', { name: 'Follow Tidewater Outdoors' })).not.toBeChecked();
@@ -41,17 +47,27 @@ test('unfollowing in Subscriptions asks first and keeps what was received', asyn
 	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 	await expect(northwind).toBeChecked();
 
-	await toggle(page, 'Northwind Coffee', 'Unfollow');
-	await expect(northwind).not.toBeChecked();
+	let unfollowed = false;
+	try {
+		await toggle(page, 'Northwind Coffee', 'Unfollow');
+		unfollowed = true;
+		await expect(northwind).not.toBeChecked();
 
-	await page.goto('/inbox?folder=archive');
-	await expect(
-		shown(page.locator('[data-row-open]')).filter({ hasText: 'New harvest: Ethiopia Guji is back' })
-	).toBeVisible();
-
-	await page.goto('/subscriptions');
-	await toggle(page, 'Northwind Coffee', 'Follow');
-	await expect(northwind).toBeChecked();
+		await page.goto('/inbox?folder=archive');
+		// A fresh load of the inbox has taken more than 5 seconds in CI.
+		await expect(
+			shown(page.locator('[data-row-open]')).filter({
+				hasText: 'New harvest: Ethiopia Guji is back'
+			})
+		).toBeVisible({ timeout: 15_000 });
+	} finally {
+		// Follow Northwind again however far the test got, so the seeded follows stay as they were.
+		if (unfollowed) {
+			await page.goto('/subscriptions');
+			await toggle(page, 'Northwind Coffee', 'Follow');
+			await expect(northwind).toBeChecked();
+		}
+	}
 });
 
 test('following in Brands states the consent and moves the publisher to Subscriptions', async ({
