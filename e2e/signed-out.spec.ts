@@ -82,8 +82,9 @@ test('a visitor’s Sign up to follow asks them to make an account, then comes b
 	);
 });
 
-// Brand pages (issue 167), on the seed: Northwind Coffee made its Guji email public; Alder &
-// Oak made nothing public.
+// Brand pages (issue 167), on the seed: Northwind Coffee made its Guji email public. Every
+// seeded brand has a public email now, so the empty state ("No public emails yet") is checked
+// by public-pages.spec.ts on its own shop.
 const guji = 'New harvest: Ethiopia Guji is back';
 
 test('a visitor browses a brand and opens an email by its own link', async ({ page, browser }) => {
@@ -109,12 +110,6 @@ test('a visitor browses a brand and opens an email by its own link', async ({ pa
 	await expect(other).toHaveTitle(`${guji} · Northwind Coffee · Unicorn Email`);
 	await expect(other.locator(`iframe[title="Email from Northwind Coffee: ${guji}"]`)).toBeVisible();
 	await other.context().close();
-});
-
-test('a brand with no public emails says so', async ({ page }) => {
-	await page.goto('/brands/alder-oak');
-	await expect(page.getByText('No public emails yet')).toBeVisible();
-	await expect(page.locator('iframe')).toHaveCount(0);
 });
 
 test('on a phone, a shared link opens on the email, with the way back to the brand', async ({
