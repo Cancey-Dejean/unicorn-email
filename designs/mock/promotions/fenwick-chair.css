@@ -1,0 +1,219 @@
+* {
+	box-sizing: border-box;
+	margin: 0;
+}
+body {
+	--paper: #f4ede1;
+	--ink: #2f2219;
+	--muted: #6f5b4b;
+	--rule: #d9cbb5;
+	--ember: #a94a17;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+	font-size: 1rem;
+	line-height: 1.6;
+}
+.fenwick {
+	max-width: 44rem;
+	margin: 0 auto;
+}
+h1,
+h2,
+h3,
+.n {
+	font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+	font-weight: 400;
+}
+
+.masthead {
+	padding: 4rem 2rem 2.5rem;
+}
+.kicker {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: var(--ember);
+}
+.kicker span {
+	margin: 0 0.35em;
+	color: var(--muted);
+}
+h1 {
+	margin-top: 1rem;
+	font-size: clamp(2.25rem, 8vw, 3.75rem);
+	line-height: 1.02;
+	letter-spacing: -0.02em;
+}
+h1 em {
+	display: block;
+	font-style: italic;
+	color: var(--ember);
+}
+.lede {
+	margin-top: 1.25rem;
+	max-width: 34rem;
+	color: var(--muted);
+	font-size: 1.0625rem;
+}
+
+/* The board: grain drawn with stacked gradients, knots as radial rings. */
+.board {
+	position: relative;
+	height: 9rem;
+	margin: 0 2rem;
+	border-radius: 2px;
+	overflow: hidden;
+	background:
+		repeating-linear-gradient(
+			178deg,
+			transparent 0 7px,
+			rgb(70 40 20 / 0.12) 7px 8px,
+			transparent 8px 15px,
+			rgb(255 240 210 / 0.18) 15px 16px
+		),
+		repeating-linear-gradient(181deg, transparent 0 23px, rgb(60 32 16 / 0.16) 23px 25px),
+		linear-gradient(90deg, #b9824d, #cf9b62 30%, #c48d55 55%, #a8703f);
+	box-shadow:
+		inset 0 -6px 12px rgb(60 30 10 / 0.25),
+		0 18px 30px -18px rgb(60 30 10 / 0.6);
+}
+.knot {
+	position: absolute;
+	border-radius: 50%;
+	background: repeating-radial-gradient(
+		ellipse at center,
+		#5b3418 0 2px,
+		#9c6534 2px 4px,
+		#b97d47 4px 7px
+	);
+	opacity: 0.85;
+}
+.knot.one {
+	top: 28%;
+	left: 22%;
+	width: 3.4rem;
+	height: 1.5rem;
+}
+.knot.two {
+	top: 55%;
+	left: 68%;
+	width: 2.2rem;
+	height: 1rem;
+}
+.stamp {
+	position: absolute;
+	right: 1rem;
+	bottom: 0.75rem;
+	padding: 0.2rem 0.5rem;
+	border: 1px solid rgb(47 34 25 / 0.55);
+	color: rgb(47 34 25 / 0.8);
+	font-family: ui-monospace, Menlo, monospace;
+	font-size: 0.6875rem;
+	letter-spacing: 0.06em;
+}
+
+.steps,
+.spec {
+	padding: 3rem 2rem 0;
+}
+h2 {
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--rule);
+	font-size: 1.5rem;
+	font-style: italic;
+}
+ol {
+	padding: 0;
+	list-style: none;
+}
+li {
+	display: grid;
+	grid-template-columns: 3.25rem 1fr auto;
+	gap: 1rem;
+	align-items: baseline;
+	padding: 1.25rem 0;
+	border-bottom: 1px solid var(--rule);
+}
+.n {
+	font-size: 2rem;
+	line-height: 1;
+	color: var(--ember);
+}
+h3 {
+	font-size: 1.25rem;
+}
+li p {
+	margin-top: 0.25rem;
+	color: var(--muted);
+	font-size: 0.9375rem;
+}
+.hours {
+	font-family: ui-monospace, Menlo, monospace;
+	font-size: 0.8125rem;
+	color: var(--muted);
+}
+
+dl {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 1rem;
+	margin-top: 1.5rem;
+}
+dt {
+	font-size: 0.6875rem;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+dd {
+	margin-top: 0.25rem;
+	font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+	font-size: 1.5rem;
+}
+.cta {
+	display: inline-block;
+	margin-top: 2rem;
+	padding: 0.95rem 1.5rem;
+	background: var(--ink);
+	color: var(--paper);
+	font-weight: 600;
+	text-decoration: none;
+	letter-spacing: 0.02em;
+}
+
+footer {
+	margin-top: 3.5rem;
+	padding: 2rem;
+	border-top: 1px solid var(--rule);
+	color: var(--muted);
+	font-size: 0.8125rem;
+}
+
+@media (max-width: 520px) {
+	.masthead,
+	.steps,
+	.spec,
+	footer {
+		padding-left: 1.25rem;
+		padding-right: 1.25rem;
+	}
+	.board {
+		margin: 0 1.25rem;
+		height: 7rem;
+	}
+	li {
+		grid-template-columns: 2.5rem 1fr;
+	}
+	.hours {
+		grid-column: 2;
+	}
+	dl {
+		grid-template-columns: repeat(2, 1fr);
+	}
+	.cta {
+		display: block;
+		text-align: center;
+	}
+}
