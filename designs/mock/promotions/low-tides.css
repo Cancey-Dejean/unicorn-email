@@ -6,7 +6,7 @@ body {
 	--deep: #0b2233;
 	--chart: #e6ede6;
 	--line: rgb(11 34 51 / 0.14);
-	--signal: #e8551c;
+	--signal: #c2410c;
 	--teal: #1f7a7a;
 	background: var(--chart);
 	color: var(--deep);
@@ -47,7 +47,7 @@ header {
 	color: #8fb4c4;
 }
 .station span {
-	color: var(--signal);
+	color: #ff9466;
 }
 h1 {
 	margin-top: 2rem;
@@ -79,7 +79,7 @@ h1 {
 	position: absolute;
 	left: 0.75rem;
 	font-size: 0.6875rem;
-	color: rgb(11 34 51 / 0.7);
+	color: var(--deep);
 }
 .axis.top {
 	top: 0.5rem;

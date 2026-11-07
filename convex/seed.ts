@@ -150,7 +150,7 @@ async function seedStudio(
 }
 
 /**
- * Follows, the six reviewed mock promotions and the sends in `seedSends`. Deliveries get their
+ * Follows, the reviewed mock promotions (`seedPromotions`) and the sends in `seedSends`. Deliveries get their
  * seeded state only when first inserted, so running the seed again keeps what a tester changed.
  */
 async function seedInbox(

@@ -145,7 +145,9 @@ type SeedPublisher = (typeof seedPublishers)[number]['slug'];
 /**
  * One promotion per publisher, as in the design mock data. `source` names the reviewed HTML
  * and CSS in `designs/mock/promotions/sources.generated.ts` (issue 40). Those marked `public`
- * show on their brand's public page (issue 167); Alder & Oak's stays subscribers only.
+ * show on their brand's public page (issue 167). Alder & Oak's, Field Notes Press's, Kiln
+ * Ceramics's and Tidewater Outdoors's first promotions stay subscribers only, and each of
+ * those brands has a second, public one.
  */
 export const seedPromotions = [
 	{
@@ -185,6 +187,36 @@ export const seedPromotions = [
 		publisher: 'tidewater-outdoors',
 		title: 'Pack list: three days on the coast trail',
 		preheader: 'What our guides carry, and what they leave at home.'
+	},
+	// One public email for each brand whose promotion above stays subscribers only, so every
+	// brand page has something to show. Published but never sent: nobody's inbox changes.
+	{
+		source: 'fenwick-chair',
+		publisher: 'alder-oak',
+		title: 'From one oak board: the Fenwick chair',
+		preheader: 'Eleven hours at the bench, four joints, no screws.',
+		visibility: 'public'
+	},
+	{
+		source: 'spring-list',
+		publisher: 'field-notes-press',
+		title: 'New from the press: the spring list',
+		preheader: 'Five books, set by hand and bound to last. Preorders ship in March.',
+		visibility: 'public'
+	},
+	{
+		source: 'celadon-notes',
+		publisher: 'kiln-ceramics',
+		title: 'Glaze notes: celadon, twelve ways',
+		preheader: 'Twelve test tiles, one glaze, fired to 1,280 °C. Six made the cut.',
+		visibility: 'public'
+	},
+	{
+		source: 'low-tides',
+		publisher: 'tidewater-outdoors',
+		title: 'The lowest tides of the season',
+		preheader: 'Four mornings to walk the reef, with times and heights for each.',
+		visibility: 'public'
 	},
 	// The public pages e2e test's (issue 168): one it makes public, one that stays subscribers
 	// only, whose title must never reach a public page.

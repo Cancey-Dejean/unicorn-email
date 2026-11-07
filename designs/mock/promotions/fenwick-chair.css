@@ -107,8 +107,9 @@ h1 em {
 	right: 1rem;
 	bottom: 0.75rem;
 	padding: 0.2rem 0.5rem;
-	border: 1px solid rgb(47 34 25 / 0.55);
-	color: rgb(47 34 25 / 0.8);
+	border: 1px solid var(--ink);
+	background: rgb(244 237 225 / 0.55);
+	color: var(--ink);
 	font-family: ui-monospace, Menlo, monospace;
 	font-size: 0.6875rem;
 	letter-spacing: 0.06em;

@@ -53,9 +53,9 @@ test('seeds one admin, eight publishers, four with a designer each, and three su
 		platformRoles: 1,
 		// Nobody seeded follows the core-flow or public pages tests' publishers.
 		subscriptions: 9,
-		promotions: 11,
-		revisions: 8,
-		artifacts: 8,
+		promotions: 15,
+		revisions: 12,
+		artifacts: 12,
 		campaigns: 8,
 		deliveries: 11,
 		templates: 6,
@@ -233,14 +233,17 @@ test('each designer gets a gallery template and a draft started from it, and onl
 	expect(await t.mutation(internal.seed.run, { clerkIds })).toEqual(drafts);
 });
 
-test('Northwind Coffee and Lumen Running each have a public email; Alder & Oak has none', async () => {
+test('every brand has one public email, and the test shops have none', async () => {
 	const { t } = setup();
 	await t.mutation(internal.seed.run, { clerkIds });
 	const emails = async (slug: string) =>
 		(await t.query(api.brands.brand, { slug }))?.emails.map((e) => e.title);
 	expect(await emails('northwind-coffee')).toEqual(['New harvest: Ethiopia Guji is back']);
 	expect(await emails('lumen-running')).toEqual(['Meet the Stride 4']);
-	expect(await emails('alder-oak')).toEqual([]);
+	expect(await emails('alder-oak')).toEqual(['From one oak board: the Fenwick chair']);
+	expect(await emails('field-notes-press')).toEqual(['New from the press: the spring list']);
+	expect(await emails('kiln-ceramics')).toEqual(['Glaze notes: celadon, twelve ways']);
+	expect(await emails('tidewater-outdoors')).toEqual(['The lowest tides of the season']);
 	// The public pages test's shop starts with nothing public.
 	expect(await emails('public-pages-test-shop')).toEqual([]);
 
