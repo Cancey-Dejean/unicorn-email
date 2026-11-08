@@ -1,0 +1,172 @@
+* {
+	box-sizing: border-box;
+	margin: 0;
+}
+body {
+	--clay: #1d1b19;
+	--slip: #2a2724;
+	--bone: #ede6da;
+	--ash: #a39a8c;
+	--jade: #9cc3a6;
+	background-color: var(--clay);
+	/* Fine grain, like unglazed stoneware. */
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	color: var(--bone);
+	font-family: 'Gill Sans', 'Gill Sans MT', 'Trebuchet MS', sans-serif;
+	line-height: 1.55;
+}
+.kiln {
+	max-width: 46rem;
+	margin: 0 auto;
+	padding: 3.5rem 2rem 4rem;
+}
+.label,
+.meta,
+h2,
+table {
+	font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+.label {
+	font-size: 0.75rem;
+	letter-spacing: 0.08em;
+	color: var(--ash);
+}
+h1 {
+	margin-top: 1.5rem;
+	font-size: clamp(3rem, 13vw, 5.5rem);
+	font-weight: 300;
+	line-height: 0.92;
+	letter-spacing: -0.035em;
+	color: var(--jade);
+}
+.lede {
+	max-width: 30rem;
+	margin-top: 1.5rem;
+	color: var(--bone);
+	font-size: 1.0625rem;
+	opacity: 0.85;
+}
+
+section {
+	margin-top: 3.5rem;
+}
+h2 {
+	padding-bottom: 0.6rem;
+	border-bottom: 1px solid rgb(237 230 218 / 0.18);
+	font-size: 0.75rem;
+	font-weight: 400;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--ash);
+}
+
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 1.75rem 1.25rem;
+	margin-top: 1.75rem;
+	padding: 0;
+	list-style: none;
+}
+/* Each tile: a glaze pooled thicker at the centre, breaking thin at the rim. */
+.swatch {
+	display: block;
+	aspect-ratio: 1;
+	border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+	box-shadow:
+		inset 0 -10px 18px rgb(0 0 0 / 0.35),
+		inset 0 8px 14px rgb(255 255 255 / 0.18),
+		0 14px 24px -12px rgb(0 0 0 / 0.8);
+}
+.s1 {
+	background: radial-gradient(circle at 40% 35%, #e3f0e2, #bcd8c0 45%, #8fb39a 80%, #6f8f78);
+}
+.s2 {
+	background: radial-gradient(circle at 50% 55%, #2f6b5e, #4e8f7d 40%, #8fbfae 75%, #c9dccf);
+}
+.s3 {
+	background: radial-gradient(circle at 35% 40%, #d5ebe6, #9fcfc4 50%, #6aa79b 85%);
+}
+.s4 {
+	background: radial-gradient(circle at 55% 50%, #3e5b38, #6e8f5a 45%, #a9c08f 85%, #c8d5b0);
+}
+.s5 {
+	background:
+		repeating-linear-gradient(32deg, transparent 0 13px, rgb(40 60 55 / 0.35) 13px 14px),
+		repeating-linear-gradient(-58deg, transparent 0 19px, rgb(40 60 55 / 0.3) 19px 20px),
+		radial-gradient(circle at 45% 40%, #eef6f1, #c7e0d5 60%, #9dc2b3);
+}
+.s6 {
+	background: radial-gradient(circle at 40% 60%, #6b6a3a, #8d8a4e 40%, #b6b27a 80%, #d3cfa0);
+}
+.name {
+	margin-top: 0.75rem;
+	font-size: 1.0625rem;
+}
+.meta {
+	font-size: 0.6875rem;
+	color: var(--ash);
+}
+
+table {
+	width: 100%;
+	margin-top: 1rem;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+}
+th {
+	padding: 0.5rem 0;
+	text-align: left;
+	font-weight: 400;
+	color: var(--ash);
+}
+td {
+	padding: 0.7rem 0;
+	border-top: 1px solid rgb(237 230 218 / 0.12);
+}
+td:first-child {
+	width: 4rem;
+	color: var(--ash);
+}
+tbody tr:nth-child(3) td {
+	color: #f2a65a;
+}
+
+.drop {
+	padding: 2rem;
+	background: var(--slip);
+	border-radius: 2rem 2rem 2rem 0.5rem;
+}
+.drop p {
+	font-size: 1.125rem;
+}
+.drop strong {
+	color: var(--jade);
+	font-weight: 600;
+}
+.cta {
+	display: inline-block;
+	margin-top: 1.25rem;
+	padding: 0.85rem 1.4rem;
+	border-radius: 999px;
+	background: var(--jade);
+	color: var(--clay);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+@media (max-width: 520px) {
+	.kiln {
+		padding: 2.5rem 1.25rem 3rem;
+	}
+	.tiles {
+		grid-template-columns: repeat(2, 1fr);
+	}
+	.drop {
+		padding: 1.5rem;
+	}
+	.cta {
+		display: block;
+		text-align: center;
+	}
+}

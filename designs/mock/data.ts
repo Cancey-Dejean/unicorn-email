@@ -215,6 +215,40 @@ export const promotions = {
 		preheader: 'What our guides carry, and what they leave at home.',
 		authoredWith: 'css',
 		...sources['coast-trail']
+	},
+	// One public email per brand (the brand pages, issue 167), for those whose other sample stays
+	// subscribers only.
+	fenwickChair: {
+		slug: 'fenwick-chair',
+		publisher: publishers.alderOak,
+		title: 'From one oak board: the Fenwick chair',
+		preheader: 'Eleven hours at the bench, four joints, no screws.',
+		authoredWith: 'css',
+		...sources['fenwick-chair']
+	},
+	springList: {
+		slug: 'spring-list',
+		publisher: publishers.fieldNotes,
+		title: 'New from the press: the spring list',
+		preheader: 'Five books, set by hand and bound to last. Preorders ship in March.',
+		authoredWith: 'css',
+		...sources['spring-list']
+	},
+	celadonNotes: {
+		slug: 'celadon-notes',
+		publisher: publishers.kiln,
+		title: 'Glaze notes: celadon, twelve ways',
+		preheader: 'Twelve test tiles, one glaze, fired to 1,280 °C. Six made the cut.',
+		authoredWith: 'css',
+		...sources['celadon-notes']
+	},
+	lowTides: {
+		slug: 'low-tides',
+		publisher: publishers.tidewater,
+		title: 'The lowest tides of the season',
+		preheader: 'Four mornings to walk the reef, with times and heights for each.',
+		authoredWith: 'css',
+		...sources['low-tides']
 	}
 } satisfies Record<string, Promotion>;
 

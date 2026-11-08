@@ -38,14 +38,16 @@ test("a designer sees their own publisher's promotions: the draft and the publis
 	expect(rows.map((r) => [r.title, r.status])).toEqual(
 		expect.arrayContaining([
 			['New: walnut side table', 'draft'],
-			['The Autumn Table: 20% off solid oak dining', 'published']
+			['The Autumn Table: 20% off solid oak dining', 'published'],
+			// Public on the brand page, published without a send.
+			['From one oak board: the Fenwick chair', 'published']
 		])
 	);
-	expect(rows).toHaveLength(2);
+	expect(rows).toHaveLength(3);
 	const draft = rows.find((r) => r.status === 'draft')!;
 	expect(draft.draftId).toBeDefined();
 	expect(draft.preview?.html).toContain('The Autumn Table');
-	const published = rows.find((r) => r.status === 'published')!;
+	const published = rows.find((r) => r.title === 'The Autumn Table: 20% off solid oak dining')!;
 	// Two subscribers received the Autumn Table's one campaign.
 	expect(published.delivered).toBe(2);
 	expect(published.preview).toBeUndefined();
