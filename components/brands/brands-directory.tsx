@@ -92,14 +92,25 @@ export function BrandsDirectory({
 					{shown.length === 1 ? '1 brand' : `${shown.length} brands`}
 				</p>
 
-				{shown.length === 0 ? (
+				{brands.length === 0 ? (
+					// Nothing to search yet, as on a new site: no search advice, nothing to reset.
+					<Empty className="mt-8">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<SearchXIcon />
+							</EmptyMedia>
+							<EmptyTitle>No brands yet</EmptyTitle>
+							<EmptyDescription>Brands show up here once they join Unicorn Email.</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
+				) : shown.length === 0 ? (
 					<Empty className="mt-8">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
 								<SearchXIcon />
 							</EmptyMedia>
 							<EmptyTitle>
-								{query.trim() ? `No brands match “${query.trim()}”` : 'No brands here yet'}
+								{words ? `No brands match “${query.trim()}”` : 'No brands in this category'}
 							</EmptyTitle>
 							<EmptyDescription>
 								Check the spelling, or clear the search and category.
