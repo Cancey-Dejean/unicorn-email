@@ -93,11 +93,11 @@ Check each of these on the live site:
 - [ ] Signing up, following a publisher and opening a promotion all work.
 - [ ] `/admin` opens for the SuperAdmin and no one else.
 - [x] `/design` returns a 404 (checked 12 November 2026).
-- [ ] A branch pushed to GitHub doesn't create a Vercel deployment.
+- [x] A branch pushed to GitHub doesn't create a Vercel deployment (checked 13 November 2026).
 - [ ] A deliberate test error reaches Sentry, the alert email arrives, and the stack trace is readable.
 - [ ] Sentry sets no cookies. Update the policy with the result.
 - [ ] Before any public launch, finish `docs/privacy-policy.md`, so `/privacy` is no longer a draft.
-- [ ] A rollback works, as below. Record the date here.
+- [x] A rollback works, as below (tried 13 November 2026).
 - [ ] Update `docs/launch-checklist.md`, which has only been run on development. Repeat the signed-out and subscribers-only checks by hand on the live site.
 
 ## Errors
@@ -122,7 +122,19 @@ The Free plan has no automatic backups, and keeps two at most.
 
 ## Rollback
 
-**The app only:** in Vercel, open Deployments, pick the last good one and choose Instant Rollback. This doesn't touch Convex, so use it only when that deployment still works with the current Convex functions. Vercel may stop promoting new deploys until you promote one again. Check the current behaviour, and what Hobby allows, when trying this.
+**The app only:** in Vercel, open Deployments, pick the last good one and choose Instant Rollback, or from a folder linked to the project:
+
+```bash
+vercel rollback <last good deployment URL>
+```
+
+It takes a few seconds and works on Hobby. It doesn't touch Convex, so use it only when that deployment still works with the current Convex functions. While rolled back, new deploys of `main` build but don't go live. When the fix is ready, promote a deploy to go back to normal:
+
+```bash
+vercel promote <deployment URL> --yes
+```
+
+Tried on 13 November 2026: rolled back to the previous deploy, checked the live site served it, then promoted the latest again.
 
 **The app and Convex functions:** revert the merge on `main`:
 
