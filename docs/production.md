@@ -4,7 +4,13 @@ Production is the Next.js app on Vercel, Convex for data and Clerk for sign-in. 
 
 **Who responds:** Cancey Dejean owns production and every incident. Sentry's alerts go to their email.
 
-**Not set up yet.** The steps below haven't been run, so they may need correcting the first time. Issue #59 stays open until production deploys from `main` and a rollback has been tried once.
+**Live since 12 November 2026** at https://unicornemail.com. Sentry isn't set up yet. Issue #59 stays open until the checks under "After the first deploy" are done and a rollback has been tried once.
+
+| Service | Production                                                                       |
+| ------- | -------------------------------------------------------------------------------- |
+| Vercel  | Project `unicorn-email`. `unicornemail.com`, with `www` redirecting to it (308)  |
+| Convex  | Deployment `quick-guanaco-269`                                                   |
+| Clerk   | The Unicorn Email app's production instance, at `https://clerk.unicornemail.com` |
 
 ## Plans
 
@@ -15,72 +21,70 @@ Production is the Next.js app on Vercel, Convex for data and Clerk for sign-in. 
 | Sentry  | Developer (free) | One user, with email alerts.                                                                                                  |
 | Clerk   | Check on sign-up | The production instance needs a domain you control, with access to its DNS.                                                   |
 
-## Before production: on the development services
+## Keeping secrets off the screen
 
-To see the app working on Vercel before the production services exist, it can run on the development Convex deployment and Clerk instance, the ones `.env.local` uses. `scripts/vercel-build.sh` (the build command) only builds the app when there is no `CONVEX_DEPLOY_KEY`, so a Vercel build never pushes functions to the shared development deployment. Push them the usual way, and only with the owner's OK.
+Copy a secret, then pipe it in, so it never appears in the terminal, shell history or a chat with an AI agent:
 
-Set these in Vercel for the Production environment, from `.env.local`:
+```bash
+pbpaste | bunx convex env set --prod CLERK_WEBHOOK_SECRET
+pbpaste | vercel env add CLERK_SECRET_KEY production
+```
 
-| Variable                                                | Value                                                  |
-| ------------------------------------------------------- | ------------------------------------------------------ |
-| `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` | The development deployment's URLs                      |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | The development instance's `pk_test_…` and `sk_test_…` |
-| The four `NEXT_PUBLIC_CLERK_…_URL` variables            | As in the table under "First deploy"                   |
+`bunx convex deployment token create` writes the new deploy key to **stderr**, not stdout. Piping only stdout passes on nothing, and `2>&1` shows the key on screen. A key that was shown anywhere should be deleted with `bunx convex deployment token delete <name> --prod`.
 
-What to expect:
+## How production was set up
 
-- It shares data, the seed people and the 1 GB monthly I/O with local development and CI. Use it to look around, not for real people.
-- Clerk shows its development-mode notice, and development instances have strict usage limits.
-- The functions are whatever was last pushed to the development deployment, which may be from a branch rather than `main`.
+The order used on 12 November 2026, for rebuilding it or setting up another environment.
 
-When the steps below are done, delete `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` and `CONVEX_DEPLOYMENT` from Vercel, replace the Clerk keys with the live ones, and add `CONVEX_DEPLOY_KEY`.
+1. **Convex.** Every project already has a production deployment, so there's nothing to create. Don't make the deploy key until step 6: once Vercel has it, every build of `main` deploys functions, and they won't deploy before step 3.
+2. **Clerk.** Create the production instance for the domain (in the dashboard, or `create_production_instance` with the Clerk tools). It copies the development instance's settings, including the `convex` JWT template, with Organizations off.
+   - Add the five CNAME records it lists in Cloudflare, set to **DNS only**. Proxied records stop Clerk verifying the domain and issuing certificates.
+   - Clerk's shared Google credentials only work in development. "Continue with Google" needs your own Google OAuth client ID and secret, added in the production instance's SSO settings.
 
-## First deploy
-
-Do these in order. The domain has to be chosen first.
-
-1. **Convex.** Create the production deployment in the dashboard, then generate a production deploy key.
-2. **Clerk.** Create the production instance for the domain and add the DNS records it lists.
-   - Create the `convex` JWT template, as on the development instance.
-   - Keep Organizations switched off.
-   - Add your own Google OAuth credentials for "Continue with Google", and check the other sign-in settings match development.
-3. **Convex settings.** Set these on the production deployment:
+3. **Convex settings.**
 
    ```bash
-   bunx convex env set --prod CLERK_JWT_ISSUER_DOMAIN <production Frontend API URL>
+   bunx convex env set --prod CLERK_JWT_ISSUER_DOMAIN https://clerk.unicornemail.com
    ```
 
-4. **Clerk webhook.** Add an endpoint at `<production Convex site URL>/clerk-users-webhook`, subscribed to `user.created`, `user.updated` and `user.deleted`. Then set its secret:
+4. **Clerk webhook.** On the production instance, add an endpoint at `https://quick-guanaco-269.convex.site/clerk-users-webhook`, subscribed to `user.created`, `user.updated` and `user.deleted`. Set its signing secret with `pbpaste`, as above. The development instance needs its own endpoint and secret, on the development deployment. Without it, profile changes and deletions in Clerk never reach Convex, because `ensureUser` only creates a user's row.
+5. **Sentry** (not done yet). Create a Next.js project and an auth token. Add an alert rule that emails you when a new issue appears.
+6. **Vercel.** `vercel.json` sets the build command and limits deploys to `main`. Set these for the Production environment only:
+
+   | Variable                                          | Value                                    |
+   | ------------------------------------------------- | ---------------------------------------- |
+   | `CONVEX_DEPLOY_KEY`                               | A production deploy key, made as below   |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`               | `pk_live_…` from the production instance |
+   | `CLERK_SECRET_KEY`                                | `sk_live_…` from the production instance |
+   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`                   | `/sign-in`                               |
+   | `NEXT_PUBLIC_CLERK_SIGN_UP_URL`                   | `/sign-up`                               |
+   | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/`                                      |
+   | `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/`                                      |
+   | `NEXT_PUBLIC_SENTRY_DSN`                          | From step 5                              |
+   | `SENTRY_ORG`, `SENTRY_PROJECT`                    | From step 5                              |
+   | `SENTRY_AUTH_TOKEN`                               | From step 5                              |
+
+   The build sets `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL` itself, so leave them out, along with `CONVEX_DEPLOYMENT`. To make the deploy key and hand it to Vercel without showing it, run this from the project folder, with `<linked folder>` a folder linked to the Vercel project:
 
    ```bash
-   bunx convex env set --prod CLERK_WEBHOOK_SECRET <signing secret>
+   key=$(bunx convex deployment token create vercel-production --prod 2>&1 | grep -oE 'prod:[a-z0-9-]+\|[A-Za-z0-9+/=_-]+'); printf '%s' "$key" | (cd <linked folder> && vercel env add CONVEX_DEPLOY_KEY production); unset key
    ```
 
-5. **Sentry.** Create a Next.js project and an auth token. Add an alert rule that emails you when a new issue appears.
-6. **Vercel.** Import the GitHub repository. `vercel.json` sets the build command and limits deploys to `main`. Set these for the Production environment only:
+   Add `unicornemail.com` and `www.unicornemail.com` to the project, with `www` redirecting to the apex. In Cloudflare, either an A record to `76.76.21.21` or a CNAME to the target Vercel shows works, set to DNS only. Then redeploy the latest `main` to production, without the build cache.
 
-   | Variable                                          | Value                   |
-   | ------------------------------------------------- | ----------------------- |
-   | `CONVEX_DEPLOY_KEY`                               | From step 1             |
-   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`               | `pk_live_…` from step 2 |
-   | `CLERK_SECRET_KEY`                                | `sk_live_…` from step 2 |
-   | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`                   | `/sign-in`              |
-   | `NEXT_PUBLIC_CLERK_SIGN_UP_URL`                   | `/sign-up`              |
-   | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/`                     |
-   | `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/`                     |
-   | `NEXT_PUBLIC_SENTRY_DSN`                          | From step 5             |
-   | `SENTRY_ORG`, `SENTRY_PROJECT`                    | From step 5             |
-   | `SENTRY_AUTH_TOKEN`                               | From step 5             |
-
-   The build sets `NEXT_PUBLIC_CONVEX_URL` itself. Add the domain, then deploy.
-
-7. **First admin.** Sign up on the live site, then make yourself the SuperAdmin. This works only while there is none:
+7. **First admin.** Sign up on the live site, then make yourself the SuperAdmin. This works only while there is none, and it prints nothing when it succeeds. The role is a row in `platformRoles`, not a field on the user:
 
    ```bash
    bunx convex run --prod admin:makeFirstSuperAdmin '{"email":"<the email you signed up with>"}'
    ```
 
+8. **Check the webhook.** In Clerk, the production endpoint's Message Attempts should show your `user.created` as succeeded. A `400 Invalid signature` means the secret on Convex doesn't match the endpoint's.
+
 Never run `vp run seed` against production. It refuses a live Clerk key or a production deployment.
+
+### Before production existed
+
+Without `CONVEX_DEPLOY_KEY`, `scripts/vercel-build.sh` only builds the app, against the `NEXT_PUBLIC_CONVEX_URL` set in Vercel. That let the app run on Vercel against the development deployment and Clerk instance before production was ready, and a Vercel build never pushes functions to the shared development deployment.
 
 ## After the first deploy
 
@@ -88,7 +92,7 @@ Check each of these on the live site:
 
 - [ ] Signing up, following a publisher and opening a promotion all work.
 - [ ] `/admin` opens for the SuperAdmin and no one else.
-- [ ] `/design` returns a 404.
+- [x] `/design` returns a 404 (checked 12 November 2026).
 - [ ] A branch pushed to GitHub doesn't create a Vercel deployment.
 - [ ] A deliberate test error reaches Sentry, the alert email arrives, and the stack trace is readable.
 - [ ] Sentry sets no cookies. Update the policy with the result.
