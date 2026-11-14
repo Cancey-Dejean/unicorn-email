@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
+import { useInertBehind } from '@/components/ui/use-inert-behind';
 import { XIcon } from 'lucide-react';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -44,6 +45,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
 	showCloseButton?: boolean;
 }) {
+	const inertBehind = useInertBehind();
 	return (
 		<DialogPortal>
 			<DialogOverlay />
@@ -54,6 +56,7 @@ function DialogContent({
 					className
 				)}
 				{...props}
+				ref={inertBehind}
 			>
 				{children}
 				{showCloseButton && (

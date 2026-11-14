@@ -4,6 +4,8 @@ import * as React from 'react';
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { cn } from 'cn';
 
+import { useInertBehind } from '@/components/ui/use-inert-behind';
+
 type DrawerContextProps = {
 	hasSnapPoints: boolean;
 	modal: DrawerPrimitive.Root.Props['modal'];
@@ -93,6 +95,7 @@ function DrawerSwipeHandle({ className, ...props }: React.ComponentProps<'div'>)
 function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.Props) {
 	const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer();
 	const swipeAxis = swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x';
+	const inertBehind = useInertBehind(modal === true);
 
 	return (
 		<DrawerPortal data-slot="drawer-portal">
@@ -134,6 +137,7 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
 						className
 					)}
 					{...props}
+					ref={inertBehind}
 				>
 					{showSwipeHandle && <DrawerSwipeHandle />}
 					<DrawerPrimitive.Content

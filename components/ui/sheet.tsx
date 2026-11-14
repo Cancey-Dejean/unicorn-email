@@ -5,6 +5,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
+import { useInertBehind } from '@/components/ui/use-inert-behind';
 import { XIcon } from 'lucide-react';
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -46,6 +47,7 @@ function SheetContent({
 	side?: 'top' | 'right' | 'bottom' | 'left';
 	showCloseButton?: boolean;
 }) {
+	const inertBehind = useInertBehind();
 	return (
 		<SheetPortal>
 			<SheetOverlay />
@@ -57,6 +59,7 @@ function SheetContent({
 					className
 				)}
 				{...props}
+				ref={inertBehind}
 			>
 				{children}
 				{showCloseButton && (

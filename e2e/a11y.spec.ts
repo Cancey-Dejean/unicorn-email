@@ -160,6 +160,9 @@ test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with red
 	await page.goto('/account');
 	const open = page.getByRole('button', { name: 'Delete account' });
 	await open.focus();
+	// Held from before the dialog opens: once the page behind is hidden, the name matches the
+	// dialog's own Delete account button instead.
+	const opener = await open.elementHandle();
 	await page.keyboard.press('Enter');
 	const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
 	await expect(dialog.getByLabel('Type DELETE to confirm')).toBeFocused();
@@ -169,23 +172,27 @@ test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with red
 		)
 		.toBe('1');
 
-	for (let i = 0; i < 6; i++) {
-		await page.keyboard.press('Tab');
-		// Base UI's focus guards and the document take a turn between loops (#188), and a guard
-		// passes focus on a moment after it arrives, so this waits for focus to settle. Nothing on the
-		// page behind the dialog keeps it.
-		const behind = () =>
-			page.evaluate(() => {
-				const active = document.activeElement as HTMLElement;
-				const inside =
-					active === document.body ||
-					active.getAttribute('data-base-ui-focus-guard') !== null ||
-					active.closest('[role=dialog]') !== null;
-				return inside ? null : `${active.tagName} ${active.textContent?.slice(0, 40)}`;
-			});
-		await expect.poll(behind, { timeout: 1000 }).toBeNull();
-	}
+	// Base UI's focus guards hand focus back a frame after Tab reaches them, so a held-down Tab
+	// used to reach the page behind in between (#188). The page is inert now, so record every
+	// element that takes focus, however briefly, while Tab is pressed as fast as it can be.
+	await page.evaluate(() => {
+		const reached: string[] = [];
+		(window as unknown as { reachedBehind: string[] }).reachedBehind = reached;
+		document.addEventListener('focusin', (event) => {
+			const target = event.target as HTMLElement;
+			if (!target.closest('[data-base-ui-portal]'))
+				reached.push(`${target.tagName} ${target.textContent?.slice(0, 40)}`);
+		});
+	});
+	for (let i = 0; i < 30; i++) await page.keyboard.press('Tab');
+	await expect(dialog).toBeVisible();
+	expect(
+		await page.evaluate(() => (window as unknown as { reachedBehind: string[] }).reachedBehind)
+	).toEqual([]);
+	// The button that opened it sits on the inert page, and comes back once the dialog closes.
+	expect(await opener?.evaluate((element) => element.closest('[inert]') !== null)).toBe(true);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(open).toBeFocused();
+	expect(await page.locator('[inert]').count()).toBe(0);
 });
