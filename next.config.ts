@@ -25,11 +25,13 @@ const nextConfig: NextConfig = {
 	}
 };
 
-// Uploads source maps when these are set, as on Vercel, so Sentry shows readable stack traces.
+// Uploads source maps when SENTRY_AUTH_TOKEN is set, as on Vercel, so Sentry shows readable stack
+// traces. Locally the token comes from the git-ignored .env.sentry-build-plugin.
 export default withSentryConfig(nextConfig, {
-	org: process.env.SENTRY_ORG,
-	project: process.env.SENTRY_PROJECT,
+	org: 'gardern-east',
+	project: 'unicorn-email',
 	authToken: process.env.SENTRY_AUTH_TOKEN,
+	widenClientFileUpload: true,
 	silent: !process.env.CI,
 	telemetry: false
 });
