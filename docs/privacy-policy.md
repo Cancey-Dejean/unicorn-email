@@ -6,5 +6,5 @@ The policy's text lives in [`components/privacy/policy-sections.tsx`](../compone
 
 - [ ] Fill in the marked blanks: the legal name and address, privacy contact, last-updated date, minimum age, and how people hear about big changes.
 - [ ] Have a lawyer review it for the places Unicorn Email will operate. That includes the legal bases, any EU or UK representative, the services' locations and transfer safeguards, rights by region, limits for inactive accounts, and whether the line at sign-up is enough.
-- [ ] Confirm on the live site that Sentry sets no cookies (`docs/production.md`).
+- [x] Confirm on the live site that Sentry sets no cookies (checked 13 November 2026).
 - [ ] Take out the Draft notice in `app/(public)/privacy/page.tsx`.
