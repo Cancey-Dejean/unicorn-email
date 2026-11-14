@@ -123,17 +123,20 @@ export function ModerationQueue() {
 		}
 	};
 
-	const undo = () =>
-		last &&
-		run(async () => {
-			try {
-				await last.undo();
-				setLast(null);
-			} catch (error) {
-				setLast(null);
-				throw error;
-			}
-		}).then(() => undefined);
+	const undo = async () => {
+		if (!last) return;
+		setBusy(true);
+		setProblem(null);
+		try {
+			await last.undo();
+		} catch {
+			// Most often a send that has already started going out.
+			setProblem('That can’t be undone any more: it has already gone ahead.');
+		} finally {
+			setLast(null);
+			setBusy(false);
+		}
+	};
 
 	const approve = (item: Item) =>
 		item.kind === 'held'
