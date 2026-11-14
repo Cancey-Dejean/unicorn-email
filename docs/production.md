@@ -87,6 +87,8 @@ Without `CONVEX_DEPLOY_KEY`, `scripts/vercel-build.sh` only builds the app, agai
 
 ## Content origin
 
+**On in production since 14 November 2026:** both settings are set on `quick-guanaco-269` and the flag is on. A bad link gets `403` there, so the route is set up. There were no brands yet, so no promotion had loaded from it; that is the last check below.
+
 Published promotions can be served from the Convex site instead of inside the app's page (issue 61, [ADR-002](adr/002-content-trust-boundary.md#the-content-origin)). It needs two settings on each deployment. The secret is made and set in one step, so it never appears on screen:
 
 ```bash
@@ -108,6 +110,7 @@ Without both settings, or with the flag off, no links are issued and promotions 
 Check each of these on the live site:
 
 - [ ] Signing up, following a publisher and opening a promotion all work.
+- [ ] The opened promotion loads from the content origin: its frame's `src` starts with `https://quick-guanaco-269.convex.site/content/`, in the inbox and on the brand's public page. If it doesn't load, turn the `contentOrigin` flag off (above) and readers fall back at once.
 - [ ] `/admin` opens for the SuperAdmin and no one else.
 - [x] `/design` returns a 404 (checked 12 November 2026).
 - [x] A branch pushed to GitHub doesn't create a Vercel deployment (checked 13 November 2026).
