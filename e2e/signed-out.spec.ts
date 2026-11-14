@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { frameSource, frameText } from './promotion-frame';
 
 test('the home page offers sign-in and sign-up', async ({ page }) => {
 	await page.goto('/');
@@ -97,7 +98,8 @@ test('a visitor browses a brand and opens an email by its own link', async ({ pa
 	// The brand's newest email is in the reading pane.
 	const frame = page.locator(`iframe[title="Email from Northwind Coffee: ${guji}"]`);
 	await expect(frame).toBeVisible();
-	expect(await frame.getAttribute('srcdoc')).toContain('Guji');
+	await frameSource(frame);
+	await expect.poll(() => frameText(frame)).toContain('Guji');
 
 	await emails.getByRole('link', { name: new RegExp(guji) }).click();
 	await expect(page).toHaveURL(/\/brands\/northwind-coffee\/[^/]+$/);

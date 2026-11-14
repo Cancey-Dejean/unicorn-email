@@ -6,6 +6,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { PromotionFrame } from '@/components/promotion-frame';
+import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { Button } from '@/components/ui/button';
 import {
 	Sheet,
@@ -103,6 +104,11 @@ export function PromotionSheet({
 	onClose: () => void;
 }) {
 	const promotion = useQuery(api.admin.promotion, promotionId ? { promotionId } : 'skip');
+	const linkWindow = useLinkWindow(promotionId ?? '');
+	const link = useQuery(
+		api.admin.contentLink,
+		promotionId ? { promotionId, window: linkWindow } : 'skip'
+	);
 	return (
 		<Sheet open={promotionId !== null} onOpenChange={(open) => !open && onClose()}>
 			<SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
@@ -127,7 +133,9 @@ export function PromotionSheet({
 						</SheetHeader>
 						<div className="min-h-0 flex-1 border-t">
 							<PromotionFrame
+								key={promotion._id}
 								promotion={promotion}
+								{...frameSource(link)}
 								title={`Promotion from ${promotion.publisher}: ${promotion.title}`}
 							/>
 						</div>

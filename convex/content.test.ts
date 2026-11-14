@@ -1,6 +1,6 @@
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import {
 	contentLinkWindowMs,
 	linkExpiry,
@@ -85,6 +85,9 @@ async function seed() {
 			startedAt: 0
 		});
 		const deliveryId = (await deliver(ctx, { campaignId, subscriberId: subscriber }))!;
+		const admin = await user('admin');
+		await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+		await ctx.db.insert('featureFlags', { name: 'contentOrigin', enabled: true });
 		return { promotionId, artifactId, deliveryId };
 	});
 	const as = (clerkId: string) =>
@@ -154,6 +157,43 @@ describe('who gets a link', () => {
 		const { as, deliveryId } = await seed();
 		vi.stubEnv('CONTENT_SIGNING_SECRET', '');
 		expect(await as('subscriber').query(api.inbox.contentLink, { deliveryId, window })).toBeNull();
+	});
+
+	test('turning the flag off stops every link at once, so readers render in place', async () => {
+		const { t, as, deliveryId, promotionId } = await seed();
+		await t.run((ctx) => ctx.db.patch(promotionId, { visibility: 'public' }));
+		const links = () =>
+			Promise.all([
+				as('subscriber').query(api.inbox.contentLink, { deliveryId, window }),
+				t.query(api.brands.contentLink, { slug: 'alder-oak', promotionId, window }),
+				as('admin').query(api.admin.contentLink, { promotionId, window })
+			]);
+		expect((await links()).every((link) => link !== null)).toBe(true);
+		await t.mutation(internal.featureFlags.set, { name: 'contentOrigin', enabled: false });
+		expect(await links()).toEqual([null, null, null]);
+		await t.mutation(internal.featureFlags.set, { name: 'contentOrigin', enabled: true });
+		expect((await links()).every((link) => link !== null)).toBe(true);
+	});
+
+	test('a flag with no row is off', async () => {
+		const { t, as, deliveryId } = await seed();
+		await t.run(async (ctx) => {
+			for (const flag of await ctx.db.query('featureFlags').collect())
+				await ctx.db.delete(flag._id);
+		});
+		expect(await as('subscriber').query(api.inbox.contentLink, { deliveryId, window })).toBeNull();
+	});
+
+	test('only a super admin gets an admin link, and none for a promotion taken down', async () => {
+		const { t, as, promotionId } = await seed();
+		expect(
+			(await as('admin').query(api.admin.contentLink, { promotionId, window }))?.url
+		).toContain('/content/');
+		await expect(
+			as('subscriber').query(api.admin.contentLink, { promotionId, window })
+		).rejects.toThrow();
+		await t.run((ctx) => ctx.db.patch(promotionId, { status: 'removed' }));
+		expect(await as('admin').query(api.admin.contentLink, { promotionId, window })).toBeNull();
 	});
 
 	test('anyone gets a link to a public email, and nobody to a private one', async () => {

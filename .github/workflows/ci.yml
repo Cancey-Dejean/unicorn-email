@@ -54,6 +54,9 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_CONVEX_URL: ${{ secrets.NEXT_PUBLIC_CONVEX_URL }}
+      # The dev deployment has the contentOrigin flag on, so readers' frames must load from the
+      # content origin rather than fall back to rendering in place (issue 62).
+      E2E_CONTENT_ORIGIN: 'on'
     steps:
       - name: No keys
         if: env.CLERK_SECRET_KEY == ''

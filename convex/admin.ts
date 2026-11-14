@@ -10,6 +10,7 @@ import {
 } from './_generated/server';
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
+import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { requireSuperAdmin } from './lib/auth';
 import { redactNote } from './lib/redact';
 import { auditAction, promotionStatus, publisherStatus } from './schema';
@@ -424,6 +425,26 @@ export const promotion = query({
 			html: artifact.html,
 			css: artifact.css
 		};
+	}
+});
+
+/**
+ * A signed link to the promotion's current revision on the content origin (issue 62), for
+ * `window`, the hour on the admin's device (see `linkExpiry`). Null for a promotion taken down,
+ * which the content origin no longer serves: the sheet then shows it in place, from `promotion`.
+ */
+export const contentLink = query({
+	args: { promotionId: v.id('promotions'), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { promotionId, window }) => {
+		await requireSuperAdmin(ctx);
+		const expires = linkExpiry(window, Date.now());
+		const promotion = await ctx.db.get(promotionId);
+		if (expires === null || promotion === null || promotion.status === 'removed') return null;
+		if (promotion.currentRevisionId === undefined) return null;
+		const revision = await ctx.db.get(promotion.currentRevisionId);
+		if (revision === null) return null;
+		return signedContentLink(ctx, { promotionId, artifactId: revision.artifactId, expires });
 	}
 });
 

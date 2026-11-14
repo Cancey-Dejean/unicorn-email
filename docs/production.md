@@ -94,7 +94,14 @@ openssl rand -hex 32 | bunx convex env set --prod CONTENT_SIGNING_SECRET
 bunx convex env set --prod CONTENT_FRAME_ANCESTORS https://unicornemail.com
 ```
 
-`CONTENT_FRAME_ANCESTORS` lists the app origins allowed to frame promotions, separated by spaces. Development needs the local ones instead (`http://localhost:3000 http://localhost:5173 http://localhost:5180`). Without both settings, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
+`CONTENT_FRAME_ANCESTORS` lists the app origins allowed to frame promotions, separated by spaces. Development needs the local ones instead (`http://localhost:3000 http://localhost:5173 http://localhost:5180`). Then turn the frames over to it with the `contentOrigin` flag (issue 62). It takes effect at once for everyone, and turning it off is the rollback, with no deploy:
+
+```bash
+bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": true}'
+bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": false}'
+```
+
+Without both settings, or with the flag off, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
 
 ## After the first deploy
 

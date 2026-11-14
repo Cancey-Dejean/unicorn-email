@@ -12,12 +12,15 @@ export function PublicEmail({
 	brand,
 	email,
 	html,
-	css
+	css,
+	src
 }: {
 	brand: { name: string; slug: string };
 	email: { _id: string; title: string; publishedAt: number };
 	html: string;
 	css: string;
+	/** A signed content-origin link (issue 62), or null to render in place. */
+	src: string | null;
 }) {
 	return (
 		<article className="flex min-h-0 flex-1 flex-col" aria-label={email.title}>
@@ -37,6 +40,7 @@ export function PublicEmail({
 					<PromotionFrame
 						key={email._id}
 						promotion={{ html, css }}
+						src={src}
 						title={`Email from ${brand.name}: ${email.title}`}
 					/>
 				</div>

@@ -82,7 +82,7 @@ Publishers' images (issue #46) are served by a Convex HTTP action at `<site URL>
 
 The sandbox gives promotion content an opaque origin inside the app's page. That is enough for static HTML and CSS, but it leaves the content one browser bug away from the app's origin, and it rules out scripted content: a script running inside the app's page can only be kept from the app by an opaque origin, and the browser treats `allow-scripts` with `allow-same-origin` as no sandbox at all.
 
-Phase 7 serves published promotions from a separate origin. Issue #61 built the origin; #62 moves the frame onto it behind a flag, keeping `srcdoc` as the fallback.
+Phase 7 serves published promotions from a separate origin. Issue #61 built the origin; #62 moved the frame onto it behind a flag, keeping `srcdoc` as the fallback.
 
 ### Where
 
@@ -105,7 +105,22 @@ The plan's first idea was content-hash URLs with no auth. Those would make a pro
 - **`Cache-Control: private, max-age=<until the link expires>`**: only the reader's browser keeps it, and only for the link's life. A takedown still applies at once in the app, because its queries stop issuing the link and the frame is removed.
 - `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
 
-The studio keeps `srcdoc` for drafts, which have no artifact yet; they already run with no same-origin access.
+### The frame and the flag
+
+`PromotionFrame` takes a `src`. With one it loads the promotion from the content origin, under the same sandbox; without one it renders the document in place with `srcdoc`, exactly as before.
+
+- The inbox's reading pane and immersive reader (`inbox.contentLink`, through `useDelivery`), the public brand pages (`brands.contentLink`, fetched on the server with each page) and the admin's promotion sheet (`admin.contentLink`) pass a link. The admin link is null for a promotion taken down, which the origin no longer serves, so the sheet shows it in place for review.
+- The studio keeps `srcdoc`: drafts have no artifact yet, and they already run with no same-origin access.
+- The hour a link is asked for is fixed while the same promotion stays open (`useLinkWindow`). A link only has to be valid when the frame loads, and renewing it would reload the frame and lose the reader's place.
+- While the link is loading the frame is held empty, so it doesn't load the promotion twice.
+
+The switch is the `contentOrigin` feature flag, a row in Convex's `featureFlags` table rather than an environment variable or a build setting. Every link query reads it, so turning it off makes them all return null at once, for every open reader, and their frames fall back to `srcdoc` without a reload or a deploy:
+
+```bash
+bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": false}'
+```
+
+A flag with no row is off, and `featureFlags.set` is internal, so only someone with the deployment's CLI access can change it. In CI, `E2E_CONTENT_ORIGIN=on` makes the end-to-end tests fail if a reader's frame renders in place, so the suite runs against the content origin.
 
 That move is a prerequisite for any scripted content (Phase 11).
 

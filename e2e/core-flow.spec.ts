@@ -1,6 +1,7 @@
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedData';
+import { frameSource, frameText } from './promotion-frame';
 
 // The core flow (issue 52): a designer creates a draft and previews it, a subscriber follows,
 // the designer publishes, and the subscriber receives it, reads it in the pane and full screen,
@@ -152,13 +153,13 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		const pane = subscriber.getByRole('dialog');
 		const paneFrame = pane.locator('iframe');
 		await expect(paneFrame).toBeVisible();
-		const content = await paneFrame.getAttribute('srcdoc');
-		expect(content).toContain('The Autumn Table');
+		const content = await frameSource(paneFrame);
+		await expect.poll(() => frameText(paneFrame)).toContain('The Autumn Table');
 		await pane.getByRole('button', { name: 'Expand' }).click();
 		await expect(subscriber).toHaveURL(/\/inbox\/[^/?]+\/expand$/);
 		const immersive = shown(subscriber.locator('iframe'));
 		await expect(immersive).toBeVisible();
-		expect(await immersive.getAttribute('srcdoc')).toBe(content);
+		expect(await frameSource(immersive)).toBe(content);
 
 		// Favorites it, then archives it.
 		await shown(subscriber.getByRole('button', { name: 'Favorite', exact: true })).click();

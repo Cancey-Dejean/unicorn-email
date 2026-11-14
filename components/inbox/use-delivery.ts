@@ -10,6 +10,7 @@ import {
 	type LucideIcon
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { api } from '@/convex/_generated/api';
 
 /** `pressed` is set only for a toggle (Favorite), for `aria-pressed` and its filled star. */
@@ -36,6 +37,13 @@ export function useDelivery(deliveryId: string) {
 	const result = useQuery(api.inbox.get, { deliveryId });
 	const removed = result != null && 'removed' in result;
 	const reader = removed ? null : result;
+	// Where the frame loads the promotion from (issue 62): a signed content-origin link, or in
+	// place when there's none.
+	const linkWindow = useLinkWindow(deliveryId);
+	const link = useQuery(
+		api.inbox.contentLink,
+		reader ? { deliveryId, window: linkWindow } : 'skip'
+	);
 	const update = useMutation(api.inbox.update);
 	const marked = useRef<string | null>(null);
 	const [reporting, setReporting] = useState(false);
@@ -87,5 +95,12 @@ export function useDelivery(deliveryId: string) {
 			]
 		: [];
 
-	return { reader, removed, actions, reporting, closeReport: () => setReporting(false) };
+	return {
+		reader,
+		removed,
+		frame: frameSource(link),
+		actions,
+		reporting,
+		closeReport: () => setReporting(false)
+	};
 }

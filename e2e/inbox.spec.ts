@@ -2,6 +2,7 @@ import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPeople, type SeedPerson } from '../convex/lib/seedData';
 import { paneFrameWidth } from '../lib/preview-width';
+import { frameSource, frameText } from './promotion-frame';
 
 // The subscriber inbox on the seeded data (issue 38). Uses promotions the seed delivers already
 // read, and puts back anything it toggles, so repeated runs leave the seeded inbox as it was.
@@ -37,8 +38,8 @@ test('the pane and the immersive reader show the same revision, and Back returns
 	const pane = page.getByRole('dialog');
 	const paneFrame = pane.locator(`iframe[title="${strideFrame}"]`);
 	await expect(paneFrame).toBeVisible();
-	const paneDocument = await paneFrame.getAttribute('srcdoc');
-	expect(paneDocument).toContain('Stride');
+	const paneDocument = await frameSource(paneFrame);
+	await expect.poll(() => frameText(paneFrame)).toContain('Stride');
 	// The studio's Pane preset (issue 45) previews at exactly this width.
 	expect(await paneFrame.evaluate((frame) => frame.clientWidth)).toBe(paneFrameWidth);
 
@@ -46,7 +47,7 @@ test('the pane and the immersive reader show the same revision, and Back returns
 	await expect(page).toHaveURL(/\/inbox\/[^/?]+\/expand$/);
 	const immersive = shown(page.locator(`iframe[title="${strideFrame}"]`));
 	await expect(immersive).toBeVisible();
-	expect(await immersive.getAttribute('srcdoc')).toBe(paneDocument);
+	expect(await frameSource(immersive)).toBe(paneDocument);
 
 	await page.getByRole('button', { name: 'Back to Inbox' }).click();
 	await expect(page).toHaveURL('/inbox');

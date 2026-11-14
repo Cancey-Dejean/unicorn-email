@@ -5,6 +5,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { PublicEmail } from '@/components/brands/public-email';
 import { api } from '@/convex/_generated/api';
+import { linkWindowNow } from '@/convex/lib/contentLinkWindow';
 
 export async function generateMetadata({
 	params
@@ -32,7 +33,11 @@ export default function BrandEmailPage({ params }: PageProps<'/brands/[slug]/[pr
 
 async function BrandEmail({ params }: Pick<PageProps<'/brands/[slug]/[promotionId]'>, 'params'>) {
 	await connection();
-	const found = await fetchQuery(api.brands.promotion, await params);
+	const args = await params;
+	const [found, link] = await Promise.all([
+		fetchQuery(api.brands.promotion, args),
+		fetchQuery(api.brands.contentLink, { ...args, window: linkWindowNow() })
+	]);
 	if (found === null) notFound();
-	return <PublicEmail {...found} />;
+	return <PublicEmail {...found} src={link?.url ?? null} />;
 }

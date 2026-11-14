@@ -69,7 +69,7 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, removed, actions, reporting, closeReport } = useDelivery(deliveryId);
+	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId);
 	// Paging follows the folder and publisher filter; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(
@@ -163,7 +163,12 @@ export function ImmersiveReader() {
 			</header>
 
 			<main className="min-h-0 flex-1">
-				<PromotionFrame key={delivery._id} promotion={reader} title={frameTitle(delivery)} />
+				<PromotionFrame
+					key={delivery._id}
+					promotion={reader}
+					title={frameTitle(delivery)}
+					{...frame}
+				/>
 			</main>
 
 			{/* Phones: actions move to the bottom, within thumb reach. */}
