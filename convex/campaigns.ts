@@ -12,6 +12,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { assertPublishable, checkTemplate } from './checks';
+import type { Check } from './lib/checks';
 import { requirePublisherMember } from './lib/auth';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { publishRevision, storeArtifact } from './promotions';
@@ -93,8 +94,8 @@ export const publish = action({
 			idempotencyKey: args.idempotencyKey
 		});
 		if (draft.campaignId !== null) return draft.campaignId;
-		const css = await checkedCss(ctx, args.templateId, args.version, draft);
-		return await ctx.runMutation(internal.campaigns.start, { ...args, css });
+		const { css, warnings } = await checkedCss(ctx, args.templateId, args.version, draft);
+		return await ctx.runMutation(internal.campaigns.start, { ...args, css, warnings });
 	}
 });
 
@@ -137,16 +138,24 @@ async function checkedCss(
 	templateId: Id<'templates'>,
 	version: number,
 	draft: { publisherId: Id<'publishers'>; html: string; css: string; version: number }
-): Promise<string> {
+): Promise<{ css: string; warnings: string[] }> {
 	if (draft.version !== version) throw new ConvexError({ code: 'CHANGED' });
-	assertPublishable(await checkTemplate(ctx, templateId));
+	const checks = await checkTemplate(ctx, templateId);
+	assertPublishable(checks);
 	const compiled = await ctx.runAction(internal.tailwind.compileForPublish, {
 		publisherId: draft.publisherId,
 		html: draft.html,
 		css: draft.css
 	});
 	if (!compiled.ok) throw new ConvexError({ code: 'CHECKS_FAILED', blocking: ['Tailwind'] });
-	return compiled.css;
+	return { css: compiled.css, warnings: warningsOf(checks) };
+}
+
+/** Each warning as one line for the moderation queue: its title, or for size, how large. */
+function warningsOf(checks: Check[]) {
+	return checks
+		.filter((check) => check.level === 'warning')
+		.map((check) => (check.id === 'size' ? `Large: ${check.detail.split(',')[0]}` : check.title));
 }
 
 /**
@@ -167,7 +176,7 @@ export const sendTest = action({
 		const draft = await ctx.runQuery(internal.campaigns.draftToPublish, {
 			templateId: args.templateId
 		});
-		const css = await checkedCss(ctx, args.templateId, args.version, draft);
+		const { css } = await checkedCss(ctx, args.templateId, args.version, draft);
 		return await ctx.runMutation(internal.campaigns.deliverTest, { ...args, css });
 	}
 });
@@ -263,7 +272,9 @@ export const start = internalMutation({
 		idempotencyKey: v.string(),
 		scheduledFor: v.optional(v.number()),
 		visibility: v.optional(promotionVisibility),
-		css: v.string()
+		css: v.string(),
+		/** The checks' warnings, for the moderation queue. */
+		warnings: v.optional(v.array(v.string()))
 	},
 	returns: v.id('campaigns'),
 	handler: async (ctx, args) => {
@@ -322,7 +333,9 @@ export const start = internalMutation({
 			audience: await followerCount(ctx, publisherId),
 			delivered: 0,
 			startedAt: scheduledFor ?? now,
-			scheduledFor
+			scheduledFor,
+			...(held ? { held: true as const } : {}),
+			...(args.warnings?.length ? { warnings: args.warnings, flagged: true as const } : {})
 		});
 		const jobId = await ctx.db.insert('deliveryJobs', {
 			campaignId,

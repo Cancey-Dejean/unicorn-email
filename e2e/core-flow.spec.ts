@@ -206,18 +206,19 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 
 		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
 		admin = await signedIn(browser, 'admin');
+		// It is in the moderation queue (issue 64), one item at a time: skip on until it shows.
+		await admin.goto('/moderation');
+		const review = admin.getByRole('complementary', { name: 'Review' });
+		await expect(review).toBeVisible();
+		for (let i = 0; i < 20; i++) {
+			if ((await review.getByRole('heading', { level: 2 }).textContent()) === title) break;
+			await review.getByRole('button', { name: 'Skip to the next' }).click();
+		}
+		await expect(review.getByRole('heading', { level: 2 })).toHaveText(title);
+		await expect(review).toContainText('Reported');
+		await expect(review).toContainText('1 report: Spam or misleading (1)');
+		await expect(review.getByRole('button', { name: 'Keep it' })).toBeVisible();
 		await admin.goto('/admin');
-		// It is in the Reports list, which opens its sheet.
-		await admin.getByRole('button', { name: 'Reports', exact: true }).click();
-		const reports = admin.getByRole('dialog', { name: 'Reports' });
-		const reported = reports.getByRole('button', { name: new RegExp(title) });
-		await expect(reported).toContainText(`${shop} · 1 report · Spam or misleading`);
-		await reported.click();
-		await expect(admin.getByRole('dialog', { name: title })).toContainText('1 report');
-		await admin.keyboard.press('Escape');
-		await expect(admin.getByRole('dialog', { name: title })).toBeHidden();
-		await admin.keyboard.press('Escape');
-		await expect(reports).toBeHidden();
 		await admin
 			.getByRole('navigation', { name: 'Publishers' })
 			.getByRole('button', { name: shop })
