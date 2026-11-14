@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import {
 	maxPublisherDescriptionLength,
@@ -127,5 +127,25 @@ export const apply = mutation({
 			createdBy: user._id,
 			appliedBy: user._id
 		});
+	}
+});
+
+/**
+ * One-off, for issue 64: verifies every publisher created before `before` (a time in ms), so
+ * publishers that existed when the review gate arrived keep publishing without review. Publishers
+ * created after it start unverified, as new ones do. Run once per deployment:
+ * `bunx convex run publishers:verifyExisting '{"before": <ms>}'`.
+ */
+export const verifyExisting = internalMutation({
+	args: { before: v.number() },
+	returns: v.number(),
+	handler: async (ctx, { before }) => {
+		let verified = 0;
+		for (const publisher of await ctx.db.query('publishers').collect()) {
+			if (publisher._creationTime >= before || publisher.verifiedAt !== undefined) continue;
+			await ctx.db.patch(publisher._id, { verifiedAt: Date.now() });
+			verified += 1;
+		}
+		return verified;
 	}
 });

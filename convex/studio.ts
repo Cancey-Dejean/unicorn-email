@@ -9,12 +9,14 @@ import { promotionVisibility } from './schema';
 // names a subscriber (PLAN.md, "Privacy").
 
 /**
- * Where a promotion is in its life: its latest campaign's status while that is scheduled, going
- * out, paused or failed; otherwise `published` once anyone has received it, or `draft`.
+ * Where a promotion is in its life: its latest campaign's status while that is waiting for
+ * review, rejected, scheduled, going out, paused or failed; otherwise `published` once anyone has received it, or `draft`.
  * `removed` is an admin's takedown, and comes before all of these.
  */
 export const publicationStatus = v.union(
 	v.literal('draft'),
+	v.literal('review'),
+	v.literal('rejected'),
 	v.literal('scheduled'),
 	v.literal('publishing'),
 	v.literal('paused'),
@@ -50,7 +52,7 @@ const promotionRow = v.object({
 	_id: v.id('promotions'),
 	title: v.string(),
 	status: publicationStatus,
-	/** Why it was taken down: the admin's reason, never their note. */
+	/** Why it was taken down, or its send rejected: the admin's reason, never their note. */
 	removedReason: v.optional(v.string()),
 	/** The promotion's own draft, opened by Edit. */
 	draftId: v.optional(v.id('templates')),
@@ -98,7 +100,9 @@ export const promotions = query({
 				const removed = promotion.status === 'removed';
 				const status = removed
 					? ('removed' as const)
-					: latest === 'scheduled' ||
+					: latest === 'review' ||
+						  latest === 'rejected' ||
+						  latest === 'scheduled' ||
 						  latest === 'publishing' ||
 						  latest === 'paused' ||
 						  latest === 'failed'
@@ -110,7 +114,11 @@ export const promotions = query({
 					_id: promotion._id,
 					title: promotion.title,
 					status,
-					removedReason: removed ? promotion.statusReason : undefined,
+					removedReason: removed
+						? promotion.statusReason
+						: latest === 'rejected'
+							? own.findLast((c) => c.status === 'rejected')?.rejectedReason
+							: undefined,
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,

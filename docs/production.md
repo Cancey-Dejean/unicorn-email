@@ -105,6 +105,16 @@ bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": fa
 
 Without both settings, or with the flag off, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
 
+## Review gate
+
+Sends from a publisher who isn't verified are held for an admin to approve or reject (issue 64). New publishers start unverified; an admin verifies them once they're trusted. When the gate first reached a deployment, the publishers already on it were verified once, so they kept publishing as before:
+
+```bash
+bunx convex run publishers:verifyExisting '{"before": <the deploy time in ms>}'
+```
+
+Done on development on 14 November 2026. Production had no publishers then, so it needed nothing.
+
 ## After the first deploy
 
 Check each of these on the live site:

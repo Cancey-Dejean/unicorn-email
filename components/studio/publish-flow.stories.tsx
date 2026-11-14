@@ -12,7 +12,8 @@ const campaign: Campaign = {
 	draftChanged: false,
 	startedAt,
 	scheduledFor: undefined,
-	finishedAt: undefined
+	finishedAt: undefined,
+	rejectedReason: undefined
 };
 
 const meta = {
@@ -77,4 +78,19 @@ export const Scheduled: Story = {
 
 export const Paused: Story = {
 	args: { campaign: { ...campaign, status: 'paused', delivered: 6100 } }
+};
+
+export const WaitingForReview: Story = {
+	args: { campaign: { ...campaign, status: 'review', delivered: 0 } }
+};
+
+export const Rejected: Story = {
+	args: {
+		campaign: {
+			...campaign,
+			status: 'rejected',
+			delivered: 0,
+			rejectedReason: 'Spam or misleading'
+		}
+	}
 };

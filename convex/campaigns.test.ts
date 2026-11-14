@@ -33,7 +33,9 @@ async function seed({ followers = 2 } = {}) {
 				status: 'approved',
 				category: 'Home',
 				description: 'Test publisher.',
-				createdBy
+				createdBy,
+				// Verified, so sends go out without review; 'held for review' unsets it (issue 64).
+				verifiedAt: 0
 			});
 		const alderOak = await publisher('Alder & Oak', 'alder-oak', designer);
 		const birchLane = await publisher('Birch Lane', 'birch-lane', otherDesigner);
@@ -1086,5 +1088,153 @@ describe('visibility', () => {
 				designer.mutation(api.promotions.setVisibility, { promotionId, visibility: 'public' })
 			)
 		).toBe('NOT_FOUND');
+	});
+});
+
+describe('held for review', () => {
+	/** The fixture with Alder & Oak not verified yet, and a super admin. */
+	async function unverified() {
+		const fixture = await seed();
+		await fixture.t.run(async (ctx) => {
+			await ctx.db.patch(fixture.alderOak, { verifiedAt: undefined });
+			const admin = await ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|admin',
+				clerkId: 'admin'
+			});
+			await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+		});
+		return { ...fixture, admin: fixture.as('admin') };
+	}
+
+	const state = (t: Fixture['t'], campaignId: Id<'campaigns'>, promotionId: Id<'promotions'>) =>
+		t.run(async (ctx) => ({
+			status: (await ctx.db.get(campaignId))!.status,
+			current: (await ctx.db.get(promotionId))!.currentRevisionId !== undefined,
+			deliveries: (await ctx.db.query('inboxDeliveries').collect()).length
+		}));
+
+	test('a publisher who isn’t verified sends nothing until an admin approves', async () => {
+		const { t, designer, admin, templateId, promotionId } = await unverified();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await fanOut(t);
+		expect(await state(t, campaignId, promotionId)).toEqual({
+			status: 'review',
+			current: false,
+			deliveries: 0
+		});
+		expect((await admin.query(api.admin.heldSends, {})).map((s) => s.campaignId)).toEqual([
+			campaignId
+		]);
+
+		await admin.mutation(api.admin.approveSend, { campaignId });
+		await fanOut(t);
+		expect(await state(t, campaignId, promotionId)).toEqual({
+			status: 'published',
+			current: true,
+			deliveries: 2
+		});
+		expect(await admin.query(api.admin.heldSends, {})).toEqual([]);
+	});
+
+	test('an approved scheduled send waits for its time', async () => {
+		const { t, designer, admin, templateId, promotionId } = await unverified();
+		const scheduledFor = Date.now() + 2 * 60 * 60 * 1000;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor
+		});
+		await admin.mutation(api.admin.approveSend, { campaignId });
+		expect((await state(t, campaignId, promotionId)).status).toBe('scheduled');
+		expect(await t.run(async (ctx) => (await ctx.db.get(campaignId))!.startedAt)).toBe(
+			scheduledFor
+		);
+		await fanOut(t);
+		expect((await state(t, campaignId, promotionId)).deliveries).toBe(2);
+	});
+
+	test('a rejected send never goes out, and the publisher sees the reason but not the note', async () => {
+		const { t, designer, admin, templateId, promotionId } = await unverified();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(
+			await errorCode(admin.mutation(api.admin.rejectSend, { campaignId, reason: 'Other' }))
+		).toBe('NOTE_REQUIRED');
+		await admin.mutation(api.admin.rejectSend, {
+			campaignId,
+			reason: 'Spam or misleading',
+			note: 'Same offer as the suspended shop.'
+		});
+		await fanOut(t);
+		expect(await state(t, campaignId, promotionId)).toEqual({
+			status: 'rejected',
+			current: false,
+			deliveries: 0
+		});
+		const panel = await designer.query(api.campaigns.forDraft, { templateId });
+		expect(panel?.latest).toMatchObject({
+			status: 'rejected',
+			rejectedReason: 'Spam or misleading'
+		});
+		expect(JSON.stringify(panel)).not.toContain('suspended shop');
+		const { alderOak } = await t.run(async (ctx) => ({
+			alderOak: (await ctx.db.get(promotionId))!.publisherId
+		}));
+		const rows = await designer.query(api.studio.promotions, { publisherId: alderOak });
+		const row = rows.find((p) => p._id === promotionId);
+		expect(row).toMatchObject({ status: 'rejected', removedReason: 'Spam or misleading' });
+		// Approving a send that was already decided is refused.
+		expect(await errorCode(admin.mutation(api.admin.approveSend, { campaignId }))).toBe(
+			'WRONG_STATUS'
+		);
+		// It can be changed and published again.
+		await designer.action(api.campaigns.publish, publishArgs(templateId));
+	});
+
+	test('the publisher can withdraw a held send, and a second publish waits for the first', async () => {
+		const { t, designer, admin, templateId, promotionId } = await unverified();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		expect(await errorCode(designer.action(api.campaigns.publish, publishArgs(templateId)))).toBe(
+			'ALREADY_PUBLISHING'
+		);
+		await designer.mutation(api.campaigns.cancel, { campaignId });
+		expect((await state(t, campaignId, promotionId)).status).toBe('canceled');
+		expect(await admin.query(api.admin.heldSends, {})).toEqual([]);
+	});
+
+	test('verifying lets later sends go out without review, and every decision is audited', async () => {
+		const { t, designer, admin, templateId, alderOak, promotionId } = await unverified();
+		const held = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await admin.mutation(api.admin.verify, { publisherId: alderOak });
+		// The send already waiting still needs a decision.
+		expect((await state(t, held, promotionId)).status).toBe('review');
+		await admin.mutation(api.admin.approveSend, { campaignId: held });
+		await fanOut(t);
+
+		await designer.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 1,
+			html: '<h1>Winter</h1>',
+			css: ''
+		});
+		const next = await designer.action(api.campaigns.publish, publishArgs(templateId, 2));
+		await fanOut(t);
+		expect((await state(t, next, promotionId)).status).toBe('published');
+
+		await admin.mutation(api.admin.unverify, { publisherId: alderOak });
+		const actions = await t.run(async (ctx) =>
+			(await ctx.db.query('auditEvents').collect()).map((event) => event.action)
+		);
+		expect(actions).toEqual(['publisher.verified', 'send.approved', 'publisher.unverified']);
+	});
+
+	test('only a super admin decides, and suspending calls off a held send', async () => {
+		const { t, designer, admin, templateId, alderOak, promotionId } = await unverified();
+		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+		await expect(designer.mutation(api.admin.approveSend, { campaignId })).rejects.toThrow();
+		await expect(designer.query(api.admin.heldSends, {})).rejects.toThrow();
+		await admin.mutation(api.admin.suspend, {
+			publisherId: alderOak,
+			reason: 'Spam or misleading'
+		});
+		expect((await state(t, campaignId, promotionId)).status).toBe('canceled');
 	});
 });

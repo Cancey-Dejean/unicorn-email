@@ -23,7 +23,13 @@ export const auditAction = v.union(
 	v.literal('publisher.declined'),
 	v.literal('publisher.reinstated'),
 	v.literal('promotion.removed'),
-	v.literal('promotion.restored')
+	v.literal('promotion.restored'),
+	/** Issue 64: a verified publisher's sends go out without review. */
+	v.literal('publisher.verified'),
+	v.literal('publisher.unverified'),
+	/** Issue 64: a send held for review, approved or rejected. */
+	v.literal('send.approved'),
+	v.literal('send.rejected')
 );
 
 /** Where a subscriber gave consent to follow a publisher (PLAN.md, "Consent and privacy"). */
@@ -44,7 +50,14 @@ export const consentSource = v.union(
  * batches until resumed; `failed` when a batch kept failing, resumed by Try again; `canceled`
  * when a schedule was cancelled or a paused send stopped for good. Delivered copies are kept.
  */
+/**
+ * `review`: held until an admin approves it, as its publisher isn't verified (issue 64). Nothing
+ * goes out, and it isn't the promotion's current revision. `rejected`: an admin refused it; it
+ * never goes out.
+ */
 export const campaignStatus = v.union(
+	v.literal('review'),
+	v.literal('rejected'),
 	v.literal('scheduled'),
 	v.literal('publishing'),
 	v.literal('paused'),
@@ -104,6 +117,11 @@ export default defineSchema({
 		/** Why, when suspended. */
 		statusReason: v.optional(v.string()),
 		statusChangedAt: v.optional(v.number()),
+		/**
+		 * When an admin verified the publisher (issue 64). Until then every send is held for review.
+		 * Absent for new publishers; the seed's, and those that existed before the gate, have it.
+		 */
+		verifiedAt: v.optional(v.number()),
 		/**
 		 * Publishes and schedules allowed in any 24 hours, in place of `campaigns.publishLimit`.
 		 * Set only by the seed, for the core-flow e2e test's publisher; plan limits come later.
@@ -340,9 +358,12 @@ export default defineSchema({
 		scheduledFor: v.optional(v.number()),
 		/** The scheduled start, so rescheduling or cancelling can call it off. */
 		scheduledStart: v.optional(v.id('_scheduled_functions')),
-		finishedAt: v.optional(v.number())
+		finishedAt: v.optional(v.number()),
+		/** The admin's reason, when a send held for review was rejected. Never the note. */
+		rejectedReason: v.optional(v.string())
 	})
 		.index('by_publisher', ['publisherId'])
+		.index('by_status', ['status'])
 		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
 		.index('by_promotion', ['promotionId']),
 

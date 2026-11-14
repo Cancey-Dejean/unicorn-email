@@ -201,7 +201,7 @@ async function promotionToSend(ctx: MutationCtx, template: Doc<'templates'>, ver
 }
 
 /** A campaign in one of these is under way; the promotion can't be published again meanwhile. */
-const active = new Set<Doc<'campaigns'>['status']>(['scheduled', 'publishing', 'paused']);
+const active = new Set<Doc<'campaigns'>['status']>(['review', 'scheduled', 'publishing', 'paused']);
 
 function checkSchedule(scheduledFor: number, now: number) {
 	if (scheduledFor < now + minScheduleAhead || scheduledFor > now + maxScheduleAhead) {
@@ -286,6 +286,9 @@ export const start = internalMutation({
 		const scheduledFor = args.scheduledFor;
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
 		await checkPublishRate(ctx, publisher, now);
+		// A publisher who isn't verified yet has every send held until an admin approves it
+		// (issue 64): nothing is scheduled or delivered, and it doesn't become current.
+		const held = publisher.verifiedAt === undefined;
 
 		const artifactId = await storeArtifact(ctx, {
 			publisherId,
@@ -298,8 +301,8 @@ export const start = internalMutation({
 			title,
 			preheader,
 			publishedBy: user._id,
-			// A scheduled send becomes the promotion's current revision when it starts.
-			current: scheduledFor === undefined
+			// A scheduled or held send becomes the promotion's current revision when it starts.
+			current: scheduledFor === undefined && !held
 		});
 		if (
 			args.visibility !== undefined &&
@@ -312,7 +315,7 @@ export const start = internalMutation({
 			promotionId: promotion._id,
 			revisionId,
 			createdBy: user._id,
-			status: scheduledFor === undefined ? 'publishing' : 'scheduled',
+			status: held ? 'review' : scheduledFor === undefined ? 'publishing' : 'scheduled',
 			idempotencyKey: key,
 			draftVersion: template.version,
 			// Counted again when a scheduled send starts.
@@ -323,13 +326,15 @@ export const start = internalMutation({
 		});
 		const jobId = await ctx.db.insert('deliveryJobs', {
 			campaignId,
-			status: scheduledFor === undefined ? 'running' : 'waiting',
+			status: scheduledFor === undefined && !held ? 'running' : 'waiting',
 			cursor: null,
 			batches: 0,
 			attempts: 0,
 			updatedAt: now
 		});
-		if (scheduledFor === undefined) {
+		if (held) {
+			// `admin.approveSend` starts it, now or at `scheduledFor`.
+		} else if (scheduledFor === undefined) {
 			await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
 		} else {
 			const scheduledStart = await ctx.scheduler.runAt(scheduledFor, internal.fanout.begin, {
@@ -485,8 +490,8 @@ export const resume = mutation({
 });
 
 /**
- * Cancel schedule, or Stop for good for a paused campaign. Nothing more goes out; followers who
- * already have it keep it.
+ * Cancel schedule, Stop for good for a paused campaign, or withdraw a send waiting for review.
+ * Nothing more goes out; followers who already have it keep it.
  */
 export const cancel = mutation({
 	args: { campaignId: v.id('campaigns') },
@@ -494,7 +499,7 @@ export const cancel = mutation({
 	handler: async (ctx, { campaignId }) => {
 		const campaign = await getCampaign(ctx, campaignId);
 		await requirePublisherMember(ctx, campaign.publisherId);
-		expectStatus(campaign, 'scheduled', 'paused');
+		expectStatus(campaign, 'review', 'scheduled', 'paused');
 		if (campaign.status === 'scheduled' && campaign.scheduledStart) {
 			await ctx.scheduler.cancel(campaign.scheduledStart);
 		}
@@ -534,7 +539,9 @@ const campaignRow = v.object({
 	draftChanged: v.boolean(),
 	startedAt: v.number(),
 	scheduledFor: v.optional(v.number()),
-	finishedAt: v.optional(v.number())
+	finishedAt: v.optional(v.number()),
+	/** Why an admin rejected it, for a rejected send: the reason, never the note. */
+	rejectedReason: v.optional(v.string())
 });
 
 async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'templates'>) {
@@ -548,7 +555,8 @@ async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'temp
 		draftChanged: campaign.draftVersion !== draft.version,
 		startedAt: campaign.startedAt,
 		scheduledFor: campaign.scheduledFor,
-		finishedAt: campaign.finishedAt
+		finishedAt: campaign.finishedAt,
+		rejectedReason: campaign.rejectedReason
 	};
 }
 

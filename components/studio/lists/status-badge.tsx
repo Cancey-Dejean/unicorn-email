@@ -5,7 +5,9 @@ import {
 	CircleAlertIcon,
 	CircleCheckIcon,
 	CirclePauseIcon,
+	CircleXIcon,
 	EyeOffIcon,
+	HourglassIcon,
 	FilePenIcon,
 	LoaderCircleIcon,
 	type LucideIcon
@@ -19,6 +21,12 @@ export const statusInfo: Record<
 	{ label: string; icon: LucideIcon; className: string; iconClassName?: string }
 > = {
 	draft: { label: 'Draft', icon: FilePenIcon, className: 'text-muted-foreground' },
+	review: {
+		label: 'In review',
+		icon: HourglassIcon,
+		className: 'text-amber-700 dark:text-amber-400'
+	},
+	rejected: { label: 'Not approved', icon: CircleXIcon, className: 'text-destructive' },
 	scheduled: {
 		label: 'Scheduled',
 		icon: CalendarClockIcon,

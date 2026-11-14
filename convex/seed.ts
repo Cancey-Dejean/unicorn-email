@@ -69,8 +69,13 @@ export const run = internalMutation({
 				(await ctx.db.insert('publishers', {
 					...fields,
 					status: 'approved',
-					createdBy: ids[owner ?? 'admin']
+					createdBy: ids[owner ?? 'admin'],
+					// Verified, so their sends go out without review, as the e2e tests expect (issue 64).
+					verifiedAt: Date.now()
 				}));
+			if (existing && existing.verifiedAt === undefined) {
+				await ctx.db.patch(publisherId, { verifiedAt: Date.now() });
+			}
 			if (owner) await addMembership(ctx, { publisherId, userId: ids[owner], role: 'owner' });
 			if (fields.slug === coreFlowPublisher.slug) {
 				await ctx.db.patch(publisherId, { publishLimit: coreFlowPublisher.publishLimit });
