@@ -48,7 +48,7 @@ The order used on 12 November 2026, for rebuilding it or setting up another envi
    ```
 
 4. **Clerk webhook.** On the production instance, add an endpoint at `https://quick-guanaco-269.convex.site/clerk-users-webhook`, subscribed to `user.created`, `user.updated` and `user.deleted`. Set its signing secret with `pbpaste`, as above. The development instance needs its own endpoint and secret, on the development deployment. Without it, profile changes and deletions in Clerk never reach Convex, because `ensureUser` only creates a user's row.
-5. **Sentry.** The project is `unicorn-email` in the `gardern-east` organization, set up with `npx @sentry/wizard@latest -i nextjs --saas --org gardern-east --project unicorn-email`. The wizard is built for a fresh install: keep its `.gitignore` line and the Sentry MCP config, and drop its example page, its `sentry.*.config.ts` files and its formatting changes, since `lib/error-reporting.ts` already sets Sentry up. It saves an auth token for source maps in the git-ignored `.env.sentry-build-plugin`. Add an alert rule that emails you when a new issue appears. In the project's Security & Privacy settings, turn on **Prevent Storing of IP Addresses**: the SDK sends no IP address, but without it Sentry records the one each report comes from.
+5. **Sentry.** The project is `unicorn-email` in the `gardern-east` organization, set up with `npx @sentry/wizard@latest -i nextjs --saas --org gardern-east --project unicorn-email`. The wizard is built for a fresh install: keep its `.gitignore` line and the Sentry MCP config, and drop its example page, its `sentry.*.config.ts` files and its formatting changes, since `lib/error-reporting.ts` already sets Sentry up. It saves an auth token for source maps in the git-ignored `.env.sentry-build-plugin`. Add an alert that emails you by name (Notify → Member) when an issue is new, escalates or regresses, and use its Send Test Notification button. The default "high priority issues" rule notifies suggested assignees or recently active members, and on a new project that reached no one. In the project's Security & Privacy settings, turn on **Prevent Storing of IP Addresses**: the SDK sends no IP address, but without it Sentry records the one each report comes from.
 6. **Vercel.** `vercel.json` sets the build command and limits deploys to `main`. Set these for the Production environment only:
 
    | Variable                                          | Value                                    |
@@ -94,7 +94,7 @@ Check each of these on the live site:
 - [x] `/design` returns a 404 (checked 12 November 2026).
 - [x] A branch pushed to GitHub doesn't create a Vercel deployment (checked 13 November 2026).
 - [x] A deliberate test error reaches Sentry with a readable stack trace, pointing at the source file and line (checked 13 November 2026).
-- [ ] The alert email for a new Sentry issue arrives.
+- [x] The alert email for a new Sentry issue arrives (checked 14 November 2026).
 - [x] Sentry sets no cookies or browser storage; every cookie is Clerk's (checked 13 November 2026, policy updated).
 - [ ] Before any public launch, finish `docs/privacy-policy.md`, so `/privacy` is no longer a draft.
 - [x] A rollback works, as below (tried 13 November 2026).
