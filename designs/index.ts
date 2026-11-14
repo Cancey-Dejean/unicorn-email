@@ -48,6 +48,9 @@ import OnePlainDocument from './14-privacy-policy/option-1';
 import ContentsBesideTheText from './14-privacy-policy/option-2';
 import TheShortVersionFirst from './14-privacy-policy/option-3';
 import ChosenPublicBrands from './12-public-brands/chosen';
+import TabsOverOneTable from './15-moderation/option-1';
+import FeedOfCards from './15-moderation/option-2';
+import OneAtATime from './15-moderation/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
@@ -101,5 +104,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'12-public-brands/option-1': ListThenInbox,
 	'12-public-brands/option-2': StorefrontOfEmails,
 	'12-public-brands/option-3': LatestEmailsFirst,
-	'12-public-brands/chosen': ChosenPublicBrands
+	'12-public-brands/chosen': ChosenPublicBrands,
+	'15-moderation/option-1': TabsOverOneTable,
+	'15-moderation/option-2': FeedOfCards,
+	'15-moderation/option-3': OneAtATime
 };
