@@ -210,9 +210,11 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		await admin.goto('/moderation');
 		const review = admin.getByRole('complementary', { name: 'Review' });
 		await expect(review).toBeVisible();
-		for (let i = 0; i < 20; i++) {
-			if ((await review.getByRole('heading', { level: 2 }).textContent()) === title) break;
-			await review.getByRole('button', { name: 'Skip to the next' }).click();
+		// Earlier runs on the shared dev deployment leave items ahead of it, oldest first.
+		const next = review.getByRole('button', { name: 'Skip to the next' });
+		while ((await review.getByRole('heading', { level: 2 }).textContent()) !== title) {
+			if (await next.isDisabled()) break;
+			await next.click();
 		}
 		await expect(review.getByRole('heading', { level: 2 })).toHaveText(title);
 		await expect(review).toContainText('Reported');
