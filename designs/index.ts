@@ -51,6 +51,12 @@ import ChosenPublicBrands from './12-public-brands/chosen';
 import TabsOverOneTable from './15-moderation/option-1';
 import FeedOfCards from './15-moderation/option-2';
 import OneAtATime from './15-moderation/option-3';
+import OneSettingsPage from './16-publisher-verification/option-1';
+import ThreeSteps from './16-publisher-verification/option-2';
+import AskedWhereYouWork from './16-publisher-verification/option-3';
+import TwoTables from './17-admin-users/option-1';
+import BesideEachOther from './17-admin-users/option-2';
+import SearchFirst from './17-admin-users/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
@@ -107,5 +113,11 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'12-public-brands/chosen': ChosenPublicBrands,
 	'15-moderation/option-1': TabsOverOneTable,
 	'15-moderation/option-2': FeedOfCards,
-	'15-moderation/option-3': OneAtATime
+	'15-moderation/option-3': OneAtATime,
+	'16-publisher-verification/option-1': OneSettingsPage,
+	'16-publisher-verification/option-2': ThreeSteps,
+	'16-publisher-verification/option-3': AskedWhereYouWork,
+	'17-admin-users/option-1': TwoTables,
+	'17-admin-users/option-2': BesideEachOther,
+	'17-admin-users/option-3': SearchFirst
 };

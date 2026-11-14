@@ -1376,5 +1376,170 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '16-publisher-verification',
+		title: 'Publisher verification',
+		scope:
+			'A publisher asks to be verified by proving they own their website (a DNS TXT record or a meta tag); an admin approves it in the moderation queue; readers see a verified mark. Each option switches between the publisher’s, the admin’s and the reader’s view.',
+		persona: 'designer',
+		status: 'draft',
+		issue: 65,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One settings page',
+				summary:
+					'A Verification page in the studio’s settings: the website, its status, the record with Copy, and Check now. Readers get a mark with a tooltip.',
+				mobbin: [
+					{
+						app: 'Grok',
+						url: 'https://mobbin.com/screens/68e05949-06ff-43d9-aa74-51ede25936d4',
+						taken:
+							'One domain on its own page, a Pending badge beside it, and the TXT value with Copy.'
+					},
+					{
+						app: 'Resend',
+						url: 'https://mobbin.com/screens/ee71c976-8c06-4610-b736-afbb27829f87',
+						taken: 'A status under the domain’s name and one button to check the records again.'
+					},
+					{
+						app: 'Upwork',
+						url: 'https://mobbin.com/screens/ebb17436-355e-49f0-91c9-cc4a6c4d96ee',
+						taken: '“Your status” said plainly, with what verifying gets you above the button.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Three steps',
+				summary:
+					'Three numbered steps that each say whether they’re done: your website, prove it’s yours, Unicorn Email reviews it. Readers see the mark and the word Verified.',
+				mobbin: [
+					{
+						app: 'Outseta',
+						url: 'https://mobbin.com/screens/18bd2af6-3823-4b98-aa54-80ba10af9e15',
+						taken:
+							'Numbered steps, each with its status on the right, and Verify at the end of the last.'
+					},
+					{
+						app: 'folk',
+						url: 'https://mobbin.com/screens/53d5ca64-47e3-4745-b549-cd0be5477aca',
+						taken: 'A step that turns to Verified, with a line on what you can do now.'
+					},
+					{
+						app: 'Tripadvisor',
+						url: 'https://mobbin.com/screens/fa704337-299a-444d-add7-d158fd9a4b61',
+						taken: 'Two ways to prove it, side by side, with what each needs.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Asked where you work',
+				summary:
+					'A Get verified card on the studio’s dashboard opens a dialog with the record and an “I’ve added it” box. Readers can select the mark for a short About card.',
+				mobbin: [
+					{
+						app: 'Base',
+						url: 'https://mobbin.com/screens/4a6c1935-667c-452b-8a9e-bc704dbd72f3',
+						taken: '“Get verified” introduced by what it gets you, before any steps.'
+					},
+					{
+						app: 'Google Workspace',
+						url: 'https://mobbin.com/screens/f238c4b7-1fe5-47a3-9b33-7ec625531ada',
+						taken: 'The code to paste, then a box to tick once it’s added, before Confirm.'
+					},
+					{
+						app: 'Instagram',
+						url: 'https://mobbin.com/screens/7a5b6194-7755-4c77-9739-02fc22103273',
+						taken:
+							'The badge beside a name opening “About this account”, saying what verified means.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '17-admin-users',
+		title: 'Admin users and audit log',
+		scope:
+			'Finding a user and reading what they belong to and do (read only), and the audit log with filters and a CSV export.',
+		persona: 'admin',
+		status: 'draft',
+		issue: 65,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Two tables',
+				summary:
+					'Users and Audit log as two plain tables. Users is searched and opens a side sheet; the log has a menu per filter and Export CSV.',
+				mobbin: [
+					{
+						app: 'Supabase',
+						url: 'https://mobbin.com/screens/0cb2b22a-4a91-4251-a2eb-ca8b23c82071',
+						taken: 'A users table searched by email, with the chosen user in a panel on the right.'
+					},
+					{
+						app: 'Vanta',
+						url: 'https://mobbin.com/screens/41659ab7-5710-4abf-91ca-c6bf482c9b0b',
+						taken:
+							'An event log with one dropdown per filter, a date range and Export CSV beside them.'
+					},
+					{
+						app: 'Productboard',
+						url: 'https://mobbin.com/screens/eee7005c-5aaf-4816-b7c8-1f5f6e5d64de',
+						taken: 'A quiet table of name and email rows, opening into a side sheet.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Beside each other',
+				summary:
+					'The Publishers layout (design 09): users down the left, the chosen one beside them with their history. The audit log stays in a sheet, with toggles and Export.',
+				mobbin: [
+					{
+						app: 'Canny',
+						url: 'https://mobbin.com/screens/b0cc42bd-8c76-470d-ab23-7cdf0d36f195',
+						taken: 'A searchable list of people beside the chosen one’s details.'
+					},
+					{
+						app: 'Zoho CRM',
+						url: 'https://mobbin.com/screens/072d6a70-598d-4195-97ed-c6c8b84d4be6',
+						taken:
+							'Users on the left, the chosen user’s details on the right, an Admin badge by the name.'
+					},
+					{
+						app: 'Front',
+						url: 'https://mobbin.com/screens/0c2efddc-d2d9-4a17-b589-34523d08e1d8',
+						taken: 'An audit log with filters in a row above it and Export beside them.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Search first',
+				summary:
+					'One Activity page: find a user at the top, the log below as sentences, filtered by chips added with Add filter, and Download.',
+				mobbin: [
+					{
+						app: 'PlanetScale',
+						url: 'https://mobbin.com/screens/d7448333-6400-49dd-b11f-e48e4e229200',
+						taken: 'Add filter opening a small menu of what to filter by, one at a time.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/1f44450b-8a6f-4d19-83e8-24addf2ca0e8',
+						taken: 'A search box first, then filter chips, each clearable in place.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/decad923-b3e9-4e22-8166-7b20e6c22140',
+						taken: 'Each event as one sentence naming who did what, with the time at the end.'
+					}
+				]
+			}
+		]
 	}
 ];
