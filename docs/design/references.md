@@ -431,3 +431,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Sign-up** has a line below Clerk's card rather than inside it, since the card is Clerk's. No checkbox.
   - **Links:** a Privacy link below the card on the sign-in, sign-up and onboarding pages, and a line on Account.
   - **Added in the build:** a link back to Unicorn Email, and a Draft notice until the policy is in force.
+
+### 15 — Moderation queue
+
+- **Date:** 2026-11-14
+- **Issue:** #64. All three options use the same mock queue and decisions (`designs/15-moderation/parts/`): sends held from publishers who aren't verified, reported promotions, and promotions the prepublish checks flagged.
+- **Options:**
+  1. [`designs/15-moderation/option-1.tsx`](../../designs/15-moderation/option-1.tsx) — Tabs over one table: tabs with counts, one row per item ending in Approve and Reject; a row opens the promotion in a side sheet.
+     - Mobbin: [Circle — moderation](https://mobbin.com/screens/6c0687e1-5bf7-47b8-8e01-1d7a57f99b89) — a Moderation page with tabs and counts, and a plain table of flagged content
+     - Mobbin: [Google Workspace — moderation](https://mobbin.com/screens/a3f540cf-f18d-457f-86c4-05c256f43c27) — one line saying held messages reach no one until acted on
+     - Mobbin: [Deel — action required](https://mobbin.com/screens/b6d82ee0-8694-4f55-a1d5-9f0964c8b13c) — rows ending in an approve and a deny control
+  2. [`designs/15-moderation/option-2.tsx`](../../designs/15-moderation/option-2.tsx) — A feed of cards: one column filtered by chips; each card says why it's here, can show the promotion in place, and ends in its decisions.
+     - Mobbin: [Reddit — mod queue](https://mobbin.com/screens/c20fd251-fbfe-471b-b3a4-c0175cf1ada4) — cards with the flag beside the title and Approve and Remove beneath
+     - Mobbin: [X — moderation log](https://mobbin.com/screens/fc37ca5f-ac9f-4bf8-9065-76437e630847) — the post itself in the card, with the rule it broke under it
+     - Mobbin: [7shifts — pending requests](https://mobbin.com/screens/cc7d3fa8-66ee-45cb-9332-e7e557975c70) — each line ending in Approve and Decline
+  3. [`designs/15-moderation/option-3.tsx`](../../designs/15-moderation/option-3.tsx) — One at a time: the promotion fills the page with a panel beside it saying why it's here; deciding moves on to the next, with Undo.
+     - Mobbin: [Wix — review and approve](https://mobbin.com/screens/2304336e-a523-460e-9f8a-2d5ed586144b) — review the content itself, with when it would go out, then Approve or Dismiss beside it
+     - Mobbin: [Whop — review answers](https://mobbin.com/screens/88f31e08-8b43-4cf7-b26f-6d73d6a73dc1) — one request at a time with two equal, plainly worded decisions
+     - Mobbin: [Buffer — review content](https://mobbin.com/screens/e1a5b7cb-1f3b-4c3b-8930-feee1c348ec5) — says up front how many items need a look
+- **Pick:** Option 3.
+- **Reason:** Owner's choice on 2026-11-14.
+- **What this settles:**
+  - **The queue is worked one item at a time.** "1 of 5 to look at" with previous and next; the promotion fills the page through `PromotionFrame`, as subscribers will see it; on phones the panel sits above it.
+  - **The panel** shows why the item is here, its publisher, and for a held send who it goes to and when, then its two decisions: Approve send or Reject; Keep it or Take down; Looks fine or Take down. A held send from a publisher who isn't verified also offers Verify.
+  - **Deciding moves on to the next item**, and the header offers Undo for the last decision.
+  - **Reject and Take down need a reason**, as Suspend does (design 09). The publisher sees the reason, never the note; both are in the audit log.
+  - **When nothing is left**, the page says so and what will show up there.

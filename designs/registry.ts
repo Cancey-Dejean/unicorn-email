@@ -1353,6 +1353,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-3',
 				title: 'One at a time',
+				chosen: true,
 				summary:
 					'The promotion fills the page with a panel beside it saying why it’s here; deciding moves on to the next, Skip leaves it for later.',
 				mobbin: [
