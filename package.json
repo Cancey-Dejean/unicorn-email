@@ -39,7 +39,7 @@
 		"prettier": "^3.9.10",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
-		"react-resizable-panels": "^4.14.8",
+		"react-resizable-panels": "^4.21.0",
 		"shadcn": "^4.22.1",
 		"sonner": "^2.0.8",
 		"svix": "^2.9.1",
