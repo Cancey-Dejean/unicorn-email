@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { seedPeople, seedPublishers, type SeedPerson } from '../convex/lib/seedData';
+import { frameSource } from './promotion-frame';
 
 // Public brand pages (issue 168): what a signed-out visitor can reach, and that it goes away
 // when it should. It runs on the public pages test's own shop and designer from the seed,
@@ -148,12 +149,25 @@ test('only public content reaches a visitor, and it leaves when it should', asyn
 		await designer.goto(link);
 		const signedInFrame = shown(designer.locator('iframe'));
 		await expect(signedInFrame).toBeVisible();
-		const srcdoc = (await signedInFrame.getAttribute('srcdoc')) ?? '';
-		expect(srcdoc).toContain('<');
-		for (const cookie of await designer.context().cookies()) {
-			if (cookie.value.length >= 8) expect(srcdoc).not.toContain(cookie.value);
+		// From the content origin (issue 61) the frame is on another site, which none of the
+		// session's cookies are sent to. Rendered in place, its document carries none of them.
+		await frameSource(signedInFrame);
+		const src = await signedInFrame.getAttribute('src');
+		const loaded = src ?? (await signedInFrame.getAttribute('srcdoc')) ?? '';
+		const cookies = await designer.context().cookies();
+		if (src) {
+			const host = new URL(src).hostname;
+			for (const { domain } of cookies) {
+				const site = domain.replace(/^\./, '');
+				expect(host === site || host.endsWith(`.${site}`)).toBe(false);
+			}
+		} else {
+			expect(loaded).toContain('<');
 		}
-		expect(srcdoc).not.toMatch(/eyJ[\w-]+\.[\w-]+/);
+		for (const cookie of cookies) {
+			if (cookie.value.length >= 8) expect(loaded).not.toContain(cookie.value);
+		}
+		expect(loaded).not.toMatch(/eyJ[\w-]+\.[\w-]+/);
 
 		// The pages' HTML carries no subscriber data, follower counts or subscribers-only titles.
 		for (const path of ['/brands', brandPath, link]) {

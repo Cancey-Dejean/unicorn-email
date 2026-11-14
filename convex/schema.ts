@@ -7,6 +7,14 @@ export const publisherStatus = v.union(
 	v.literal('suspended')
 );
 
+/**
+ * Switches an operator flips on a deployment without a deploy, with
+ * `bunx convex run featureFlags:set '{"name": …, "enabled": …}'`. A flag with no row is off.
+ * `contentOrigin` (issue 62): readers' frames load published promotions from the content origin
+ * instead of rendering them in place.
+ */
+export const featureFlagName = v.literal('contentOrigin');
+
 export const membershipRole = v.union(v.literal('owner'), v.literal('designer'));
 
 export const auditAction = v.union(
@@ -416,5 +424,10 @@ export default defineSchema({
 		.searchIndex('search_title_publisher', {
 			searchField: 'searchText',
 			filterFields: ['subscriberId', 'publisherId', 'hidden', 'archived', 'read', 'favorite']
-		})
+		}),
+
+	featureFlags: defineTable({
+		name: featureFlagName,
+		enabled: v.boolean()
+	}).index('by_name', ['name'])
 });

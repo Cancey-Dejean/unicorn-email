@@ -206,7 +206,7 @@ export const contentLink = query({
 		if (!publisher || !promotion || promotion.publisherId !== publisher._id) return null;
 		const revision = await publicRevision(ctx, promotion);
 		if (!revision || expires === null) return null;
-		return signedContentLink({
+		return signedContentLink(ctx, {
 			promotionId: promotion._id,
 			artifactId: revision.artifactId,
 			expires

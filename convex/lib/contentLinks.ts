@@ -1,4 +1,7 @@
 import { v } from 'convex/values';
+import type { QueryCtx } from '../_generated/server';
+import { isEnabled } from '../featureFlags';
+import { contentLinkWindowMs } from './contentLinkWindow';
 
 // Signed links to the content origin (issue 61, ADR-002). A promotion's published document is
 // served by the Convex site (`/content/…`), a different site from the app, so the browser never
@@ -6,8 +9,7 @@ import { v } from 'convex/values';
 // only issued to someone allowed to read that promotion: a link copied out of the page stops
 // working, and an unpublished or private promotion can't be read by guessing IDs.
 
-/** Links are issued per hour, so one link serves every view in that hour and can be cached. */
-export const contentLinkWindowMs = 60 * 60 * 1000;
+export { contentLinkWindowMs };
 
 /** A link stays valid for one to two hours: until the end of the hour after it was issued. */
 const windowsValid = 2;
@@ -86,13 +88,14 @@ export async function verifyContentLink(
 export const contentPathPrefix = '/content/';
 
 /**
- * A signed link to a promotion's document on the content origin, or null when the deployment has
- * no `CONTENT_SIGNING_SECRET` or site URL, so the app falls back to rendering it in place.
+ * A signed link to a promotion's document on the content origin, or null when the
+ * `contentOrigin` flag is off or the deployment has no `CONTENT_SIGNING_SECRET` or site URL. The
+ * frame then renders the promotion in place, so turning the flag off is the rollback (issue 62).
  */
-export async function signedContentLink(claims: ContentLinkClaims) {
+export async function signedContentLink(ctx: QueryCtx, claims: ContentLinkClaims) {
 	const secret = process.env.CONTENT_SIGNING_SECRET;
 	const site = process.env.CONVEX_SITE_URL;
-	if (!secret || !site) return null;
+	if (!secret || !site || !(await isEnabled(ctx, 'contentOrigin'))) return null;
 	const query = new URLSearchParams({
 		p: claims.promotionId,
 		e: String(claims.expires),

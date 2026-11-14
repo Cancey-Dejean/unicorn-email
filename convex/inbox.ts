@@ -320,7 +320,7 @@ export const contentLink = query({
 		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
 		const revision = await ctx.db.get(delivery.revisionId);
 		if (revision === null) return null;
-		return signedContentLink({
+		return signedContentLink(ctx, {
 			promotionId: delivery.promotionId,
 			artifactId: revision.artifactId,
 			expires

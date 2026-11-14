@@ -51,7 +51,7 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, removed, actions, reporting, closeReport } = useDelivery(deliveryId);
+	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -119,7 +119,12 @@ export function ReadingPane() {
 
 				<div className="min-h-0 flex-1 bg-muted p-4">
 					<div className="h-full overflow-hidden rounded-lg border shadow-xs">
-						<PromotionFrame key={delivery._id} promotion={reader} title={frameTitle(delivery)} />
+						<PromotionFrame
+							key={delivery._id}
+							promotion={reader}
+							title={frameTitle(delivery)}
+							{...frame}
+						/>
 					</div>
 				</div>
 				<ReportDialog
