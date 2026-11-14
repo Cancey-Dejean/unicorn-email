@@ -14,7 +14,10 @@ const auditVerbs = {
 	'publisher.verified': 'verified',
 	'publisher.unverified': 'removed the verification of',
 	'send.approved': 'approved the send of',
-	'send.rejected': 'rejected the send of'
+	'send.rejected': 'rejected the send of',
+	'send.reopened': 'reopened the send of',
+	'promotion.kept': 'kept',
+	'promotion.reopened': 'reopened'
 } as const;
 
 type AuditLine = FunctionReturnType<typeof api.admin.auditLog>['page'][number];

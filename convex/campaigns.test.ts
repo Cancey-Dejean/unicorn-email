@@ -1226,6 +1226,47 @@ describe('held for review', () => {
 		expect(actions).toEqual(['publisher.verified', 'send.approved', 'publisher.unverified']);
 	});
 
+	test('Undo puts a rejected or not-yet-started approval back in review, and nothing else', async () => {
+		const { t, designer, admin, templateId, promotionId } = await unverified();
+		const scheduledFor = Date.now() + 2 * 60 * 60 * 1000;
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor
+		});
+		await admin.mutation(api.admin.rejectSend, { campaignId, reason: 'Impersonation' });
+		await admin.mutation(api.admin.reopenSend, { campaignId });
+		expect((await state(t, campaignId, promotionId)).status).toBe('review');
+		await admin.mutation(api.admin.approveSend, { campaignId });
+		await admin.mutation(api.admin.reopenSend, { campaignId });
+		expect((await state(t, campaignId, promotionId)).status).toBe('review');
+		// Once it has gone out, there is nothing to undo.
+		await admin.mutation(api.admin.approveSend, { campaignId });
+		await fanOut(t);
+		expect(await errorCode(admin.mutation(api.admin.reopenSend, { campaignId }))).toBe(
+			'WRONG_STATUS'
+		);
+	});
+
+	test('a verified publisher’s own scheduled send can’t be put into review', async () => {
+		const { designer, admin, templateId } = await seed().then(async (fixture) => {
+			await fixture.t.run(async (ctx) => {
+				const user = await ctx.db.insert('users', {
+					tokenIdentifier: 'clerk|admin',
+					clerkId: 'admin'
+				});
+				await ctx.db.insert('platformRoles', { userId: user, role: 'superadmin' });
+			});
+			return { ...fixture, admin: fixture.as('admin') };
+		});
+		const campaignId = await designer.action(api.campaigns.publish, {
+			...publishArgs(templateId),
+			scheduledFor: Date.now() + 2 * 60 * 60 * 1000
+		});
+		expect(await errorCode(admin.mutation(api.admin.reopenSend, { campaignId }))).toBe(
+			'WRONG_STATUS'
+		);
+	});
+
 	test('only a super admin decides, and suspending calls off a held send', async () => {
 		const { t, designer, admin, templateId, alderOak, promotionId } = await unverified();
 		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));

@@ -533,7 +533,7 @@ describe('reports', () => {
 		const { as, admin, alderOak } = ids;
 		const { promotionId, first, second } = await delivered(ids);
 		const subscriber = as('subscriber');
-		expect(await admin.query(api.admin.reports, {})).toEqual([]);
+		expect(await admin.query(api.admin.queue, {})).toEqual([]);
 
 		await subscriber.mutation(api.inbox.report, {
 			deliveryId: first,
@@ -557,30 +557,78 @@ describe('reports', () => {
 		expect(stored.map((r) => r.reason)).toEqual(['Impersonation', 'Spam or misleading']);
 		expect(stored[0].note).toBe('Not the real shop');
 
-		const rows = await admin.query(api.admin.reports, {});
+		const rows = await admin.query(api.admin.queue, {});
 		expect(rows).toEqual([
-			{
+			expect.objectContaining({
+				kind: 'reported',
 				promotionId,
 				title: 'Oak table',
 				publisher: 'Alder & Oak',
-				status: 'active',
-				count: 2,
-				latestReason: 'Spam or misleading',
-				latestAt: expect.any(Number)
-			}
+				why: ['2 reports: Impersonation (1), Spam or misleading (1)']
+			})
 		]);
 		expect(JSON.stringify(rows)).not.toContain('reporterId');
+		expect(JSON.stringify(rows)).not.toContain('Not the real shop');
 		expect((await admin.query(api.admin.promotion, { promotionId }))!.reports).toBe(2);
 		expect(
 			(await admin.query(api.admin.publisher, { publisherId: alderOak }))!.promotions[0].reports
 		).toBe(2);
 
-		// Taking it down keeps the reports, and the list says so.
+		// Taking it down keeps the reports and the counts, and settles it in the queue.
 		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' });
-		expect((await admin.query(api.admin.reports, {}))[0]).toMatchObject({
-			count: 2,
-			status: 'removed'
+		expect(await admin.query(api.admin.queue, {})).toEqual([]);
+		expect((await admin.query(api.admin.promotion, { promotionId }))!.reports).toBe(2);
+	});
+
+	test('Keep settles the reports so far; a new one brings it back, and Undo reopens it', async () => {
+		const ids = await seed();
+		const { as, admin } = ids;
+		const { promotionId, first, second } = await delivered(ids);
+		await as('subscriber').mutation(api.inbox.report, {
+			deliveryId: first,
+			reason: 'Impersonation'
 		});
+		await admin.mutation(api.admin.keep, { promotionId });
+		expect(await admin.query(api.admin.queue, {})).toEqual([]);
+
+		await as('second').mutation(api.inbox.report, {
+			deliveryId: second,
+			reason: 'Spam or misleading'
+		});
+		expect((await admin.query(api.admin.queue, {})).map((item) => item.why)).toEqual([
+			['1 report: Spam or misleading (1)']
+		]);
+		await admin.mutation(api.admin.keep, { promotionId });
+		await admin.mutation(api.admin.undoKeep, { promotionId });
+		expect((await admin.query(api.admin.queue, {})).map((item) => item.why)).toEqual([
+			['1 report: Spam or misleading (1)']
+		]);
+		const actions = await ids.t.run(async (ctx) =>
+			(await ctx.db.query('auditEvents').collect()).map((event) => event.action)
+		);
+		expect(actions).toEqual(['promotion.kept', 'promotion.kept', 'promotion.reopened']);
+	});
+
+	test('a promotion published with warnings is flagged until kept', async () => {
+		const ids = await seed();
+		const { admin } = ids;
+		const { promotionId } = await delivered(ids);
+		await ids.t.run(async (ctx) => {
+			const campaign = (await ctx.db.query('campaigns').first())!;
+			await ctx.db.patch(campaign._id, {
+				warnings: ['2 images have no alt text'],
+				flagged: true
+			});
+		});
+		expect(await admin.query(api.admin.queue, {})).toEqual([
+			expect.objectContaining({
+				kind: 'flagged',
+				promotionId,
+				why: ['2 images have no alt text']
+			})
+		]);
+		await admin.mutation(api.admin.keep, { promotionId });
+		expect(await admin.query(api.admin.queue, {})).toEqual([]);
 	});
 
 	test('a report needs a listed reason and a short note, on your own promotion', async () => {
@@ -628,12 +676,15 @@ describe('reports', () => {
 		).toBe('NOT_FOUND');
 	});
 
-	test('only a SuperAdmin can read the reports', async () => {
-		const { t, as } = await seed();
+	test('only a SuperAdmin can read the queue or decide', async () => {
+		const ids = await seed();
+		const { t, as } = ids;
+		const { promotionId } = await delivered(ids);
 		for (const caller of [as('designer'), as('subscriber')]) {
-			expect(await errorCode(caller.query(api.admin.reports, {}))).toBe('FORBIDDEN');
+			expect(await errorCode(caller.query(api.admin.queue, {}))).toBe('FORBIDDEN');
+			expect(await errorCode(caller.mutation(api.admin.keep, { promotionId }))).toBe('FORBIDDEN');
 		}
-		expect(await errorCode(t.query(api.admin.reports, {}))).toBe('UNAUTHENTICATED');
+		expect(await errorCode(t.query(api.admin.queue, {}))).toBe('UNAUTHENTICATED');
 	});
 });
 

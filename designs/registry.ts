@@ -1292,5 +1292,89 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '15-moderation',
+		title: 'Moderation queue',
+		scope:
+			'One admin queue for sends held from publishers who aren’t verified, reported promotions and promotions the prepublish checks flagged, with Approve, Reject and Verify.',
+		persona: 'admin',
+		status: 'reviewed',
+		issue: 64,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Tabs over one table',
+				summary:
+					'One table, with tabs and counts for why each item is here; Approve and Reject end every row, and a row opens the promotion in a side sheet.',
+				mobbin: [
+					{
+						app: 'Circle',
+						url: 'https://mobbin.com/screens/6c0687e1-5bf7-47b8-8e01-1d7a57f99b89',
+						taken: 'A Moderation page with tabs and counts, and a plain table of flagged content.'
+					},
+					{
+						app: 'Google Workspace',
+						url: 'https://mobbin.com/screens/a3f540cf-f18d-457f-86c4-05c256f43c27',
+						taken:
+							'One line saying what the queue holds and that held messages reach no one until acted on.'
+					},
+					{
+						app: 'Deel',
+						url: 'https://mobbin.com/screens/b6d82ee0-8694-4f55-a1d5-9f0964c8b13c',
+						taken: '“Action required” rows ending in an approve and a deny control.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A feed of cards',
+				summary:
+					'One column of cards, filtered by chips; each says why it’s here, can show the promotion in place, and ends in its decisions.',
+				mobbin: [
+					{
+						app: 'Reddit',
+						url: 'https://mobbin.com/screens/c20fd251-fbfe-471b-b3a4-c0175cf1ada4',
+						taken:
+							'The mod queue as cards, each with its flag beside the title and Approve and Remove in a row beneath.'
+					},
+					{
+						app: 'X',
+						url: 'https://mobbin.com/screens/fc37ca5f-ac9f-4bf8-9065-76437e630847',
+						taken: 'The post itself inside the card, with the rule it broke on a line under it.'
+					},
+					{
+						app: '7shifts',
+						url: 'https://mobbin.com/screens/cc7d3fa8-66ee-45cb-9332-e7e557975c70',
+						taken: 'Pending requests as a short list where each line ends in Approve and Decline.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'One at a time',
+				chosen: true,
+				summary:
+					'The promotion fills the page with a panel beside it saying why it’s here; deciding moves on to the next, Skip leaves it for later.',
+				mobbin: [
+					{
+						app: 'Wix',
+						url: 'https://mobbin.com/screens/2304336e-a523-460e-9f8a-2d5ed586144b',
+						taken:
+							'Review the content itself, with when it would go out, then Approve or Dismiss beside it.'
+					},
+					{
+						app: 'Whop',
+						url: 'https://mobbin.com/screens/88f31e08-8b43-4cf7-b26f-6d73d6a73dc1',
+						taken: 'One request at a time with two equal, plainly worded decisions.'
+					},
+					{
+						app: 'Buffer',
+						url: 'https://mobbin.com/screens/e1a5b7cb-1f3b-4c3b-8930-feee1c348ec5',
+						taken: 'A review step that says up front how many items need a look.'
+					}
+				]
+			}
+		]
 	}
 ];

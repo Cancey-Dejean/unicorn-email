@@ -148,8 +148,9 @@ test('admin screens', async ({ page }) => {
 	await page.getByRole('button', { name: 'Audit log' }).click();
 	await scan(page, 'audit log');
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Reports' }).click();
-	await scan(page, 'reports');
+	await page.goto('/moderation');
+	await page.waitForLoadState('networkidle');
+	await scan(page, '/moderation');
 });
 
 test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with reduced motion', async ({

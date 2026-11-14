@@ -1,0 +1,350 @@
+'use client';
+
+// The moderation queue (issue 64), from the chosen design (15, option 3): one item at a time.
+// The promotion fills the page as subscribers will see it, and a panel beside it says why it's
+// here and holds the two decisions. Deciding moves on to the next item, and Undo puts the last
+// decision back where that is still possible. On phones the panel sits above the promotion.
+import { useMutation, useQuery } from 'convex/react';
+import {
+	BadgeCheckIcon,
+	CheckIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	CircleCheckIcon,
+	FlagIcon,
+	SendIcon,
+	TriangleAlertIcon,
+	UndoIcon,
+	XIcon,
+	type LucideIcon
+} from 'lucide-react';
+import { useState } from 'react';
+import type { FunctionReturnType } from 'convex/server';
+import { takeDownConsequences } from '@/components/admin/admin-promotion';
+import { ReasonDialog, type Confirmation } from '@/components/admin/reason-dialog';
+import { PromotionFrame } from '@/components/promotion-frame';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle
+} from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
+import { frameSource, useLinkWindow } from '@/components/use-content-link';
+import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
+import { formatReceived } from '@/lib/inbox';
+import { atLabel } from '@/lib/rate-limits';
+import { cn } from '@/lib/utils';
+
+type Item = FunctionReturnType<typeof api.admin.queue>[number];
+type Kind = Item['kind'];
+
+const kinds: Record<
+	Kind,
+	{ label: string; icon: LucideIcon; tone: string; approve: string; reject: string; after: string }
+> = {
+	held: {
+		label: 'Waiting to send',
+		icon: SendIcon,
+		tone: 'text-sky-700 dark:text-sky-400',
+		approve: 'Approve send',
+		reject: 'Reject',
+		after: 'Approving sends it now, or at its scheduled time.'
+	},
+	reported: {
+		label: 'Reported',
+		icon: FlagIcon,
+		tone: 'text-destructive',
+		approve: 'Keep it',
+		reject: 'Take down',
+		after: 'Keeping it leaves it in inboxes; the reports leave the queue.'
+	},
+	flagged: {
+		label: 'Flagged by checks',
+		icon: TriangleAlertIcon,
+		tone: 'text-amber-700 dark:text-amber-400',
+		approve: 'Looks fine',
+		reject: 'Take down',
+		after: 'It stays in inboxes and leaves the queue.'
+	}
+};
+
+const keyOf = (item: Item) => `${item.kind}-${item.campaignId ?? item.promotionId}`;
+
+/** The last decision, and how to undo it. */
+type Decision = { label: string; undo: () => Promise<unknown> };
+
+export function ModerationQueue() {
+	const items = useQuery(api.admin.queue);
+	const [position, setPosition] = useState(0);
+	const [last, setLast] = useState<Decision | null>(null);
+	const [problem, setProblem] = useState<string | null>(null);
+	const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+	const [busy, setBusy] = useState(false);
+
+	const approveSend = useMutation(api.admin.approveSend);
+	const rejectSend = useMutation(api.admin.rejectSend);
+	const reopenSend = useMutation(api.admin.reopenSend);
+	const keep = useMutation(api.admin.keep);
+	const undoKeep = useMutation(api.admin.undoKeep);
+	const takeDown = useMutation(api.admin.takeDown);
+	const restore = useMutation(api.admin.restore);
+	const verify = useMutation(api.admin.verify);
+
+	if (items === undefined) {
+		return (
+			<div className="grid gap-3 p-6" aria-busy="true">
+				<output className="sr-only">Loading the queue…</output>
+				<Skeleton className="h-6 w-40" />
+				<Skeleton className="h-40 w-full" />
+			</div>
+		);
+	}
+
+	const total = items.length;
+	// A decision takes the item out, so the same position shows the next one.
+	const index = Math.min(position, Math.max(total - 1, 0));
+	const item = items[index];
+
+	const run = async (work: () => Promise<unknown>, decision?: Decision) => {
+		setBusy(true);
+		setProblem(null);
+		try {
+			await work();
+			if (decision) setLast(decision);
+		} catch {
+			setProblem('That didn’t go through. Try again.');
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const undo = async () => {
+		if (!last) return;
+		setBusy(true);
+		setProblem(null);
+		try {
+			await last.undo();
+		} catch {
+			// Most often a send that has already started going out.
+			setProblem('That can’t be undone any more: it has already gone ahead.');
+		} finally {
+			setLast(null);
+			setBusy(false);
+		}
+	};
+
+	const approve = (item: Item) =>
+		item.kind === 'held'
+			? run(() => approveSend({ campaignId: item.campaignId! }), {
+					label: `Approved “${item.title}”`,
+					undo: () => reopenSend({ campaignId: item.campaignId! })
+				})
+			: run(() => keep({ promotionId: item.promotionId }), {
+					label: `Kept “${item.title}”`,
+					undo: () => undoKeep({ promotionId: item.promotionId })
+				});
+
+	const reject = (item: Item) =>
+		setConfirmation(
+			item.kind === 'held'
+				? {
+						key: `reject-${item.campaignId}`,
+						title: 'Reject this send?',
+						description: `“${item.title}” from ${item.publisher}. This is what happens:`,
+						consequences: [
+							'It never goes out.',
+							'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+						],
+						confirmLabel: 'Reject',
+						confirm: (reason, note) =>
+							rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
+								setLast({
+									label: `Rejected “${item.title}”`,
+									undo: () => reopenSend({ campaignId: item.campaignId! })
+								})
+							)
+					}
+				: {
+						key: `take-down-${item.promotionId}`,
+						title: `Take down “${item.title}”?`,
+						description: `From ${item.publisher}. This is what happens:`,
+						consequences: takeDownConsequences,
+						confirmLabel: 'Take down',
+						confirm: (reason, note) =>
+							takeDown({ promotionId: item.promotionId, reason, note }).then(() =>
+								setLast({
+									label: `Took down “${item.title}”`,
+									undo: () => restore({ promotionId: item.promotionId })
+								})
+							)
+					}
+		);
+
+	return (
+		<>
+			<div className="flex h-full min-h-0 flex-col">
+				{last || problem ? (
+					<div className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm md:px-6">
+						{problem ? (
+							<p role="alert" className="text-destructive">
+								{problem}
+							</p>
+						) : (
+							<output className="text-muted-foreground">{last?.label}.</output>
+						)}
+						{last ? (
+							<Button size="sm" variant="outline" disabled={busy} onClick={undo}>
+								<UndoIcon />
+								Undo
+							</Button>
+						) : null}
+					</div>
+				) : null}
+				{!item ? (
+					<div className="p-6">
+						<Empty>
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<CircleCheckIcon />
+								</EmptyMedia>
+								<EmptyTitle>Nothing to look at</EmptyTitle>
+								<EmptyDescription>
+									Sends from publishers who aren’t verified, reported promotions and promotions the
+									checks flagged show up here.
+								</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
+					</div>
+				) : (
+					<div className="flex min-h-0 flex-1 flex-col md:flex-row">
+						<aside
+							aria-label="Review"
+							className="flex shrink-0 flex-col gap-4 border-b p-4 md:w-80 md:overflow-y-auto md:border-e md:border-b-0 md:p-6"
+						>
+							<div className="flex items-center justify-between text-sm text-muted-foreground">
+								<span>
+									<span className="font-medium text-foreground tabular-nums">{index + 1}</span> of{' '}
+									<span className="tabular-nums">{total}</span> to look at
+								</span>
+								<div className="flex gap-1">
+									<Button
+										size="icon-sm"
+										variant="ghost"
+										aria-label="Previous"
+										disabled={index === 0}
+										onClick={() => setPosition(index - 1)}
+									>
+										<ChevronLeftIcon />
+									</Button>
+									<Button
+										size="icon-sm"
+										variant="ghost"
+										aria-label="Skip to the next"
+										disabled={index === total - 1}
+										onClick={() => setPosition(index + 1)}
+									>
+										<ChevronRightIcon />
+									</Button>
+								</div>
+							</div>
+							<KindBadge kind={item.kind} />
+							<div className="min-w-0">
+								<h2 className="leading-snug font-semibold">{item.title}</h2>
+								<p className="text-sm text-muted-foreground">
+									{item.publisher} · {formatReceived(item.since)}
+								</p>
+							</div>
+							<dl className="grid gap-3 text-sm">
+								<div>
+									<dt className="text-xs font-medium text-muted-foreground">Why it’s here</dt>
+									{item.why.map((line) => (
+										<dd key={line}>{line}</dd>
+									))}
+								</div>
+								{item.send ? (
+									<div>
+										<dt className="text-xs font-medium text-muted-foreground">If you approve</dt>
+										<dd>
+											{item.send.followers.toLocaleString('en-US')}{' '}
+											{item.send.followers === 1 ? 'follower' : 'followers'} ·{' '}
+											{item.send.scheduledFor
+												? `Scheduled for ${atLabel(item.send.scheduledFor)}, or straight away once that has passed`
+												: 'Straight away'}
+										</dd>
+									</div>
+								) : null}
+							</dl>
+							<div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
+								<Button disabled={busy} onClick={() => approve(item)}>
+									<CheckIcon />
+									{kinds[item.kind].approve}
+								</Button>
+								<Button variant="outline" disabled={busy} onClick={() => reject(item)}>
+									<XIcon />
+									{kinds[item.kind].reject}
+								</Button>
+								{item.kind === 'held' && !item.verified ? (
+									<Button
+										variant="ghost"
+										disabled={busy}
+										onClick={() => run(() => verify({ publisherId: item.publisherId }))}
+									>
+										<BadgeCheckIcon />
+										Verify {item.publisher}
+									</Button>
+								) : null}
+							</div>
+							<p className="text-xs text-muted-foreground">
+								{kinds[item.kind].after}
+								{item.kind === 'held' && !item.verified
+									? ' Verifying lets their later sends go out without review.'
+									: ''}
+							</p>
+						</aside>
+						<section aria-label="Promotion" className="min-h-96 flex-1 bg-muted p-4">
+							<div className="h-full overflow-hidden rounded-lg border shadow-xs">
+								<QueueFrame key={keyOf(item)} item={item} />
+							</div>
+						</section>
+					</div>
+				)}
+			</div>
+			<ReasonDialog confirmation={confirmation} onClose={() => setConfirmation(null)} />
+		</>
+	);
+}
+
+/**
+ * A live promotion loads from the content origin, as subscribers see it (issue 62). A held send
+ * isn't the promotion's current revision yet, so it renders in place.
+ */
+function QueueFrame({ item }: { item: Item }) {
+	const live = item.kind !== 'held';
+	const linkWindow = useLinkWindow(item.promotionId);
+	const link = useQuery(
+		api.admin.contentLink,
+		live ? { promotionId: item.promotionId as Id<'promotions'>, window: linkWindow } : 'skip'
+	);
+	return (
+		<PromotionFrame
+			promotion={item}
+			title={`Promotion from ${item.publisher}: ${item.title}`}
+			{...(live ? frameSource(link) : {})}
+		/>
+	);
+}
+
+function KindBadge({ kind }: { kind: Kind }) {
+	const { icon: Icon, label, tone } = kinds[kind];
+	return (
+		<Badge variant="outline" className={cn('gap-1 self-start', tone)}>
+			<Icon />
+			{label}
+		</Badge>
+	);
+}

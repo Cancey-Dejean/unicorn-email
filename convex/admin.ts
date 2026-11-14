@@ -458,52 +458,6 @@ export const contentLink = query({
 });
 
 /**
- * The promotions subscribers have reported, most reports first, then most recently. Who reported
- * them isn't returned. Reads every report; fine while they are few, revisit with the moderation
- * queue (PLAN.md, Phase 8).
- */
-export const reports = query({
-	args: {},
-	returns: v.array(
-		v.object({
-			promotionId: v.id('promotions'),
-			title: v.string(),
-			publisher: v.string(),
-			status: promotionStatus,
-			count: v.number(),
-			latestReason: v.string(),
-			latestAt: v.number()
-		})
-	),
-	handler: async (ctx) => {
-		await requireSuperAdmin(ctx);
-		const grouped = new Map<Id<'promotions'>, Doc<'promotionReports'>[]>();
-		for (const report of await ctx.db.query('promotionReports').collect()) {
-			grouped.set(report.promotionId, [...(grouped.get(report.promotionId) ?? []), report]);
-		}
-		const rows = [];
-		for (const [promotionId, reports] of grouped) {
-			const promotion = (await ctx.db.get(promotionId))!;
-			const revisionId = promotion.currentRevisionId ?? reports[0].revisionId;
-			const revision = (await ctx.db.get(revisionId))!;
-			const publisher = (await ctx.db.get(promotion.publisherId))!;
-			// Oldest first, as the table is read in creation order.
-			const latest = reports[reports.length - 1];
-			rows.push({
-				promotionId,
-				title: revision.title,
-				publisher: publisher.name,
-				status: promotion.status,
-				count: reports.length,
-				latestReason: latest.reason,
-				latestAt: latest._creationTime
-			});
-		}
-		return rows.sort((a, b) => b.count - a.count || b.latestAt - a.latestAt);
-	}
-});
-
-/**
  * Take down a published promotion, with one of `adminReasons`; "Other" also needs a note. Every
  * recipient loses it at once and it leaves the public pages (`inbox.ts`, `brands.ts` read this
  * status), but deliveries and revisions are kept. A scheduled send of it is cancelled and one
@@ -714,5 +668,230 @@ export const heldSends = query({
 				};
 			})
 		);
+	}
+});
+
+const queueKind = v.union(v.literal('held'), v.literal('reported'), v.literal('flagged'));
+
+const queueItem = v.object({
+	kind: queueKind,
+	promotionId: v.id('promotions'),
+	/** The send to decide on, for a held one. */
+	campaignId: v.optional(v.id('campaigns')),
+	publisherId: v.id('publishers'),
+	publisher: v.string(),
+	/** Verified publishers' sends go out without review. */
+	verified: v.boolean(),
+	title: v.string(),
+	/** When it joined the queue: held, first unsettled report, or published with warnings. */
+	since: v.number(),
+	/** Why it's here, one short line each. */
+	why: v.array(v.string()),
+	/** For a held send: its followers now, and when it would go out. */
+	send: v.optional(v.object({ followers: v.number(), scheduledFor: v.optional(v.number()) })),
+	html: v.string(),
+	css: v.string()
+});
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/**
+ * The moderation queue (issue 64, design 15), oldest first: sends held from publishers who aren't
+ * verified, live promotions with reports since an admin last kept them, and live promotions
+ * published with prepublish warnings since then. A promotion both reported and flagged shows
+ * once, as reported, with its warnings among the reasons.
+ */
+export const queue = query({
+	args: {},
+	returns: v.array(queueItem),
+	handler: async (ctx) => {
+		await requireSuperAdmin(ctx);
+		const items: Infer<typeof queueItem>[] = [];
+
+		for (const campaign of await ctx.db
+			.query('campaigns')
+			.withIndex('by_status', (q) => q.eq('status', 'review'))
+			.collect()) {
+			const revision = (await ctx.db.get(campaign.revisionId))!;
+			const artifact = (await ctx.db.get(revision.artifactId))!;
+			const publisher = (await ctx.db.get(campaign.publisherId))!;
+			items.push({
+				kind: 'held',
+				promotionId: campaign.promotionId,
+				campaignId: campaign._id,
+				publisherId: publisher._id,
+				publisher: publisher.name,
+				verified: publisher.verifiedAt !== undefined,
+				title: revision.title,
+				since: campaign._creationTime,
+				why: [
+					publisher.verifiedAt === undefined
+						? `${publisher.name} isn’t verified yet`
+						: `${publisher.name} was verified after this was sent`,
+					...(campaign.warnings ?? [])
+				],
+				send: {
+					followers: await followerCount(ctx, publisher._id),
+					scheduledFor: campaign.scheduledFor
+				},
+				html: artifact.html,
+				css: artifact.css
+			});
+		}
+
+		// Live promotions: reports and warnings newer than the last Keep.
+		const unsettled = new Map<
+			Id<'promotions'>,
+			{ reports: Doc<'promotionReports'>[]; warnings: string[]; since: number }
+		>();
+		const entry = (promotionId: Id<'promotions'>) => {
+			const found = unsettled.get(promotionId) ?? { reports: [], warnings: [], since: Infinity };
+			unsettled.set(promotionId, found);
+			return found;
+		};
+		const reviewedAt = new Map<Id<'promotions'>, number>();
+		const lastKept = async (promotionId: Id<'promotions'>) => {
+			if (!reviewedAt.has(promotionId)) {
+				const promotion = await ctx.db.get(promotionId);
+				reviewedAt.set(
+					promotionId,
+					promotion?.status === 'active' ? (promotion.reviewedAt ?? 0) : Infinity
+				);
+			}
+			return reviewedAt.get(promotionId)!;
+		};
+		for (const report of await ctx.db.query('promotionReports').collect()) {
+			if (report._creationTime <= (await lastKept(report.promotionId))) continue;
+			const found = entry(report.promotionId);
+			found.reports.push(report);
+			found.since = Math.min(found.since, report._creationTime);
+		}
+		for (const campaign of await ctx.db
+			.query('campaigns')
+			.withIndex('by_flagged', (q) => q.eq('flagged', true))
+			.collect()) {
+			if (campaign.status === 'review' || campaign.status === 'rejected') continue;
+			if (campaign.status === 'canceled' && campaign.delivered === 0) continue;
+			if (campaign._creationTime <= (await lastKept(campaign.promotionId))) continue;
+			const found = entry(campaign.promotionId);
+			found.warnings.push(...(campaign.warnings ?? []));
+			found.since = Math.min(found.since, campaign._creationTime);
+		}
+
+		for (const [promotionId, found] of unsettled) {
+			const promotion = (await ctx.db.get(promotionId))!;
+			if (promotion.currentRevisionId === undefined) continue;
+			const revision = (await ctx.db.get(promotion.currentRevisionId))!;
+			const artifact = (await ctx.db.get(revision.artifactId))!;
+			const publisher = (await ctx.db.get(promotion.publisherId))!;
+			const reasons = new Map<string, number>();
+			for (const report of found.reports) {
+				reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
+			}
+			const why = found.reports.length
+				? [
+						`${plural(found.reports.length, 'report', 'reports')}: ${[...reasons]
+							.sort((a, b) => b[1] - a[1])
+							.map(([reason, count]) => `${reason} (${count})`)
+							.join(', ')}`
+					]
+				: [];
+			items.push({
+				kind: found.reports.length ? 'reported' : 'flagged',
+				promotionId,
+				publisherId: publisher._id,
+				publisher: publisher.name,
+				verified: publisher.verifiedAt !== undefined,
+				title: revision.title,
+				since: found.since,
+				why: [...why, ...new Set(found.warnings)],
+				html: artifact.html,
+				css: artifact.css
+			});
+		}
+		return items.sort((a, b) => a.since - b.since);
+	}
+});
+
+/**
+ * Keep it, or Looks fine: a reported or flagged promotion was looked at and stays in inboxes.
+ * Its reports and warnings so far are settled; new ones bring it back to the queue.
+ */
+export const keep = mutation({
+	args: { promotionId: v.id('promotions') },
+	returns: v.null(),
+	handler: async (ctx, { promotionId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const promotion = await promotionIn(ctx, promotionId, 'active');
+		await ctx.db.patch(promotionId, {
+			reviewedAt: Date.now(),
+			previousReviewedAt: promotion.reviewedAt
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'promotion.kept',
+			publisherId: promotion.publisherId,
+			promotionId
+		});
+		return null;
+	}
+});
+
+/** Undo a Keep: its reports and warnings are back in the queue. */
+export const undoKeep = mutation({
+	args: { promotionId: v.id('promotions') },
+	returns: v.null(),
+	handler: async (ctx, { promotionId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const promotion = await promotionIn(ctx, promotionId, 'active');
+		if (promotion.reviewedAt === undefined) throw new ConvexError({ code: 'WRONG_STATUS' });
+		await ctx.db.patch(promotionId, {
+			reviewedAt: promotion.previousReviewedAt,
+			previousReviewedAt: undefined
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'promotion.reopened',
+			publisherId: promotion.publisherId,
+			promotionId
+		});
+		return null;
+	}
+});
+
+/**
+ * Undo a decision on a held send: a rejected one, or an approved one that hasn't started going
+ * out yet, waits for review again. Refused with `WRONG_STATUS` once it has started.
+ */
+export const reopenSend = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const campaign = await ctx.db.get(campaignId);
+		if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const approvedNotStarted = campaign.status === 'scheduled' && campaign.scheduledStart;
+		if (!campaign.held || (campaign.status !== 'rejected' && !approvedNotStarted)) {
+			throw new ConvexError({ code: 'WRONG_STATUS' });
+		}
+		if (campaign.scheduledStart) await ctx.scheduler.cancel(campaign.scheduledStart);
+		await ctx.db.patch(campaignId, {
+			status: 'review',
+			rejectedReason: undefined,
+			finishedAt: undefined,
+			scheduledStart: undefined
+		});
+		const job = await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+			.unique();
+		if (job) await ctx.db.patch(job._id, { status: 'waiting', updatedAt: Date.now() });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'send.reopened',
+			publisherId: campaign.publisherId,
+			promotionId: campaign.promotionId
+		});
+		return null;
 	}
 });

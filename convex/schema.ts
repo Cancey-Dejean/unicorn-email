@@ -29,7 +29,12 @@ export const auditAction = v.union(
 	v.literal('publisher.unverified'),
 	/** Issue 64: a send held for review, approved or rejected. */
 	v.literal('send.approved'),
-	v.literal('send.rejected')
+	v.literal('send.rejected'),
+	/** Issue 64, the moderation queue: an approval or rejection undone, back to waiting. */
+	v.literal('send.reopened'),
+	/** Issue 64: a reported or flagged promotion looked at and left in inboxes, and its undo. */
+	v.literal('promotion.kept'),
+	v.literal('promotion.reopened')
 );
 
 /** Where a subscriber gave consent to follow a publisher (PLAN.md, "Consent and privacy"). */
@@ -195,7 +200,14 @@ export default defineSchema({
 		 * A setting, not content: changing it makes no revision and changes no delivery. Absent
 		 * means subscribers only, so promotions from before it existed need no migration.
 		 */
-		visibility: v.optional(promotionVisibility)
+		visibility: v.optional(promotionVisibility),
+		/**
+		 * When an admin last looked at it in the moderation queue and kept it (issue 64). Reports
+		 * and check warnings from before then are settled; newer ones bring it back.
+		 */
+		reviewedAt: v.optional(v.number()),
+		/** The `reviewedAt` before the last Keep, so Undo can put it back. */
+		previousReviewedAt: v.optional(v.number())
 	})
 		.index('by_publisher', ['publisherId'])
 		.index('by_publisher_visibility', ['publisherId', 'visibility']),
@@ -359,11 +371,20 @@ export default defineSchema({
 		/** The scheduled start, so rescheduling or cancelling can call it off. */
 		scheduledStart: v.optional(v.id('_scheduled_functions')),
 		finishedAt: v.optional(v.number()),
+		/** Held for review when it was published, whatever has happened since (issue 64). */
+		held: v.optional(v.literal(true)),
 		/** The admin's reason, when a send held for review was rejected. Never the note. */
-		rejectedReason: v.optional(v.string())
+		rejectedReason: v.optional(v.string()),
+		/**
+		 * The prepublish checks' warnings when it was published (issue 64), which don't stop a send
+		 * but put the promotion in the moderation queue. `flagged` is set with them, for the index.
+		 */
+		warnings: v.optional(v.array(v.string())),
+		flagged: v.optional(v.literal(true))
 	})
 		.index('by_publisher', ['publisherId'])
 		.index('by_status', ['status'])
+		.index('by_flagged', ['flagged'])
 		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
 		.index('by_promotion', ['promotionId']),
 

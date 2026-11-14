@@ -1,5 +1,11 @@
 import { auth } from '@clerk/nextjs/server';
-import { InboxIcon, LayoutDashboardIcon, StoreIcon, UsersIcon } from 'lucide-react';
+import {
+	InboxIcon,
+	LayoutDashboardIcon,
+	ShieldCheckIcon,
+	StoreIcon,
+	UsersIcon
+} from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -90,6 +96,7 @@ function navFor(access: Access): NavItem[] {
 	}
 	if (access.superAdmin) {
 		navMain.push({ title: 'Admin', url: '/admin', icon: <StoreIcon /> });
+		navMain.push({ title: 'Moderation', url: '/moderation', icon: <ShieldCheckIcon /> });
 	}
 	return navMain;
 }

@@ -24,7 +24,7 @@ import { AdminBadge } from './admin-badge';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
 
 /** What taking down does, spelled out in the confirmation. */
-const takeDownConsequences = [
+export const takeDownConsequences = [
 	'It disappears from every inbox straight away.',
 	'Readers who open it see that it was removed.',
 	'The record is kept, and you can restore it later.'
