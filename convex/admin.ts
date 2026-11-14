@@ -1,5 +1,6 @@
 import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	internalMutation,
@@ -32,7 +33,9 @@ const publisherRow = v.object({
 	category: v.string(),
 	/** When it entered this status: the application for a publisher still waiting. */
 	since: v.number(),
-	statusReason: v.optional(v.string())
+	statusReason: v.optional(v.string()),
+	/** Verified (issue 64): their sends go out without review. */
+	verified: v.boolean()
 });
 
 const toRow = (publisher: Doc<'publishers'>) => ({
@@ -42,7 +45,8 @@ const toRow = (publisher: Doc<'publishers'>) => ({
 	status: publisher.status,
 	category: publisher.category,
 	since: publisher.statusChangedAt ?? publisher._creationTime,
-	statusReason: publisher.statusReason
+	statusReason: publisher.statusReason,
+	verified: publisher.verifiedAt !== undefined
 });
 
 /** The trimmed note, once the reason is one of `adminReasons` and "Other" has a note. */
@@ -313,6 +317,11 @@ export const suspend = mutation({
 async function callOffSends(ctx: MutationCtx, campaigns: Doc<'campaigns'>[]) {
 	const now = Date.now();
 	for (const campaign of campaigns) {
+		if (campaign.status === 'review') {
+			// A send still waiting for review is simply called off.
+			await ctx.db.patch(campaign._id, { status: 'canceled', finishedAt: now });
+			continue;
+		}
 		if (campaign.status !== 'scheduled' && campaign.status !== 'publishing') continue;
 		const job = (await ctx.db
 			.query('deliveryJobs')
@@ -553,5 +562,157 @@ export const restore = mutation({
 			promotionId
 		});
 		return null;
+	}
+});
+
+/**
+ * Verify a publisher (issue 64): their sends go out without review from now on. Sends already
+ * waiting stay in the queue for a decision.
+ */
+export const verify = mutation({
+	args: { publisherId: v.id('publishers') },
+	returns: v.null(),
+	handler: async (ctx, { publisherId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const publisher = await publisherIn(ctx, publisherId, 'approved');
+		if (publisher.verifiedAt !== undefined) return null;
+		await ctx.db.patch(publisherId, { verifiedAt: Date.now() });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'publisher.verified',
+			publisherId
+		});
+		return null;
+	}
+});
+
+/** Take a publisher's verification away: their sends are held for review again. */
+export const unverify = mutation({
+	args: { publisherId: v.id('publishers') },
+	returns: v.null(),
+	handler: async (ctx, { publisherId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const publisher = await publisherIn(ctx, publisherId, 'approved', 'suspended');
+		if (publisher.verifiedAt === undefined) return null;
+		await ctx.db.patch(publisherId, { verifiedAt: undefined });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'publisher.unverified',
+			publisherId
+		});
+		return null;
+	}
+});
+
+/** A campaign waiting for review, or `WRONG_STATUS`. */
+async function heldSend(ctx: MutationCtx, campaignId: Id<'campaigns'>) {
+	const campaign = await ctx.db.get(campaignId);
+	if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	if (campaign.status !== 'review') throw new ConvexError({ code: 'WRONG_STATUS' });
+	return campaign;
+}
+
+/**
+ * Approve a send held for review (issue 64): it starts now, or at its scheduled time if that is
+ * still ahead, exactly as an unheld send would.
+ */
+export const approveSend = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const campaign = await heldSend(ctx, campaignId);
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
+		const promotion = await ctx.db.get(campaign.promotionId);
+		if (promotion?.status !== 'active') throw new ConvexError({ code: 'PROMOTION_REMOVED' });
+		const at = Math.max(Date.now(), campaign.scheduledFor ?? 0);
+		const scheduledStart = await ctx.scheduler.runAt(at, internal.fanout.begin, { campaignId });
+		await ctx.db.patch(campaignId, { status: 'scheduled', startedAt: at, scheduledStart });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'send.approved',
+			publisherId: campaign.publisherId,
+			promotionId: campaign.promotionId
+		});
+		return null;
+	}
+});
+
+/**
+ * Reject a send held for review: it never goes out. The publisher sees the reason in the studio,
+ * never the note; both are in the audit log.
+ */
+export const rejectSend = mutation({
+	args: { campaignId: v.id('campaigns'), reason: v.string(), note: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { campaignId, reason, note }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const trimmed = checkedNote(reason, note);
+		const campaign = await heldSend(ctx, campaignId);
+		const now = Date.now();
+		await ctx.db.patch(campaignId, { status: 'rejected', rejectedReason: reason, finishedAt: now });
+		const job = await ctx.db
+			.query('deliveryJobs')
+			.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
+			.unique();
+		if (job) await ctx.db.patch(job._id, { status: 'canceled', updatedAt: now });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'send.rejected',
+			publisherId: campaign.publisherId,
+			promotionId: campaign.promotionId,
+			reason,
+			note: trimmed
+		});
+		return null;
+	}
+});
+
+/**
+ * Sends waiting for review, oldest first, with what the admin needs to decide: the revision as
+ * it would go out, who it would reach and when. For the moderation queue (issue 64).
+ */
+export const heldSends = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			campaignId: v.id('campaigns'),
+			promotionId: v.id('promotions'),
+			publisherId: v.id('publishers'),
+			publisher: v.string(),
+			title: v.string(),
+			heldAt: v.number(),
+			scheduledFor: v.optional(v.number()),
+			followers: v.number(),
+			html: v.string(),
+			css: v.string()
+		})
+	),
+	handler: async (ctx) => {
+		await requireSuperAdmin(ctx);
+		const held = await ctx.db
+			.query('campaigns')
+			.withIndex('by_status', (q) => q.eq('status', 'review'))
+			.collect();
+		return await Promise.all(
+			held.map(async (campaign) => {
+				const revision = (await ctx.db.get(campaign.revisionId))!;
+				const artifact = (await ctx.db.get(revision.artifactId))!;
+				const publisher = (await ctx.db.get(campaign.publisherId))!;
+				return {
+					campaignId: campaign._id,
+					promotionId: campaign.promotionId,
+					publisherId: campaign.publisherId,
+					publisher: publisher.name,
+					title: revision.title,
+					heldAt: campaign._creationTime,
+					scheduledFor: campaign.scheduledFor,
+					followers: await followerCount(ctx, campaign.publisherId),
+					html: artifact.html,
+					css: artifact.css
+				};
+			})
+		);
 	}
 });

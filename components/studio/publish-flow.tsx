@@ -298,6 +298,52 @@ export function CampaignStatus({
 	const { total, text } = deliveredOf(campaign);
 	const percent = total ? Math.round((campaign.delivered / total) * 100) : 100;
 
+	if (campaign.status === 'review') {
+		// New publishers' sends wait for Unicorn Email's admins before anything goes out (issue 64).
+		return (
+			<output className="block">
+				<StatusBadge status="review" />
+				<h2 className="mt-2 font-semibold">Waiting for review</h2>
+				<p className="mt-2 text-sm">
+					{campaign.scheduledFor
+						? `Once approved, it goes out ${atLabel(campaign.scheduledFor)}, or straight away if that time has passed.`
+						: 'Once approved, it goes out to your followers straight away.'}
+				</p>
+				<p className="mt-2 text-sm text-muted-foreground">
+					Unicorn Email checks sends from new publishers before they go out. Nothing has gone out
+					yet, and you can withdraw it until it’s approved.
+				</p>
+				<div className="mt-4 flex flex-wrap gap-2">
+					<ActionButton
+						variant="ghost"
+						label="Withdraw"
+						busyLabel="Withdrawing…"
+						run={actions.cancel}
+					/>
+					{backToPromotions}
+				</div>
+			</output>
+		);
+	}
+
+	if (campaign.status === 'rejected') {
+		return (
+			<div role="alert">
+				<StatusBadge status="rejected" />
+				<h2 className="mt-2 font-semibold">Not approved</h2>
+				<p className="mt-2 text-sm">
+					Unicorn Email’s admins didn’t approve this send
+					{campaign.rejectedReason ? `: ${campaign.rejectedReason}` : ''}. Nothing went out.
+				</p>
+				<p className="mt-2 text-sm text-muted-foreground">You can change it and publish again.</p>
+				<div className="mt-4 flex flex-wrap gap-2">
+					<Button onClick={actions.publishChanges}>Publish again</Button>
+					{backToPromotions}
+				</div>
+			</div>
+		);
+	}
+
 	if (campaign.status === 'failed') {
 		// A failure is announced at once, and says what reached whom.
 		return (
@@ -407,11 +453,15 @@ export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> 
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
 			<StatusBadge status={campaign.status} className="bg-background" />
 			<span className="text-muted-foreground tabular-nums">
-				{campaign.status === 'scheduled'
-					? `Goes out ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`
-					: campaign.status === 'failed' && !campaign.delivered
-						? 'Nothing was delivered'
-						: deliveredOf(campaign).text}
+				{campaign.status === 'review'
+					? 'Waiting for Unicorn Email to approve it'
+					: campaign.status === 'rejected'
+						? `Not approved${campaign.rejectedReason ? `: ${campaign.rejectedReason}` : ''}`
+						: campaign.status === 'scheduled'
+							? `Goes out ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`
+							: campaign.status === 'failed' && !campaign.delivered
+								? 'Nothing was delivered'
+								: deliveredOf(campaign).text}
 			</span>
 		</output>
 	);

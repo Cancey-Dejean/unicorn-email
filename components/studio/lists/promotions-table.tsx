@@ -26,6 +26,7 @@ import { VisibilityBadge } from '../visibility';
 
 type Filter = PublicationStatus | 'all';
 const statuses = Object.keys(statusInfo) as PublicationStatus[];
+const rare = new Set<PublicationStatus>(['removed', 'review', 'rejected']);
 const isFilter = (value: unknown): value is Filter =>
 	value === 'all' || statuses.some((s) => s === value);
 
@@ -57,9 +58,10 @@ export function PromotionsList() {
 						<TabsTrigger value="all">
 							All <Badge variant="secondary">{promotions?.length ?? 0}</Badge>
 						</TabsTrigger>
-						{/* Taken down is rare, so its tab shows only when there is something under it. */}
+						{/* Taken down, In review and Not approved are rare, so their tabs show only when
+						    there is something under them. */}
 						{statuses
-							.filter((status) => status !== 'removed' || count(status) > 0 || filter === status)
+							.filter((status) => !rare.has(status) || count(status) > 0 || filter === status)
 							.map((status) => (
 								<TabsTrigger key={status} value={status}>
 									{statusInfo[status].label}
