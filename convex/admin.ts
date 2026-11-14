@@ -823,8 +823,19 @@ export const keep = mutation({
 	handler: async (ctx, { promotionId }) => {
 		const actor = await requireSuperAdmin(ctx);
 		const promotion = await promotionIn(ctx, promotionId, 'active');
+		// Settles exactly what exists now: the newest report or send it has, which can be a fraction
+		// of a millisecond later than `Date.now()`. Anything made after this Keep is newer still.
+		const reports = await ctx.db
+			.query('promotionReports')
+			.withIndex('by_promotion_reporter', (q) => q.eq('promotionId', promotionId))
+			.collect();
+		const campaigns = await ctx.db
+			.query('campaigns')
+			.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
+			.collect();
+		const newest = Math.max(Date.now(), ...[...reports, ...campaigns].map((d) => d._creationTime));
 		await ctx.db.patch(promotionId, {
-			reviewedAt: Date.now(),
+			reviewedAt: newest,
 			previousReviewedAt: promotion.reviewedAt
 		});
 		await ctx.db.insert('auditEvents', {
