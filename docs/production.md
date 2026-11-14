@@ -48,7 +48,7 @@ The order used on 12 November 2026, for rebuilding it or setting up another envi
    ```
 
 4. **Clerk webhook.** On the production instance, add an endpoint at `https://quick-guanaco-269.convex.site/clerk-users-webhook`, subscribed to `user.created`, `user.updated` and `user.deleted`. Set its signing secret with `pbpaste`, as above. The development instance needs its own endpoint and secret, on the development deployment. Without it, profile changes and deletions in Clerk never reach Convex, because `ensureUser` only creates a user's row.
-5. **Sentry** (not done yet). Create a Next.js project and an auth token. Add an alert rule that emails you when a new issue appears.
+5. **Sentry** (not done yet). The project is `unicorn-email` in the `gardern-east` organization, set up with `npx @sentry/wizard@latest -i nextjs --saas --org gardern-east --project unicorn-email`. The wizard is built for a fresh install: keep its `.gitignore` line and the Sentry MCP config, and drop its example page, its `sentry.*.config.ts` files and its formatting changes, since `lib/error-reporting.ts` already sets Sentry up. It saves an auth token for source maps in the git-ignored `.env.sentry-build-plugin`. Add an alert rule that emails you when a new issue appears.
 6. **Vercel.** `vercel.json` sets the build command and limits deploys to `main`. Set these for the Production environment only:
 
    | Variable                                          | Value                                    |
@@ -61,7 +61,6 @@ The order used on 12 November 2026, for rebuilding it or setting up another envi
    | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/`                                      |
    | `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/`                                      |
    | `NEXT_PUBLIC_SENTRY_DSN`                          | From step 5                              |
-   | `SENTRY_ORG`, `SENTRY_PROJECT`                    | From step 5                              |
    | `SENTRY_AUTH_TOKEN`                               | From step 5                              |
 
    The build sets `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL` itself, so leave them out, along with `CONVEX_DEPLOYMENT`. To make the deploy key and hand it to Vercel without showing it, run this from the project folder, with `<linked folder>` a folder linked to the Vercel project:
