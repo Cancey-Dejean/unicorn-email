@@ -457,3 +457,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Deciding moves on to the next item**, and the header offers Undo for the last decision.
   - **Reject and Take down need a reason**, as Suspend does (design 09). The publisher sees the reason, never the note; both are in the audit log.
   - **When nothing is left**, the page says so and what will show up there.
+- **Built in #64 (2026-11-14):**
+  - **The queue is its own page, Moderation (`/moderation`),** in the admin's sidebar after Admin. It replaces the Reports sheet: reported promotions are in the queue now.
+  - **What's in it:** sends held because their publisher isn't verified; live promotions reported since an admin last kept them; live promotions published with prepublish warnings since then. A promotion both reported and flagged shows once, as reported, with its warnings among the reasons. Oldest first.
+  - **The reasons are the admins' existing list** (`convex/lib/adminReasons.ts`), as for Suspend and Take down, not the mock's.
+  - **Undo** shows after a decision, with what was done. It reopens a kept promotion, puts a rejected send or an approval that hasn't started going out back in review, and restores a takedown. An approval that has started going out can't be undone, and says so.
+  - **A live promotion loads from the content origin** in the queue, as subscribers see it; a held send renders in place, as it isn't the promotion's current revision yet.
+  - **Verify** sits under a held send's decisions. It lets the publisher's later sends go out without review; the send in front of you still needs its decision.
+  - **The studio** shows a held send as In review, with Withdraw, and a rejected one as Not approved with the admin's reason and Publish again (#229).

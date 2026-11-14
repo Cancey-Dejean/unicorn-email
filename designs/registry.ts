@@ -1299,7 +1299,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'One admin queue for sends held from publishers who aren’t verified, reported promotions and promotions the prepublish checks flagged, with Approve, Reject and Verify.',
 		persona: 'admin',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 64,
 		options: [
 			{
