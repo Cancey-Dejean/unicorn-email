@@ -1,6 +1,6 @@
 # ADR-002: Content trust boundary
 
-- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45), for where the sanitizer runs (issue #44), and 2026-10-30 for public brand pages (issue #160); previously titled "Promotion frame sandbox".
+- **Status:** Accepted, 2026-10-10. Extended 2026-10-25 for the studio preview, the sanitizer boundary and the path to a separate content origin (issue #45), for where the sanitizer runs (issue #44), 2026-10-30 for public brand pages (issue #160), and 2026-11-14 for the content origin (issue #61); previously titled "Promotion frame sandbox".
 - **Context:** issues #16, #44 and #45; trust model in [PLAN.md](../PLAN.md#trust-model)
 
 ## Context
@@ -78,18 +78,36 @@ Publishers' images (issue #46) are served by a Convex HTTP action at `<site URL>
 
 `lib/promotion-document.test.ts` and `convex/lib/sanitize/sanitize.test.ts` are the regression suite for this boundary. Both run with `vp test` in CI.
 
-## The path to a separate content origin
+## The content origin
 
 The sandbox gives promotion content an opaque origin inside the app's page. That is enough for static HTML and CSS, but it leaves the content one browser bug away from the app's origin, and it rules out scripted content: a script running inside the app's page can only be kept from the app by an opaque origin, and the browser treats `allow-scripts` with `allow-same-origin` as no sandbox at all.
 
-The planned next step (Phase 7, hardening) is to serve artifacts from a separate, cookieless origin, for example `https://content.<app domain>/a/<artifact hash>`:
+Phase 7 serves published promotions from a separate origin. Issue #61 built the origin; #62 moves the frame onto it behind a flag, keeping `srcdoc` as the fallback.
 
-1. Published artifacts are immutable and identical for every recipient, so they can be static files addressed by content hash, with no cookies, no auth and long cache lifetimes.
-2. `PromotionFrame` switches from `srcdoc` to `src` pointing at that origin, keeping the same sandbox flags. Every view changes with it, public brand pages included, because there is only one frame.
-3. The content origin sends the CSP as a response header instead of a `<meta>` tag, and `frame-ancestors` limited to the app's origin.
-4. The studio preview keeps `srcdoc` for unpublished drafts, which have no artifact yet; it already runs with no same-origin access.
+### Where
 
-That move is a prerequisite for any scripted content (Phase 11). It is not needed for Phases 4 to 6, which render static, sanitized HTML and CSS only.
+The Convex site (`https://<deployment>.convex.site/content/…`), which already serves uploaded images. It is a different site from the app, so the browser sends it none of the app's cookies, and nothing on it reads or sets any. A subdomain of the app's domain would not do: Clerk sets a cookie on the whole of `unicornemail.com`, so `content.unicornemail.com` would receive it. A separately registered domain would also work, at the cost of buying it and its DNS and production setup, for no gain in isolation.
+
+### Signed, expiring links
+
+The plan's first idea was content-hash URLs with no auth. Those would make a promotion readable by anyone who learns the URL, forever, including one that was never public. Instead each link is signed for one promotion's artifact and expires (`convex/lib/contentLinks.ts`):
+
+- `inbox.contentLink` issues one to the recipient of a delivery, and `brands.contentLink` to anyone for a public email, with the same checks as the queries that return the content itself. Nobody else gets one, and nobody gets one for a promotion that was taken down.
+- The signature is HMAC-SHA-256, with `CONTENT_SIGNING_SECRET` on the deployment, over the promotion ID, artifact ID and expiry time.
+- Links are issued per hour and last until the end of the next one, so a link is valid for one to two hours. The client sends its current hour rather than the query reading the clock, so the query's result, and the browser's cached document, stay the same for that hour. An hour more than one away from the server's is refused.
+- Without `CONTENT_SIGNING_SECRET` no link is issued, and the app renders in place with `srcdoc` as before.
+
+### What it serves
+
+`GET /content/<artifact ID>?p=<promotion ID>&e=<expiry>&s=<signature>` (`convex/http.ts`) checks the signature and expiry, then reads the promotion and artifact fresh: a promotion taken down gets `410`, even on a link already handed out. It serves the same document as `srcdoc` (`convex/lib/promotionDocument.ts`, shared by both), with these headers (`convex/lib/contentOrigin.ts`):
+
+- **`Content-Security-Policy`**: the document's own policy, plus two directives a `<meta>` tag can't carry. `frame-ancestors` names the app origins in `CONTENT_FRAME_ANCESTORS`, so no other site can frame a promotion. `sandbox allow-popups allow-popups-to-escape-sandbox` repeats the frame's sandbox, so a link opened on its own, outside any frame, still can't run code and still has an opaque origin.
+- **`Cache-Control: private, max-age=<until the link expires>`**: only the reader's browser keeps it, and only for the link's life. A takedown still applies at once in the app, because its queries stop issuing the link and the frame is removed.
+- `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+
+The studio keeps `srcdoc` for drafts, which have no artifact yet; they already run with no same-origin access.
+
+That move is a prerequisite for any scripted content (Phase 11).
 
 ## Consequences
 

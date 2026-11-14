@@ -2,6 +2,9 @@ import { httpRouter } from 'convex/server';
 import { internal } from './_generated/api';
 import { httpAction } from './_generated/server';
 import { profileFromClerk, verifyClerkWebhook } from './lib/clerk';
+import { contentPathPrefix, verifyContentLink } from './lib/contentLinks';
+import { contentResponseHeaders } from './lib/contentOrigin';
+import { buildPromotionDocument } from './lib/promotionDocument';
 
 const http = httpRouter();
 
@@ -60,6 +63,58 @@ http.route({
 				'Content-Security-Policy': "default-src 'none'; sandbox",
 				'Cross-Origin-Resource-Policy': 'cross-origin'
 			}
+		});
+	})
+});
+
+/**
+ * The content origin (issue 61, ADR-002): a published promotion's document at
+ * `<site URL>/content/<artifact ID>?p=<promotion ID>&e=<expires>&s=<signature>`, for the reader's
+ * frame. The Convex site is a different site from the app, so the browser sends it none of the
+ * app's cookies, and nothing here reads or sets any. Only a link signed by `inbox.contentLink` or
+ * `brands.contentLink`, which check the reader may see the promotion, is served.
+ */
+http.route({
+	pathPrefix: contentPathPrefix,
+	method: 'GET',
+	handler: httpAction(async (ctx, request) => {
+		// auth: signed link — the signature, made by queries that checked access, is what's checked.
+		const secret = process.env.CONTENT_SIGNING_SECRET;
+		const site = process.env.CONVEX_SITE_URL;
+		const frameAncestors = process.env.CONTENT_FRAME_ANCESTORS;
+		if (!secret || !site || !frameAncestors) {
+			return new Response('The content origin is not set up', { status: 500 });
+		}
+		const url = new URL(request.url);
+		const claims = {
+			artifactId: url.pathname.slice(contentPathPrefix.length),
+			promotionId: url.searchParams.get('p') ?? '',
+			expires: Number(url.searchParams.get('e'))
+		};
+		const now = Date.now();
+		if (!(await verifyContentLink(secret, claims, url.searchParams.get('s') ?? '', now))) {
+			return new Response('This link has expired or is not valid', {
+				status: 403,
+				headers: { 'Cache-Control': 'no-store' }
+			});
+		}
+		const content = await ctx.runQuery(internal.promotions.servableContent, {
+			promotionId: claims.promotionId,
+			artifactId: claims.artifactId
+		});
+		if (content === null || 'removed' in content) {
+			return new Response(content === null ? 'Not found' : 'This promotion was removed', {
+				status: content === null ? 404 : 410,
+				headers: { 'Cache-Control': 'no-store' }
+			});
+		}
+		return new Response(buildPromotionDocument(content, site), {
+			headers: contentResponseHeaders({
+				assetOrigin: site,
+				frameAncestors,
+				expires: claims.expires,
+				now
+			})
 		});
 	})
 });

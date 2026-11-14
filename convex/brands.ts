@@ -3,6 +3,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { activeSubscription, approvedAndUnfollowed } from './subscriptions';
 import { getUser } from './lib/auth';
+import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 
 // Public brand pages (issue 163). Anyone may call these, signed in or not, so each is marked
 // `// auth: public`. They show only approved publishers and, of those, only promotions that are
@@ -184,5 +185,31 @@ export const promotion = query({
 			html: artifact.html,
 			css: artifact.css
 		};
+	}
+});
+
+/**
+ * A signed link to one public email on the content origin (issue 61), for `window`, the hour on
+ * the caller's device (see `linkExpiry`). The same rules as `promotion`: null unless the promotion
+ * is the brand's, public, active and sent, and also when the window isn't current or the
+ * deployment has no signing secret.
+ */
+export const contentLink = query({
+	args: { slug: v.string(), promotionId: v.string(), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { slug, promotionId, window }) => {
+		// auth: public — public emails only, as `promotion`.
+		const expires = linkExpiry(window, Date.now());
+		const publisher = await approvedBySlug(ctx, slug);
+		const id = ctx.db.normalizeId('promotions', promotionId);
+		const promotion = expires !== null && publisher && id && (await ctx.db.get(id));
+		if (!publisher || !promotion || promotion.publisherId !== publisher._id) return null;
+		const revision = await publicRevision(ctx, promotion);
+		if (!revision || expires === null) return null;
+		return signedContentLink({
+			promotionId: promotion._id,
+			artifactId: revision.artifactId,
+			expires
+		});
 	}
 });

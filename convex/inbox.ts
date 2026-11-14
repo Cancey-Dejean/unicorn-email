@@ -10,6 +10,7 @@ import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
+import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
 // a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
@@ -298,6 +299,32 @@ export const get = query({
 			html: artifact.html,
 			css: artifact.css
 		};
+	}
+});
+
+/**
+ * A signed link to the delivery's promotion on the content origin (issue 61), for `window`, the
+ * hour on the caller's device (see `linkExpiry`). Null when the delivery isn't the caller's to
+ * read, its promotion was taken down, the window isn't current or the deployment has no signing
+ * secret; the reader then renders the content from `get` in place.
+ */
+export const contentLink = query({
+	args: { deliveryId: v.string(), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { deliveryId, window }) => {
+		await requireIdentity(ctx);
+		const expires = linkExpiry(window, Date.now());
+		const user = await getUser(ctx);
+		if (expires === null || user === null) return null;
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
+		const revision = await ctx.db.get(delivery.revisionId);
+		if (revision === null) return null;
+		return signedContentLink({
+			promotionId: delivery.promotionId,
+			artifactId: revision.artifactId,
+			expires
+		});
 	}
 });
 

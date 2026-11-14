@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalQuery, mutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
 import { sanitizePromotion } from './lib/sanitize';
 import { sha256 } from './lib/sha256';
@@ -17,6 +17,29 @@ export async function withoutTakenDown(ctx: QueryCtx, deliveries: Doc<'inboxDeli
 	const removed = new Set(promotions.filter((p) => p?.status === 'removed').map((p) => p!._id));
 	return deliveries.filter((d) => !removed.has(d.promotionId));
 }
+
+/**
+ * A promotion's artifact for the content origin (issue 61), which has already checked the signed
+ * link naming both. Read fresh on every request, so a takedown applies at once to links already
+ * handed out. Null when either doesn't exist or the artifact isn't the promotion's publisher's.
+ */
+export const servableContent = internalQuery({
+	args: { promotionId: v.string(), artifactId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({ removed: v.literal(true) }),
+		v.object({ html: v.string(), css: v.string() })
+	),
+	handler: async (ctx, args) => {
+		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
+		const artifactId = ctx.db.normalizeId('renderArtifacts', args.artifactId);
+		const promotion = promotionId && (await ctx.db.get(promotionId));
+		const artifact = artifactId && (await ctx.db.get(artifactId));
+		if (!promotion || !artifact || artifact.publisherId !== promotion.publisherId) return null;
+		if (promotion.status === 'removed') return { removed: true as const };
+		return { html: artifact.html, css: artifact.css };
+	}
+});
 
 /**
  * Sets who can read a promotion, for members of its publisher. A setting, not content: no

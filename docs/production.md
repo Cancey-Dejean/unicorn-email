@@ -85,6 +85,17 @@ Never run `vp run seed` against production. It refuses a live Clerk key or a pro
 
 Without `CONVEX_DEPLOY_KEY`, `scripts/vercel-build.sh` only builds the app, against the `NEXT_PUBLIC_CONVEX_URL` set in Vercel. That let the app run on Vercel against the development deployment and Clerk instance before production was ready, and a Vercel build never pushes functions to the shared development deployment.
 
+## Content origin
+
+Published promotions can be served from the Convex site instead of inside the app's page (issue 61, [ADR-002](adr/002-content-trust-boundary.md#the-content-origin)). It needs two settings on each deployment. The secret is made and set in one step, so it never appears on screen:
+
+```bash
+openssl rand -hex 32 | bunx convex env set --prod CONTENT_SIGNING_SECRET
+bunx convex env set --prod CONTENT_FRAME_ANCESTORS https://unicornemail.com
+```
+
+`CONTENT_FRAME_ANCESTORS` lists the app origins allowed to frame promotions, separated by spaces. Development needs the local ones instead (`http://localhost:3000 http://localhost:5173 http://localhost:5180`). Without both settings, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
+
 ## After the first deploy
 
 Check each of these on the live site:
