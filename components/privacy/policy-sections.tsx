@@ -146,8 +146,8 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 					</li>
 					<li>
 						<strong className="font-medium text-foreground">Sentry</strong> for error reports: what
-						went wrong, the address of the page and the type of browser, without your name or email
-						address.
+						went wrong, the address of the page and the type of browser, without your name, email
+						address or IP address.
 					</li>
 				</ul>
 				<p>
@@ -162,7 +162,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 		body: (
 			<p>
 				We use the cookies Clerk needs to keep you signed in. We don’t use advertising or analytics
-				cookies. <Blank>Confirm on the live site that Sentry sets no cookies</Blank>
+				cookies, and Sentry sets none.
 			</p>
 		)
 	},
