@@ -137,6 +137,38 @@ describe('standing', () => {
 	});
 });
 
+describe('a long history', () => {
+	test('the 50 most recent show, and an older one still in force stays appealable', async () => {
+		const seeded = await seed();
+		const { t, morgan, owner, publisherId } = seeded;
+		// The promotion goes down first, then the publisher is suspended and reinstated 55 times.
+		await takenDown(seeded);
+		for (let i = 0; i < 55; i++) {
+			await morgan.mutation(api.admin.suspend, {
+				publisherId,
+				reason: 'Other',
+				note: `Round ${i}`
+			});
+			await morgan.mutation(api.admin.reinstate, { publisherId });
+		}
+		const standing = await owner.query(api.appeals.standing, { publisherId });
+		expect(standing.more).toBe(true);
+		expect(standing.actions).toHaveLength(51);
+		const oldest = standing.actions.at(-1)!;
+		expect(oldest).toMatchObject({ kind: 'takedown', inForce: true });
+		expect(standing.actions.slice(0, 50).every((a) => a.kind === 'suspension' && !a.inForce)).toBe(
+			true
+		);
+		await owner.mutation(api.appeals.appeal, {
+			publisherId,
+			decisionId: oldest.decisionId,
+			message: 'Still down, please look.'
+		});
+		const events = await t.run((ctx) => ctx.db.query('auditEvents').collect());
+		expect(events).toHaveLength(111);
+	});
+});
+
 describe('appealing', () => {
 	test('an owner appeals once, with a message, while the decision holds', async () => {
 		const seeded = await seed();

@@ -1,8 +1,9 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
+import type { Doc, Id } from './_generated/dataModel';
 import { decisionInForce, isDecision, promotionTitle } from './lib/appealDecisions';
-import { maxAppealLength } from './lib/appeals';
+import { maxAppealLength, maxStandingActions } from './lib/appeals';
 import { appealStatus, publisherStatus } from './schema';
 
 // A publisher's standing (issue 66, design 18 option 2, "Your standing"): whether they can
@@ -39,7 +40,10 @@ export const standing = query({
 		status: publisherStatus,
 		statusReason: v.optional(v.string()),
 		canAppeal: v.boolean(),
-		actions: v.array(action)
+		/** The most recent `maxStandingActions`, and any older one still in force; newest first. */
+		actions: v.array(action),
+		/** There were older ones too. */
+		more: v.boolean()
 	}),
 	handler: async (ctx, { publisherId }) => {
 		const { membership } = await requirePublisherMember(ctx, publisherId);
@@ -51,8 +55,28 @@ export const standing = query({
 				.order('desc')
 				.collect()
 		).filter(isDecision);
+		// Newest first, so only the first takedown of each promotion, and the first suspension, can
+		// still be in force: one pass, no rereading the history per row. The most recent are shown,
+		// and any older one still in force, so it can be appealed.
+		const promotions = new Map<Id<'promotions'>, Doc<'promotions'> | null>();
+		let suspensionSeen = false;
+		const listed: { event: Doc<'auditEvents'>; inForce: boolean }[] = [];
+		for (const [index, event] of events.entries()) {
+			let inForce = false;
+			if (event.action === 'promotion.removed' && event.promotionId) {
+				if (!promotions.has(event.promotionId)) {
+					const promotion = await ctx.db.get(event.promotionId);
+					promotions.set(event.promotionId, promotion);
+					inForce = promotion?.status === 'removed';
+				}
+			} else if (event.action === 'publisher.suspended' && !suspensionSeen) {
+				suspensionSeen = true;
+				inForce = publisher.status === 'suspended';
+			}
+			if (index < maxStandingActions || inForce) listed.push({ event, inForce });
+		}
 		const actions = await Promise.all(
-			events.map(async (event) => {
+			listed.map(async ({ event, inForce }) => {
 				const appeal = await ctx.db
 					.query('appeals')
 					.withIndex('by_decision', (q) => q.eq('decisionId', event._id))
@@ -64,7 +88,7 @@ export const standing = query({
 					subject: takedown ? await promotionTitle(ctx, event) : publisher.name,
 					reason: event.reason,
 					decidedAt: event._creationTime,
-					inForce: await decisionInForce(ctx, event),
+					inForce,
 					appeal: appeal && {
 						status: appeal.status,
 						message: appeal.message,
@@ -80,7 +104,8 @@ export const standing = query({
 			status: publisher.status,
 			statusReason: publisher.status === 'suspended' ? publisher.statusReason : undefined,
 			canAppeal: membership.role === 'owner',
-			actions
+			actions,
+			more: events.length > listed.length
 		};
 	}
 });

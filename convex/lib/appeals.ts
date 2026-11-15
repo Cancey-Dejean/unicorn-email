@@ -7,3 +7,6 @@ export const maxAppealReplyLength = 1000;
 
 /** The decisions a publisher can see in Standing and appeal: their audit actions. */
 export const appealableActions = ['promotion.removed', 'publisher.suspended'] as const;
+
+/** The most actions Standing lists, newest first. */
+export const maxStandingActions = 50;

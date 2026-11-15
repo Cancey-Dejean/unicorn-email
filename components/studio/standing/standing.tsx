@@ -157,7 +157,10 @@ function StandingFor({ publisherId }: { publisherId: Id<'publishers'> }) {
 			</div>
 			<Tabs defaultValue="actions" className="gap-3">
 				<TabsList>
-					<TabsTrigger value="actions">Actions taken {standing.actions.length}</TabsTrigger>
+					<TabsTrigger value="actions">
+						Actions taken {standing.actions.length}
+						{standing.more ? '+' : ''}
+					</TabsTrigger>
 					<TabsTrigger value="appeals">Appeals {appeals.length}</TabsTrigger>
 				</TabsList>
 				<TabsContent value="actions" className="grid gap-3">
@@ -166,15 +169,22 @@ function StandingFor({ publisherId }: { publisherId: Id<'publishers'> }) {
 							No actions. Admins haven’t taken down anything of yours or suspended you.
 						</p>
 					) : (
-						standing.actions.map((action, index) => (
-							<ActionRow
-								key={action.decisionId}
-								action={action}
-								publisherId={publisherId}
-								canAppeal={standing.canAppeal}
-								initiallyOpen={index === 0 && action.inForce}
-							/>
-						))
+						<>
+							{standing.actions.map((action, index) => (
+								<ActionRow
+									key={action.decisionId}
+									action={action}
+									publisherId={publisherId}
+									canAppeal={standing.canAppeal}
+									initiallyOpen={index === 0 && action.inForce}
+								/>
+							))}
+							{standing.more ? (
+								<p className="text-center text-xs text-muted-foreground">
+									Showing the most recent, and any still in force. Older actions are over.
+								</p>
+							) : null}
+						</>
 					)}
 				</TabsContent>
 				<TabsContent value="appeals" className="grid gap-3">
