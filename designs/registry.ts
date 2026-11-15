@@ -1383,7 +1383,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'A publisher asks to be verified by proving they own their website (a DNS TXT record or a meta tag); an admin approves it in the moderation queue; readers see a verified mark. Each option switches between the publisher’s, the admin’s and the reader’s view.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 65,
 		options: [
 			{
