@@ -34,7 +34,20 @@ export const auditAction = v.union(
 	v.literal('send.reopened'),
 	/** Issue 64: a reported or flagged promotion looked at and left in inboxes, and its undo. */
 	v.literal('promotion.kept'),
-	v.literal('promotion.reopened')
+	v.literal('promotion.reopened'),
+	/** Issue 65: an admin declined a publisher's request to be verified, with a reason. */
+	v.literal('verification.declined')
+);
+
+/**
+ * Where a publisher's request to be verified is (issue 65): `waiting` for its proof to be found,
+ * `found` and with an admin, `declined` with the admin's reason, or `verified`.
+ */
+export const verificationStatus = v.union(
+	v.literal('waiting'),
+	v.literal('found'),
+	v.literal('declined'),
+	v.literal('verified')
 );
 
 /** Where a subscriber gave consent to follow a publisher (PLAN.md, "Consent and privacy"). */
@@ -155,6 +168,29 @@ export default defineSchema({
 	}).index('by_key', ['key']),
 
 	/** Append-only record of SuperAdmin actions. Never updated or deleted. */
+	/**
+	 * A publisher's request to be verified (issue 65), one per publisher. The publisher proves they
+	 * own `domain` with a TXT record or a meta tag holding `token`; then an admin decides.
+	 */
+	publisherVerifications: defineTable({
+		publisherId: v.id('publishers'),
+		/** The website's domain, without `www.`. */
+		domain: v.string(),
+		token: v.string(),
+		status: verificationStatus,
+		requestedBy: v.id('users'),
+		/** The last time Check looked for the proof. */
+		checkedAt: v.optional(v.number()),
+		/** When and where the proof was found, which puts it in the moderation queue. */
+		foundAt: v.optional(v.number()),
+		foundBy: v.optional(v.union(v.literal('dns'), v.literal('meta'))),
+		/** When an admin decided, and their reason when declined. */
+		decidedAt: v.optional(v.number()),
+		reason: v.optional(v.string())
+	})
+		.index('by_publisher', ['publisherId'])
+		.index('by_status', ['status']),
+
 	auditEvents: defineTable({
 		actorId: v.id('users'),
 		action: auditAction,

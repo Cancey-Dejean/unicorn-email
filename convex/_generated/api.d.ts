@@ -42,6 +42,7 @@ import type * as lib_seedData from "../lib/seedData.js";
 import type * as lib_sha256 from "../lib/sha256.js";
 import type * as lib_tailwind_index from "../lib/tailwind/index.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
+import type * as lib_verification from "../lib/verification.js";
 import type * as memberships from "../memberships.js";
 import type * as promotions from "../promotions.js";
 import type * as publishers from "../publishers.js";
@@ -51,6 +52,7 @@ import type * as subscriptions from "../subscriptions.js";
 import type * as tailwind from "../tailwind.js";
 import type * as templates from "../templates.js";
 import type * as users from "../users.js";
+import type * as verification from "../verification.js";
 
 import type {
   ApiFromModules,
@@ -93,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   "lib/sha256": typeof lib_sha256;
   "lib/tailwind/index": typeof lib_tailwind_index;
   "lib/templateLimits": typeof lib_templateLimits;
+  "lib/verification": typeof lib_verification;
   memberships: typeof memberships;
   promotions: typeof promotions;
   publishers: typeof publishers;
@@ -102,6 +105,7 @@ declare const fullApi: ApiFromModules<{
   tailwind: typeof tailwind;
   templates: typeof templates;
   users: typeof users;
+  verification: typeof verification;
 }>;
 
 /**

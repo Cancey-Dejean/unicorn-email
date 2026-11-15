@@ -491,6 +491,12 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Once the record is found, an admin decides** in the moderation queue; Not approved gives the reason.
   - **What verifying gets you** is said before the steps: sends go out without review, and readers see the mark.
   - **Readers see the mark and the word Verified** beside the publisher's name.
+- **Built in #65 (2026-11-15):**
+  - **Get verified is its own studio page, Verification (`/studio/verification`),** after Assets. Only an owner can ask and check; designers see where it stands.
+  - **A publisher that applied without a website** gives one in step 1. Addresses that can't be verified (localhost, IP addresses, ports) are refused.
+  - **Check** looks up the TXT record over DNS-over-HTTPS, then reads the start of the home page for the meta tag. It's limited to 30 checks an hour per publisher.
+  - **Once found, the request is a Verification request in the moderation queue** (design 15), with the website, how it was found and the publisher's history, and a reminder to check it isn't a lookalike. Verify, or Decline with one of the admins' reasons; the publisher sees the reason, never the note, and can ask again.
+  - **The mark** shows beside the name in the inbox list, the reading pane, the full-screen reader, the Brands directory and brand pages. In the readers and on brand pages it has the word Verified.
 
 ### 17 — Admin users and audit log
 

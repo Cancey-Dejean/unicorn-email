@@ -28,7 +28,9 @@ export const rateLimits = {
 	/** Publisher applications. Per person. */
 	apply: { limit: 5, window: hour },
 	/** New reports. Per subscriber. */
-	report: { limit: 20, window: hour }
+	report: { limit: 20, window: hour },
+	/** Looking for a verification record, which reaches out to DNS and the website. Per publisher. */
+	verificationCheck: { limit: 30, window: hour }
 } as const;
 
 export type RateLimitedAction = keyof typeof rateLimits;

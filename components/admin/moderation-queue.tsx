@@ -70,10 +70,19 @@ const kinds: Record<
 		approve: 'Looks fine',
 		reject: 'Take down',
 		after: 'It stays in inboxes and leaves the queue.'
+	},
+	verification: {
+		label: 'Verification request',
+		icon: BadgeCheckIcon,
+		tone: 'text-sky-700 dark:text-sky-400',
+		approve: 'Verify',
+		reject: 'Decline',
+		after: 'Verifying lets their sends go out without review, and readers see the mark.'
 	}
 };
 
-const keyOf = (item: Item) => `${item.kind}-${item.campaignId ?? item.promotionId}`;
+const keyOf = (item: Item) =>
+	`${item.kind}-${item.campaignId ?? item.promotionId ?? item.publisherId}`;
 
 /** The last decision, and how to undo it. */
 type Decision = { label: string; undo: () => Promise<unknown> };
@@ -94,6 +103,7 @@ export function ModerationQueue() {
 	const takeDown = useMutation(api.admin.takeDown);
 	const restore = useMutation(api.admin.restore);
 	const verify = useMutation(api.admin.verify);
+	const declineVerification = useMutation(api.admin.declineVerification);
 
 	if (items === undefined) {
 		return (
@@ -139,50 +149,67 @@ export function ModerationQueue() {
 	};
 
 	const approve = (item: Item) =>
-		item.kind === 'held'
-			? run(() => approveSend({ campaignId: item.campaignId! }), {
-					label: `Approved “${item.title}”`,
-					undo: () => reopenSend({ campaignId: item.campaignId! })
-				})
-			: run(() => keep({ promotionId: item.promotionId }), {
-					label: `Kept “${item.title}”`,
-					undo: () => undoKeep({ promotionId: item.promotionId })
-				});
+		item.kind === 'verification'
+			? run(() => verify({ publisherId: item.publisherId }))
+			: item.kind === 'held'
+				? run(() => approveSend({ campaignId: item.campaignId! }), {
+						label: `Approved “${item.title}”`,
+						undo: () => reopenSend({ campaignId: item.campaignId! })
+					})
+				: run(() => keep({ promotionId: item.promotionId! }), {
+						label: `Kept “${item.title}”`,
+						undo: () => undoKeep({ promotionId: item.promotionId! })
+					});
 
 	const reject = (item: Item) =>
 		setConfirmation(
-			item.kind === 'held'
+			item.kind === 'verification'
 				? {
-						key: `reject-${item.campaignId}`,
-						title: 'Reject this send?',
-						description: `“${item.title}” from ${item.publisher}. This is what happens:`,
+						key: `decline-verification-${item.publisherId}`,
+						title: `Decline ${item.publisher}’s request?`,
+						description: 'This is what happens:',
 						consequences: [
-							'It never goes out.',
-							'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+							'They stay unverified, so their sends keep waiting for review.',
+							'They see your reason in the studio, never your note, and can ask again.'
 						],
-						confirmLabel: 'Reject',
+						confirmLabel: 'Decline',
 						confirm: (reason, note) =>
-							rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
-								setLast({
-									label: `Rejected “${item.title}”`,
-									undo: () => reopenSend({ campaignId: item.campaignId! })
-								})
+							declineVerification({ publisherId: item.publisherId, reason, note }).then(() =>
+								setLast(null)
 							)
 					}
-				: {
-						key: `take-down-${item.promotionId}`,
-						title: `Take down “${item.title}”?`,
-						description: `From ${item.publisher}. This is what happens:`,
-						consequences: takeDownConsequences,
-						confirmLabel: 'Take down',
-						confirm: (reason, note) =>
-							takeDown({ promotionId: item.promotionId, reason, note }).then(() =>
-								setLast({
-									label: `Took down “${item.title}”`,
-									undo: () => restore({ promotionId: item.promotionId })
-								})
-							)
-					}
+				: item.kind === 'held'
+					? {
+							key: `reject-${item.campaignId}`,
+							title: 'Reject this send?',
+							description: `“${item.title}” from ${item.publisher}. This is what happens:`,
+							consequences: [
+								'It never goes out.',
+								'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+							],
+							confirmLabel: 'Reject',
+							confirm: (reason, note) =>
+								rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
+									setLast({
+										label: `Rejected “${item.title}”`,
+										undo: () => reopenSend({ campaignId: item.campaignId! })
+									})
+								)
+						}
+					: {
+							key: `take-down-${item.promotionId}`,
+							title: `Take down “${item.title}”?`,
+							description: `From ${item.publisher}. This is what happens:`,
+							consequences: takeDownConsequences,
+							confirmLabel: 'Take down',
+							confirm: (reason, note) =>
+								takeDown({ promotionId: item.promotionId!, reason, note }).then(() =>
+									setLast({
+										label: `Took down “${item.title}”`,
+										undo: () => restore({ promotionId: item.promotionId! })
+									})
+								)
+						}
 		);
 
 	return (
@@ -214,8 +241,8 @@ export function ModerationQueue() {
 								</EmptyMedia>
 								<EmptyTitle>Nothing to look at</EmptyTitle>
 								<EmptyDescription>
-									Sends from publishers who aren’t verified, reported promotions and promotions the
-									checks flagged show up here.
+									Sends from publishers who aren’t verified, reported promotions, promotions the
+									checks flagged and requests to be verified show up here.
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>
@@ -278,6 +305,33 @@ export function ModerationQueue() {
 										</dd>
 									</div>
 								) : null}
+								{item.verification ? (
+									<>
+										<div>
+											<dt className="text-xs font-medium text-muted-foreground">Website</dt>
+											<dd className="break-words">
+												{item.verification.website ?? item.verification.domain}
+											</dd>
+										</div>
+										<div>
+											<dt className="text-xs font-medium text-muted-foreground">Proof</dt>
+											<dd>
+												{item.verification.foundBy === 'dns' ? 'TXT record' : 'Meta tag'} found{' '}
+												{formatReceived(item.verification.foundAt)}
+											</dd>
+										</div>
+										<div>
+											<dt className="text-xs font-medium text-muted-foreground">Their history</dt>
+											<dd>
+												{item.verification.approvedAt
+													? `Approved ${formatReceived(item.verification.approvedAt)} · `
+													: ''}
+												{item.verification.sent}{' '}
+												{item.verification.sent === 1 ? 'promotion' : 'promotions'} sent
+											</dd>
+										</div>
+									</>
+								) : null}
 							</dl>
 							<div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
 								<Button disabled={busy} onClick={() => approve(item)}>
@@ -306,11 +360,30 @@ export function ModerationQueue() {
 									: ''}
 							</p>
 						</aside>
-						<section aria-label="Promotion" className="min-h-96 flex-1 bg-muted p-4">
-							<div className="h-full overflow-hidden rounded-lg border shadow-xs">
-								<QueueFrame key={keyOf(item)} item={item} />
-							</div>
-						</section>
+						{item.kind === 'verification' ? (
+							<section
+								aria-label="What verifying means"
+								className="flex-1 bg-muted p-4 text-sm text-muted-foreground md:p-6"
+							>
+								<div className="max-w-prose rounded-lg border bg-background p-4">
+									<p className="font-medium text-foreground">Before you verify</p>
+									<ul className="mt-2 list-disc space-y-1 ps-5">
+										<li>
+											The proof shows they control {item.verification?.domain}. Check that the
+											website is really {item.publisher}, and not a lookalike.
+										</li>
+										<li>Their sends will go out without waiting for review.</li>
+										<li>Readers will see the Verified mark beside their name.</li>
+									</ul>
+								</div>
+							</section>
+						) : (
+							<section aria-label="Promotion" className="min-h-96 flex-1 bg-muted p-4">
+								<div className="h-full overflow-hidden rounded-lg border shadow-xs">
+									<QueueFrame key={keyOf(item)} item={item} />
+								</div>
+							</section>
+						)}
 					</div>
 				)}
 			</div>
@@ -325,14 +398,14 @@ export function ModerationQueue() {
  */
 function QueueFrame({ item }: { item: Item }) {
 	const live = item.kind !== 'held';
-	const linkWindow = useLinkWindow(item.promotionId);
+	const linkWindow = useLinkWindow(item.promotionId ?? item.publisherId);
 	const link = useQuery(
 		api.admin.contentLink,
 		live ? { promotionId: item.promotionId as Id<'promotions'>, window: linkWindow } : 'skip'
 	);
 	return (
 		<PromotionFrame
-			promotion={item}
+			promotion={{ html: item.html ?? '', css: item.css ?? '' }}
 			title={`Promotion from ${item.publisher}: ${item.title}`}
 			{...(live ? frameSource(link) : {})}
 		/>

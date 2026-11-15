@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { VerifiedMark } from '@/components/verified-mark';
 import type { api } from '@/convex/_generated/api';
 import { emailCount } from '@/lib/brands';
 import { FollowButton, SignUpPrompt, useFollowOnReturn, useSignedIn } from './follow-button';
@@ -138,7 +139,10 @@ export function BrandsDirectory({
 								>
 									<PublisherAvatar name={brand.name} className="size-10" />
 									<span className="min-w-0 flex-1">
-										<span className="block truncate font-medium">{brand.name}</span>
+										<span className="flex items-center gap-1 font-medium">
+											<span className="truncate">{brand.name}</span>
+											{brand.verified ? <VerifiedMark /> : null}
+										</span>
 										<span className="block truncate text-sm text-muted-foreground">
 											{brand.description}
 										</span>

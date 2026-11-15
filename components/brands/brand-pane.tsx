@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { FollowDialog, type Confirming } from '@/components/inbox/follow-dialog';
 import { PublisherAvatar } from '@/components/inbox/publisher-avatar';
 import { Button } from '@/components/ui/button';
+import { VerifiedMark } from '@/components/verified-mark';
 import {
 	Empty,
 	EmptyDescription,
@@ -140,7 +141,10 @@ function BrandDetails({
 			<div className="flex items-center gap-3">
 				<PublisherAvatar name={brand.name} className="size-14" />
 				<div className="min-w-0">
-					<h2 className="truncate text-lg font-semibold">{brand.name}</h2>
+					<h2 className="flex min-w-0 items-center gap-1.5 text-lg font-semibold">
+						<span className="truncate">{brand.name}</span>
+						{brand.verified ? <VerifiedMark label /> : null}
+					</h2>
 					<p className="text-sm text-muted-foreground">
 						{[brand.category, brand.cadence].filter(Boolean).join(' · ')}
 					</p>

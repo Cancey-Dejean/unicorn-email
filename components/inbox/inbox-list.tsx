@@ -40,6 +40,7 @@ import {
 	TableRow
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { VerifiedMark } from '@/components/verified-mark';
 import { api } from '@/convex/_generated/api';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
@@ -390,6 +391,7 @@ function DeliveryRow({
 				<span className="flex items-center gap-2">
 					<PublisherAvatar name={row.publisherName} className="size-6" />
 					<span className={cn('truncate', unread && 'font-semibold')}>{row.publisherName}</span>
+					{row.publisherVerified ? <VerifiedMark className="-ms-1" /> : null}
 				</span>
 			</TableCell>
 			<TableCell className="max-w-0">
@@ -414,6 +416,7 @@ function DeliveryRow({
 							<span className={cn('truncate', unread && 'font-semibold text-foreground')}>
 								{row.publisherName}
 							</span>
+							{row.publisherVerified ? <VerifiedMark className="size-3.5" /> : null}
 							<span className="ms-auto shrink-0">{received}</span>
 						</span>
 						<span className="block truncate">
