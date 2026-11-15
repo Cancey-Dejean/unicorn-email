@@ -12,6 +12,7 @@ import {
 } from './_generated/server';
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
+import { maxAppealReplyLength } from './lib/appeals';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
@@ -203,6 +204,104 @@ export const recordReverification = internalMutation({
 			.unique();
 		if (existing) await ctx.db.patch(existing._id, { userId: user._id, verifiedAt });
 		else await ctx.db.insert('adminReverifications', { userId: user._id, sid, verifiedAt });
+		return null;
+	}
+});
+
+// Appeals (issue 66): an admin decides a publisher's appeal of a takedown or suspension from the
+// moderation queue. Upholding keeps the decision, with a reply the publisher sees; reversing
+// restores the promotion or reinstates the publisher. When another SuperAdmin exists, the admin
+// who made the decision can't decide its appeal.
+
+/**
+ * A restore or reinstate made some other way (the Publishers page, or Undo) answers a waiting
+ * appeal of that decision too: it's reversed, by whoever acted.
+ */
+async function settleWaitingAppeals(
+	ctx: MutationCtx,
+	actor: Doc<'users'>,
+	about: {
+		publisherId: Id<'publishers'>;
+		kind: 'takedown' | 'suspension';
+		promotionId?: Id<'promotions'>;
+	}
+) {
+	const waiting = await ctx.db
+		.query('appeals')
+		.withIndex('by_publisher', (q) => q.eq('publisherId', about.publisherId))
+		.filter((q) =>
+			q.and(
+				q.eq(q.field('status'), 'waiting'),
+				q.eq(q.field('kind'), about.kind),
+				q.eq(q.field('promotionId'), about.promotionId)
+			)
+		)
+		.collect();
+	for (const appeal of waiting) {
+		await ctx.db.patch(appeal._id, {
+			status: 'reversed',
+			decidedBy: actor._id,
+			decidedAt: Date.now()
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'appeal.reversed',
+			publisherId: appeal.publisherId,
+			promotionId: appeal.promotionId
+		});
+	}
+}
+
+/** A waiting appeal and its decision, for an admin allowed to decide it. */
+async function appealToDecide(ctx: MutationCtx, actor: Doc<'users'>, appealId: Id<'appeals'>) {
+	const appeal = await ctx.db.get(appealId);
+	if (appeal === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	if (appeal.status !== 'waiting') throw new ConvexError({ code: 'WRONG_STATUS' });
+	const decision = (await ctx.db.get(appeal.decisionId))!;
+	if (decision.actorId === actor._id && (await superAdminIds(ctx)).size > 1) {
+		throw new ConvexError({ code: 'SAME_ADMIN' });
+	}
+	return appeal;
+}
+
+/** Uphold: the decision stands. The publisher sees `reply`. */
+export const upholdAppeal = mutation({
+	args: { appealId: v.id('appeals'), reply: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { appealId, reply }) => {
+		const actor = await requireRecentSuperAdmin(ctx);
+		const text = reply.trim();
+		if (!text || text.length > maxAppealReplyLength) {
+			throw new ConvexError({ code: 'INVALID', field: 'reply' });
+		}
+		const appeal = await appealToDecide(ctx, actor, appealId);
+		await ctx.db.patch(appealId, {
+			status: 'upheld',
+			decidedBy: actor._id,
+			decidedAt: Date.now(),
+			reply: text
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'appeal.upheld',
+			publisherId: appeal.publisherId,
+			promotionId: appeal.promotionId,
+			reason: text
+		});
+		return null;
+	}
+});
+
+/** Reverse: the promotion is restored, or the publisher reinstated, as their buttons would. */
+export const reverseAppeal = mutation({
+	args: { appealId: v.id('appeals') },
+	returns: v.null(),
+	handler: async (ctx, { appealId }) => {
+		const actor = await requireRecentSuperAdmin(ctx);
+		const appeal = await appealToDecide(ctx, actor, appealId);
+		// Each settles this appeal as reversed, and records it.
+		if (appeal.kind === 'takedown') await restorePromotion(ctx, actor, appeal.promotionId!);
+		else await reinstatePublisher(ctx, actor, appeal.publisherId);
 		return null;
 	}
 });
@@ -562,14 +661,24 @@ export const makeFirstSuperAdmin = internalMutation({
 });
 
 /** Reinstate a suspended publisher. Paused sends wait for the publisher to resume them. */
+/** Reinstates a suspended publisher; a waiting appeal of the suspension is settled as reversed. */
+async function reinstatePublisher(
+	ctx: MutationCtx,
+	actor: Doc<'users'>,
+	publisherId: Id<'publishers'>
+) {
+	const publisher = await publisherIn(ctx, publisherId, 'suspended');
+	await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.reinstated');
+	await admitApplicant(ctx, publisher);
+	await settleWaitingAppeals(ctx, actor, { publisherId, kind: 'suspension' });
+}
+
 export const reinstate = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
 		const actor = await requireRecentSuperAdmin(ctx);
-		const publisher = await publisherIn(ctx, publisherId, 'suspended');
-		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.reinstated');
-		await admitApplicant(ctx, publisher);
+		await reinstatePublisher(ctx, actor, publisherId);
 		return null;
 	}
 });
@@ -697,23 +806,37 @@ export const takeDown = mutation({
  * Restore a taken-down promotion: it is back in every inbox, with each reader's flags as they
  * were. A cancelled send stays cancelled; a paused one waits for the publisher's Resume.
  */
+/** Restores a taken-down promotion; a waiting appeal of the takedown is settled as reversed. */
+async function restorePromotion(
+	ctx: MutationCtx,
+	actor: Doc<'users'>,
+	promotionId: Id<'promotions'>
+) {
+	const promotion = await promotionIn(ctx, promotionId, 'removed');
+	await ctx.db.patch(promotionId, {
+		status: 'active',
+		statusReason: undefined,
+		statusChangedAt: Date.now()
+	});
+	await ctx.db.insert('auditEvents', {
+		actorId: actor._id,
+		action: 'promotion.restored',
+		publisherId: promotion.publisherId,
+		promotionId
+	});
+	await settleWaitingAppeals(ctx, actor, {
+		publisherId: promotion.publisherId,
+		kind: 'takedown',
+		promotionId
+	});
+}
+
 export const restore = mutation({
 	args: { promotionId: v.id('promotions') },
 	returns: v.null(),
 	handler: async (ctx, { promotionId }) => {
 		const actor = await requireRecentSuperAdmin(ctx);
-		const promotion = await promotionIn(ctx, promotionId, 'removed');
-		await ctx.db.patch(promotionId, {
-			status: 'active',
-			statusReason: undefined,
-			statusChangedAt: Date.now()
-		});
-		await ctx.db.insert('auditEvents', {
-			actorId: actor._id,
-			action: 'promotion.restored',
-			publisherId: promotion.publisherId,
-			promotionId
-		});
+		await restorePromotion(ctx, actor, promotionId);
 		return null;
 	}
 });
@@ -917,7 +1040,9 @@ const queueKind = v.union(
 	v.literal('reported'),
 	v.literal('flagged'),
 	/** Issue 65: a publisher asking to be verified, whose proof was found. */
-	v.literal('verification')
+	v.literal('verification'),
+	/** Issue 66: a publisher's appeal of a takedown or suspension. */
+	v.literal('appeal')
 );
 
 const queueItem = v.object({
@@ -949,7 +1074,21 @@ const queueItem = v.object({
 			sent: v.number()
 		})
 	),
-	/** The promotion, for every kind but a verification request. */
+	/** For an appeal: the decision, the admin's private note, and the publisher's message. */
+	appeal: v.optional(
+		v.object({
+			appealId: v.id('appeals'),
+			kind: v.union(v.literal('takedown'), v.literal('suspension')),
+			reason: v.optional(v.string()),
+			note: v.optional(v.string()),
+			decidedBy: v.string(),
+			decidedAt: v.number(),
+			message: v.string(),
+			/** The caller made the decision, and another admin exists to decide its appeal. */
+			ownDecision: v.boolean()
+		})
+	),
+	/** The promotion, for every kind but a verification request and a suspension appeal. */
 	html: v.optional(v.string()),
 	css: v.optional(v.string())
 });
@@ -966,7 +1105,7 @@ export const queue = query({
 	args: {},
 	returns: v.array(queueItem),
 	handler: async (ctx) => {
-		await requireSuperAdmin(ctx);
+		const user = await requireSuperAdmin(ctx);
 		const items: Infer<typeof queueItem>[] = [];
 
 		for (const campaign of await ctx.db
@@ -1070,6 +1209,55 @@ export const queue = query({
 				css: artifact.css
 			});
 		}
+		const admins = await superAdminIds(ctx);
+		for (const appeal of await ctx.db
+			.query('appeals')
+			.withIndex('by_status', (q) => q.eq('status', 'waiting'))
+			.collect()) {
+			const decision = (await ctx.db.get(appeal.decisionId))!;
+			const publisher = (await ctx.db.get(appeal.publisherId))!;
+			const decidedBy = await ctx.db.get(decision.actorId);
+			let html: string | undefined;
+			let css: string | undefined;
+			let title = `${publisher.name} appeals its suspension`;
+			if (appeal.kind === 'takedown') {
+				const promotion = (await ctx.db.get(appeal.promotionId!))!;
+				const revision = promotion.currentRevisionId
+					? await ctx.db.get(promotion.currentRevisionId)
+					: null;
+				const artifact = revision ? await ctx.db.get(revision.artifactId) : null;
+				html = artifact?.html;
+				css = artifact?.css;
+				title = revision?.title ?? promotion.title;
+			}
+			items.push({
+				kind: 'appeal',
+				promotionId: appeal.promotionId,
+				publisherId: publisher._id,
+				publisher: publisher.name,
+				verified: publisher.verifiedAt !== undefined,
+				title,
+				since: appeal._creationTime,
+				why: [
+					appeal.kind === 'takedown'
+						? `${publisher.name} appeals the takedown`
+						: `${publisher.name} appeals its suspension`
+				],
+				appeal: {
+					appealId: appeal._id,
+					kind: appeal.kind,
+					reason: decision.reason,
+					note: decision.note && redactNote(decision.note),
+					decidedBy: decidedBy?.name ?? 'An admin',
+					decidedAt: decision._creationTime,
+					message: appeal.message,
+					ownDecision: decision.actorId === user._id && admins.size > 1
+				},
+				html,
+				css
+			});
+		}
+
 		for (const request of await ctx.db
 			.query('publisherVerifications')
 			.withIndex('by_status', (q) => q.eq('status', 'found'))
