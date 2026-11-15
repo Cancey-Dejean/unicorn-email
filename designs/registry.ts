@@ -1467,7 +1467,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'Finding a user and reading what they belong to and do (read only), and the audit log with filters and a CSV export.',
 		persona: 'admin',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 65,
 		options: [
 			{
@@ -1539,6 +1539,89 @@ export const groups: DesignGroup[] = [
 						app: 'Customer.io',
 						url: 'https://mobbin.com/screens/decad923-b3e9-4e22-8166-7b20e6c22140',
 						taken: 'Each event as one sentence naming who did what, with the time at the end.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '18-appeals',
+		title: 'Notices and appeals',
+		scope:
+			'A publisher sees why a promotion was taken down or they were suspended, and can appeal it once; an admin upholds the decision with a reply, or reverses it, from the moderation queue. Each option switches between the publisher’s view and the admin’s.',
+		persona: 'designer',
+		status: 'draft',
+		issue: 66,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'On the thing itself',
+				summary:
+					'A banner over the studio, and the taken-down promotion’s row, open one dialog with the reason, what it means and Appeal; the appeal’s progress shows in the same dialog.',
+				mobbin: [
+					{
+						app: 'TikTok',
+						url: 'https://mobbin.com/screens/50fc627d-79ca-4b2b-810a-9b5cc9423a91',
+						taken:
+							'A banner over the studio opening a dialog with the item, the reason, and Appeal.'
+					},
+					{
+						app: 'TikTok',
+						url: 'https://mobbin.com/screens/52ceb8ef-8046-4211-8e94-a33cd1aed69b',
+						taken: 'The same dialog turning into “Appeal received”, the reason kept beside it.'
+					},
+					{
+						app: 'Stripe',
+						url: 'https://mobbin.com/screens/b24bf79e-1acc-4d99-9f38-b81aa68daaf8',
+						taken: 'What happened and what to do now, said plainly, with the review’s progress.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Your standing',
+				summary:
+					'A Standing page in the studio: whether you can publish, every action admins have taken, and appeals in their own tab. A row opens in place with the reason and the appeal.',
+				mobbin: [
+					{
+						app: 'Upwork',
+						url: 'https://mobbin.com/screens/4a11dba0-b37b-4a99-91bf-a00f5d7bb103',
+						taken:
+							'Platform access and account standing side by side, above an enforcement history with violations and appeals as two tabs.'
+					},
+					{
+						app: 'Threads',
+						url: 'https://mobbin.com/screens/ed92efa2-20ab-4826-92ec-098e576584e0',
+						taken: '“Actions we’ve taken” as plain rows in the account’s own settings.'
+					},
+					{
+						app: 'Stripe',
+						url: 'https://mobbin.com/screens/b24bf79e-1acc-4d99-9f38-b81aa68daaf8',
+						taken: 'What happened and what to do now, with the review’s steps beside it.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Notices',
+				summary:
+					'A bell in the studio’s header collects notices from Unicorn Email; each opens as a page with the reason, a timeline of what happened since, and the appeal.',
+				mobbin: [
+					{
+						app: 'Contra',
+						url: 'https://mobbin.com/screens/ea5ec766-95eb-44d1-82f6-540764e47b74',
+						taken:
+							'Decisions about your work arriving as notifications, unread marked, each linking to the thing.'
+					},
+					{
+						app: 'Hashnode',
+						url: 'https://mobbin.com/screens/751b5d77-fd9b-4e62-8145-9c14932a17eb',
+						taken: 'One plain list of notices, a sentence each and when.'
+					},
+					{
+						app: 'Hashnode',
+						url: 'https://mobbin.com/screens/29c5d0e4-816c-44ae-b0fd-790482eb2bf2',
+						taken: 'A calm form page: a message box, Submit, and how long a reply takes.'
 					}
 				]
 			}
