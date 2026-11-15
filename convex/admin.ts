@@ -530,7 +530,13 @@ export const verify = mutation({
 		const actor = await requireSuperAdmin(ctx);
 		const publisher = await publisherIn(ctx, publisherId, 'approved');
 		if (publisher.verifiedAt !== undefined) return null;
-		await ctx.db.patch(publisherId, { verifiedAt: Date.now() });
+		const now = Date.now();
+		await ctx.db.patch(publisherId, { verifiedAt: now });
+		// A request to be verified (issue 65), found or not, is settled by verifying.
+		const request = await verificationRequest(ctx, publisherId);
+		if (request) {
+			await ctx.db.patch(request._id, { status: 'verified', decidedAt: now, reason: undefined });
+		}
 		await ctx.db.insert('auditEvents', {
 			actorId: actor._id,
 			action: 'publisher.verified',
@@ -549,10 +555,46 @@ export const unverify = mutation({
 		const publisher = await publisherIn(ctx, publisherId, 'approved', 'suspended');
 		if (publisher.verifiedAt === undefined) return null;
 		await ctx.db.patch(publisherId, { verifiedAt: undefined });
+		// They can ask to be verified again, from the start.
+		const request = await verificationRequest(ctx, publisherId);
+		if (request) await ctx.db.delete(request._id);
 		await ctx.db.insert('auditEvents', {
 			actorId: actor._id,
 			action: 'publisher.unverified',
 			publisherId
+		});
+		return null;
+	}
+});
+
+async function verificationRequest(ctx: Ctx, publisherId: Id<'publishers'>) {
+	return await ctx.db
+		.query('publisherVerifications')
+		.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+		.unique();
+}
+
+/**
+ * Decline a request to be verified (issue 65) whose proof was found. The publisher sees the
+ * reason, never the note, and can ask again.
+ */
+export const declineVerification = mutation({
+	args: { publisherId: v.id('publishers'), reason: v.string(), note: v.optional(v.string()) },
+	returns: v.null(),
+	handler: async (ctx, { publisherId, reason, note }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const trimmed = checkedNote(reason, note);
+		const request = await verificationRequest(ctx, publisherId);
+		if (request === null || request.status !== 'found') {
+			throw new ConvexError({ code: 'WRONG_STATUS' });
+		}
+		await ctx.db.patch(request._id, { status: 'declined', decidedAt: Date.now(), reason });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'verification.declined',
+			publisherId,
+			reason,
+			note: trimmed === undefined ? undefined : redactNote(trimmed)
 		});
 		return null;
 	}
@@ -671,11 +713,18 @@ export const heldSends = query({
 	}
 });
 
-const queueKind = v.union(v.literal('held'), v.literal('reported'), v.literal('flagged'));
+const queueKind = v.union(
+	v.literal('held'),
+	v.literal('reported'),
+	v.literal('flagged'),
+	/** Issue 65: a publisher asking to be verified, whose proof was found. */
+	v.literal('verification')
+);
 
 const queueItem = v.object({
 	kind: queueKind,
-	promotionId: v.id('promotions'),
+	/** Absent for a verification request, which has no promotion. */
+	promotionId: v.optional(v.id('promotions')),
 	/** The send to decide on, for a held one. */
 	campaignId: v.optional(v.id('campaigns')),
 	publisherId: v.id('publishers'),
@@ -689,8 +738,21 @@ const queueItem = v.object({
 	why: v.array(v.string()),
 	/** For a held send: its followers now, and when it would go out. */
 	send: v.optional(v.object({ followers: v.number(), scheduledFor: v.optional(v.number()) })),
-	html: v.string(),
-	css: v.string()
+	/** For a verification request: the website, the domain and how its proof was found. */
+	verification: v.optional(
+		v.object({
+			website: v.optional(v.string()),
+			domain: v.string(),
+			foundBy: v.union(v.literal('dns'), v.literal('meta')),
+			foundAt: v.number(),
+			/** When the publisher was approved, and how many promotions it has sent. */
+			approvedAt: v.optional(v.number()),
+			sent: v.number()
+		})
+	),
+	/** The promotion, for every kind but a verification request. */
+	html: v.optional(v.string()),
+	css: v.optional(v.string())
 });
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -807,6 +869,38 @@ export const queue = query({
 				why: [...why, ...new Set(found.warnings)],
 				html: artifact.html,
 				css: artifact.css
+			});
+		}
+		for (const request of await ctx.db
+			.query('publisherVerifications')
+			.withIndex('by_status', (q) => q.eq('status', 'found'))
+			.collect()) {
+			const publisher = (await ctx.db.get(request.publisherId))!;
+			if (publisher.status !== 'approved' || publisher.verifiedAt !== undefined) continue;
+			const campaigns = await ctx.db
+				.query('campaigns')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisher._id))
+				.collect();
+			items.push({
+				kind: 'verification',
+				publisherId: publisher._id,
+				publisher: publisher.name,
+				verified: false,
+				title: `${publisher.name} asks to be verified`,
+				since: request.foundAt ?? request._creationTime,
+				why: [
+					request.foundBy === 'dns'
+						? `The TXT record is on ${request.domain}`
+						: `The meta tag is on ${request.domain}’s home page`
+				],
+				verification: {
+					website: publisher.website,
+					domain: request.domain,
+					foundBy: request.foundBy ?? 'dns',
+					foundAt: request.foundAt ?? request._creationTime,
+					approvedAt: publisher.statusChangedAt,
+					sent: campaigns.filter((c) => c.delivered > 0).length
+				}
 			});
 		}
 		return items.sort((a, b) => a.since - b.since);

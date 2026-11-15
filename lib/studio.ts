@@ -13,7 +13,8 @@ export const studioSurfaces = [
 	{ title: 'Dashboard', href: '/studio' },
 	{ title: 'Promotions', href: '/studio/promotions' },
 	{ title: 'Templates', href: '/studio/templates' },
-	{ title: 'Assets', href: '/studio/assets' }
+	{ title: 'Assets', href: '/studio/assets' },
+	{ title: 'Verification', href: '/studio/verification' }
 ] as const;
 
 export type StudioPromotion = FunctionReturnType<typeof api.studio.promotions>[number];

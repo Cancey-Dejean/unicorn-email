@@ -34,6 +34,8 @@ const row = v.object({
 	_id: v.id('inboxDeliveries'),
 	publisherId: v.id('publishers'),
 	publisherName: v.string(),
+	/** Whether the publisher is verified now (issue 65), for the mark beside its name. */
+	publisherVerified: v.boolean(),
 	title: v.string(),
 	preheader: v.string(),
 	receivedAt: v.number(),
@@ -44,11 +46,15 @@ const row = v.object({
 	test: v.boolean()
 });
 
-function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
+function toRow(
+	d: Doc<'inboxDeliveries'>,
+	verified: ReadonlySet<Id<'publishers'>>
+): Infer<typeof row> {
 	return {
 		_id: d._id,
 		publisherId: d.publisherId,
 		publisherName: d.publisherName,
+		publisherVerified: verified.has(d.publisherId),
 		title: d.title,
 		preheader: d.preheader,
 		receivedAt: d.receivedAt,
@@ -57,6 +63,22 @@ function toRow(d: Doc<'inboxDeliveries'>): Infer<typeof row> {
 		archived: d.archived,
 		test: d.test === true
 	};
+}
+
+/** Which of the deliveries' publishers are verified, reading each publisher once. */
+async function verifiedOf(ctx: QueryCtx, deliveries: Doc<'inboxDeliveries'>[]) {
+	const verified = new Set<Id<'publishers'>>();
+	for (const publisherId of new Set(deliveries.map((d) => d.publisherId))) {
+		const publisher = await ctx.db.get(publisherId);
+		if (publisher?.verifiedAt !== undefined) verified.add(publisherId);
+	}
+	return verified;
+}
+
+/** Rows for deliveries, each with whether its publisher is verified. */
+async function toRows(ctx: QueryCtx, deliveries: Doc<'inboxDeliveries'>[]) {
+	const verified = await verifiedOf(ctx, deliveries);
+	return deliveries.map((d) => toRow(d, verified));
 }
 
 /**
@@ -144,7 +166,7 @@ export const list = query({
 		const user = await getUser(ctx);
 		if (user === null) return noPage;
 		const page = await inFolder(ctx, user._id, folder, publisherId).paginate(paginationOpts);
-		return { ...page, page: (await withoutTakenDown(ctx, page.page)).map(toRow) };
+		return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, page.page)) };
 	}
 });
 
@@ -256,7 +278,7 @@ export const search = query({
 				return folder === 'unread' ? s.eq('read', false) : s;
 			})
 			.paginate(paginationOpts);
-		return { ...page, page: (await withoutTakenDown(ctx, page.page)).map(toRow) };
+		return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, page.page)) };
 	}
 });
 
@@ -292,7 +314,7 @@ export const get = query({
 		const artifact = revision && (await ctx.db.get(revision.artifactId));
 		if (revision === null || artifact === null) return null;
 		return {
-			delivery: toRow(delivery),
+			delivery: (await toRows(ctx, [delivery]))[0],
 			revisionNumber: revision.number,
 			publishedAt: revision.publishedAt,
 			reported: (await existingReport(ctx, delivery.promotionId, user._id)) !== null,

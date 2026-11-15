@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { PromotionFrame } from '@/components/promotion-frame';
 import { Button } from '@/components/ui/button';
+import { VerifiedMark } from '@/components/verified-mark';
 import {
 	Sheet,
 	SheetContent,
@@ -111,6 +112,7 @@ export function ReadingPane() {
 					</h2>
 					<div className="mt-2 flex items-center gap-2 text-sm">
 						<PublisherAvatar name={delivery.publisherName} className="size-6" showName />
+						{delivery.publisherVerified ? <VerifiedMark label /> : null}
 						<span className="ms-auto text-xs text-muted-foreground">
 							{formatReceived(delivery.receivedAt)}
 						</span>

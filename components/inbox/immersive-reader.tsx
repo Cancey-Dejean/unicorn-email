@@ -13,6 +13,7 @@ import { PromotionFrame } from '@/components/promotion-frame';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { VerifiedMark } from '@/components/verified-mark';
 import { api } from '@/convex/_generated/api';
 import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
@@ -112,6 +113,7 @@ export function ImmersiveReader() {
 					</h1>
 					<p className="flex items-center gap-1 text-xs text-muted-foreground">
 						<span className="truncate">{delivery.publisherName}</span>
+						{delivery.publisherVerified ? <VerifiedMark className="size-3.5" label /> : null}
 						<span className="shrink-0">· {formatReceived(delivery.receivedAt)}</span>
 					</p>
 				</div>

@@ -18,7 +18,9 @@ const brandCard = v.object({
 	slug: v.string(),
 	category: v.string(),
 	description: v.string(),
-	cadence: v.optional(v.string())
+	cadence: v.optional(v.string()),
+	/** Verified (issue 65): readers see the mark beside the name. */
+	verified: v.boolean()
 });
 
 function toCard(p: Doc<'publishers'>): Infer<typeof brandCard> {
@@ -28,7 +30,8 @@ function toCard(p: Doc<'publishers'>): Infer<typeof brandCard> {
 		slug: p.slug,
 		category: p.category,
 		description: p.description,
-		cadence: p.cadence
+		cadence: p.cadence,
+		verified: p.verifiedAt !== undefined
 	};
 }
 

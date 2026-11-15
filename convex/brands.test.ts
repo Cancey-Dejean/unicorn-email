@@ -202,7 +202,8 @@ describe('brands.list', () => {
 						slug: 'alder-oak',
 						category: 'Home',
 						description: 'Alder & Oak makes things.',
-						cadence: 'Weekly'
+						cadence: 'Weekly',
+						verified: false
 					},
 					publicEmails: 2,
 					following: false
@@ -214,7 +215,8 @@ describe('brands.list', () => {
 						slug: 'birch-lane',
 						category: 'Garden',
 						description: 'Birch Lane makes things.',
-						cadence: 'Weekly'
+						cadence: 'Weekly',
+						verified: false
 					},
 					publicEmails: 1,
 					following: false
