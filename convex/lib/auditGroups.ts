@@ -12,7 +12,8 @@ export const auditGroups = {
 	],
 	verification: ['publisher.verified', 'publisher.unverified', 'verification.declined'],
 	sends: ['send.approved', 'send.rejected', 'send.reopened'],
-	promotions: ['promotion.removed', 'promotion.restored', 'promotion.kept', 'promotion.reopened']
+	promotions: ['promotion.removed', 'promotion.restored', 'promotion.kept', 'promotion.reopened'],
+	appeals: ['appeal.upheld', 'appeal.reversed']
 } as const;
 
 export type AuditGroup = keyof typeof auditGroups;
@@ -21,14 +22,16 @@ export const auditGroupLabels: Record<AuditGroup, string> = {
 	publishers: 'Publishers',
 	verification: 'Verification',
 	sends: 'Sends',
-	promotions: 'Promotions'
+	promotions: 'Promotions',
+	appeals: 'Appeals'
 };
 
 export const auditGroup = v.union(
 	v.literal('publishers'),
 	v.literal('verification'),
 	v.literal('sends'),
-	v.literal('promotions')
+	v.literal('promotions'),
+	v.literal('appeals')
 );
 
 /** The most lines one export holds; narrow the filters to get older ones. */

@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as admin from "../admin.js";
+import type * as appeals from "../appeals.js";
 import type * as assets from "../assets.js";
 import type * as brands from "../brands.js";
 import type * as campaigns from "../campaigns.js";
@@ -21,6 +22,8 @@ import type * as featureFlags from "../featureFlags.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
+import type * as lib_appealDecisions from "../lib/appealDecisions.js";
+import type * as lib_appeals from "../lib/appeals.js";
 import type * as lib_assets from "../lib/assets.js";
 import type * as lib_auditGroups from "../lib/auditGroups.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -66,6 +69,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   admin: typeof admin;
+  appeals: typeof appeals;
   assets: typeof assets;
   brands: typeof brands;
   campaigns: typeof campaigns;
@@ -77,6 +81,8 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   inbox: typeof inbox;
   "lib/adminReasons": typeof lib_adminReasons;
+  "lib/appealDecisions": typeof lib_appealDecisions;
+  "lib/appeals": typeof lib_appeals;
   "lib/assets": typeof lib_assets;
   "lib/auditGroups": typeof lib_auditGroups;
   "lib/auth": typeof lib_auth;

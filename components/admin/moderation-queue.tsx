@@ -12,6 +12,7 @@ import {
 	ChevronRightIcon,
 	CircleCheckIcon,
 	FlagIcon,
+	ScaleIcon,
 	SendIcon,
 	TriangleAlertIcon,
 	UndoIcon,
@@ -32,9 +33,12 @@ import {
 	EmptyMedia,
 	EmptyTitle
 } from '@/components/ui/empty';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { api } from '@/convex/_generated/api';
+import { maxAppealReplyLength } from '@/convex/lib/appeals';
 import type { Id } from '@/convex/_generated/dataModel';
 import { formatReceived } from '@/lib/inbox';
 import { atLabel } from '@/lib/rate-limits';
@@ -79,11 +83,19 @@ const kinds: Record<
 		approve: 'Verify',
 		reject: 'Decline',
 		after: 'Verifying lets their sends go out without review, and readers see the mark.'
+	},
+	appeal: {
+		label: 'Appeal',
+		icon: ScaleIcon,
+		tone: 'text-violet-700 dark:text-violet-400',
+		approve: 'Uphold the decision',
+		reject: 'Reverse it',
+		after: 'Upholding keeps the decision, with your reply; reversing restores it.'
 	}
 };
 
 const keyOf = (item: Item) =>
-	`${item.kind}-${item.campaignId ?? item.promotionId ?? item.publisherId}`;
+	`${item.kind}-${item.appeal?.appealId ?? item.campaignId ?? item.promotionId ?? item.publisherId}`;
 
 /** The last decision, and how to undo it. */
 type Decision = { label: string; undo: () => Promise<unknown> };
@@ -105,6 +117,9 @@ export function ModerationQueue() {
 	const restore = useReverifiedMutation(api.admin.restore);
 	const verify = useReverifiedMutation(api.admin.verify);
 	const declineVerification = useReverifiedMutation(api.admin.declineVerification);
+	const upholdAppeal = useReverifiedMutation(api.admin.upholdAppeal);
+	const reverseAppeal = useReverifiedMutation(api.admin.reverseAppeal);
+	const [reply, setReply] = useState<{ key: string; text: string } | null>(null);
 
 	if (items === undefined) {
 		return (
@@ -150,68 +165,72 @@ export function ModerationQueue() {
 	};
 
 	const approve = (item: Item) =>
-		item.kind === 'verification'
-			? run(() => verify({ publisherId: item.publisherId }))
-			: item.kind === 'held'
-				? run(() => approveSend({ campaignId: item.campaignId! }), {
-						label: `Approved “${item.title}”`,
-						undo: () => reopenSend({ campaignId: item.campaignId! })
-					})
-				: run(() => keep({ promotionId: item.promotionId! }), {
-						label: `Kept “${item.title}”`,
-						undo: () => undoKeep({ promotionId: item.promotionId! })
-					});
+		item.kind === 'appeal'
+			? setReply({ key: keyOf(item), text: '' })
+			: item.kind === 'verification'
+				? run(() => verify({ publisherId: item.publisherId }))
+				: item.kind === 'held'
+					? run(() => approveSend({ campaignId: item.campaignId! }), {
+							label: `Approved “${item.title}”`,
+							undo: () => reopenSend({ campaignId: item.campaignId! })
+						})
+					: run(() => keep({ promotionId: item.promotionId! }), {
+							label: `Kept “${item.title}”`,
+							undo: () => undoKeep({ promotionId: item.promotionId! })
+						});
 
 	const reject = (item: Item) =>
-		setConfirmation(
-			item.kind === 'verification'
-				? {
-						key: `decline-verification-${item.publisherId}`,
-						title: `Decline ${item.publisher}’s request?`,
-						description: 'This is what happens:',
-						consequences: [
-							'They stay unverified, so their sends keep waiting for review.',
-							'They see your reason in the studio, never your note, and can ask again.'
-						],
-						confirmLabel: 'Decline',
-						confirm: (reason, note) =>
-							declineVerification({ publisherId: item.publisherId, reason, note }).then(() =>
-								setLast(null)
-							)
-					}
-				: item.kind === 'held'
-					? {
-							key: `reject-${item.campaignId}`,
-							title: 'Reject this send?',
-							description: `“${item.title}” from ${item.publisher}. This is what happens:`,
-							consequences: [
-								'It never goes out.',
-								'The publisher sees your reason in the studio, never your note, and can change it and send again.'
-							],
-							confirmLabel: 'Reject',
-							confirm: (reason, note) =>
-								rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
-									setLast({
-										label: `Rejected “${item.title}”`,
-										undo: () => reopenSend({ campaignId: item.campaignId! })
-									})
-								)
-						}
-					: {
-							key: `take-down-${item.promotionId}`,
-							title: `Take down “${item.title}”?`,
-							description: `From ${item.publisher}. This is what happens:`,
-							consequences: takeDownConsequences,
-							confirmLabel: 'Take down',
-							confirm: (reason, note) =>
-								takeDown({ promotionId: item.promotionId!, reason, note }).then(() =>
-									setLast({
-										label: `Took down “${item.title}”`,
-										undo: () => restore({ promotionId: item.promotionId! })
-									})
-								)
-						}
-		);
+		item.kind === 'appeal'
+			? run(() => reverseAppeal({ appealId: item.appeal!.appealId }), undefined)
+			: setConfirmation(
+					item.kind === 'verification'
+						? {
+								key: `decline-verification-${item.publisherId}`,
+								title: `Decline ${item.publisher}’s request?`,
+								description: 'This is what happens:',
+								consequences: [
+									'They stay unverified, so their sends keep waiting for review.',
+									'They see your reason in the studio, never your note, and can ask again.'
+								],
+								confirmLabel: 'Decline',
+								confirm: (reason, note) =>
+									declineVerification({ publisherId: item.publisherId, reason, note }).then(() =>
+										setLast(null)
+									)
+							}
+						: item.kind === 'held'
+							? {
+									key: `reject-${item.campaignId}`,
+									title: 'Reject this send?',
+									description: `“${item.title}” from ${item.publisher}. This is what happens:`,
+									consequences: [
+										'It never goes out.',
+										'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+									],
+									confirmLabel: 'Reject',
+									confirm: (reason, note) =>
+										rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
+											setLast({
+												label: `Rejected “${item.title}”`,
+												undo: () => reopenSend({ campaignId: item.campaignId! })
+											})
+										)
+								}
+							: {
+									key: `take-down-${item.promotionId}`,
+									title: `Take down “${item.title}”?`,
+									description: `From ${item.publisher}. This is what happens:`,
+									consequences: takeDownConsequences,
+									confirmLabel: 'Take down',
+									confirm: (reason, note) =>
+										takeDown({ promotionId: item.promotionId!, reason, note }).then(() =>
+											setLast({
+												label: `Took down “${item.title}”`,
+												undo: () => restore({ promotionId: item.promotionId! })
+											})
+										)
+								}
+				);
 
 	return (
 		<>
@@ -243,7 +262,7 @@ export function ModerationQueue() {
 								<EmptyTitle>Nothing to look at</EmptyTitle>
 								<EmptyDescription>
 									Sends from publishers who aren’t verified, reported promotions, promotions the
-									checks flagged and requests to be verified show up here.
+									checks flagged, requests to be verified and appeals show up here.
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>
@@ -306,6 +325,30 @@ export function ModerationQueue() {
 										</dd>
 									</div>
 								) : null}
+								{item.appeal ? (
+									<>
+										<div>
+											<dt className="text-xs font-medium text-muted-foreground">The decision</dt>
+											<dd>
+												{item.appeal.kind === 'takedown' ? 'Taken down' : 'Suspended'}
+												{item.appeal.reason ? `: ${item.appeal.reason}` : ''}, by{' '}
+												{item.appeal.decidedBy} {formatReceived(item.appeal.decidedAt)}
+											</dd>
+										</div>
+										{item.appeal.note ? (
+											<div>
+												<dt className="text-xs font-medium text-muted-foreground">
+													Their note (admins only)
+												</dt>
+												<dd className="text-muted-foreground">{item.appeal.note}</dd>
+											</div>
+										) : null}
+										<div>
+											<dt className="text-xs font-medium text-muted-foreground">The appeal</dt>
+											<dd className="break-words whitespace-pre-line">{item.appeal.message}</dd>
+										</div>
+									</>
+								) : null}
 								{item.verification ? (
 									<>
 										<div>
@@ -334,26 +377,64 @@ export function ModerationQueue() {
 									</>
 								) : null}
 							</dl>
-							<div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
-								<Button disabled={busy} onClick={() => approve(item)}>
-									<CheckIcon />
-									{kinds[item.kind].approve}
-								</Button>
-								<Button variant="outline" disabled={busy} onClick={() => reject(item)}>
-									<XIcon />
-									{kinds[item.kind].reject}
-								</Button>
-								{item.kind === 'held' && !item.verified ? (
-									<Button
-										variant="ghost"
-										disabled={busy}
-										onClick={() => run(() => verify({ publisherId: item.publisherId }))}
-									>
-										<BadgeCheckIcon />
-										Verify {item.publisher}
+							{item.appeal?.ownDecision ? (
+								<p className="rounded-md border p-3 text-sm text-muted-foreground">
+									You made this decision, so another admin decides its appeal.
+								</p>
+							) : reply?.key === keyOf(item) ? (
+								<form
+									className="grid gap-2"
+									onSubmit={(event) => {
+										event.preventDefault();
+										const text = reply.text.trim();
+										if (!text) return;
+										void run(() =>
+											upholdAppeal({ appealId: item.appeal!.appealId, reply: text }).then(() =>
+												setReply(null)
+											)
+										);
+									}}
+								>
+									<Label htmlFor="appeal-reply">Reply to {item.publisher}</Label>
+									<Textarea
+										id="appeal-reply"
+										rows={3}
+										maxLength={maxAppealReplyLength}
+										value={reply.text}
+										onChange={(event) => setReply({ ...reply, text: event.target.value })}
+										placeholder="Why the decision stands. They see this."
+									/>
+									<div className="flex gap-2">
+										<Button type="submit" disabled={busy || !reply.text.trim()}>
+											Uphold
+										</Button>
+										<Button type="button" variant="ghost" onClick={() => setReply(null)}>
+											Back
+										</Button>
+									</div>
+								</form>
+							) : (
+								<div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
+									<Button disabled={busy} onClick={() => approve(item)}>
+										<CheckIcon />
+										{kinds[item.kind].approve}
 									</Button>
-								) : null}
-							</div>
+									<Button variant="outline" disabled={busy} onClick={() => reject(item)}>
+										<XIcon />
+										{kinds[item.kind].reject}
+									</Button>
+									{item.kind === 'held' && !item.verified ? (
+										<Button
+											variant="ghost"
+											disabled={busy}
+											onClick={() => run(() => verify({ publisherId: item.publisherId }))}
+										>
+											<BadgeCheckIcon />
+											Verify {item.publisher}
+										</Button>
+									) : null}
+								</div>
+							)}
 							<p className="text-xs text-muted-foreground">
 								{kinds[item.kind].after}
 								{item.kind === 'held' && !item.verified
@@ -361,7 +442,20 @@ export function ModerationQueue() {
 									: ''}
 							</p>
 						</aside>
-						{item.kind === 'verification' ? (
+						{item.kind === 'appeal' && item.appeal?.kind === 'suspension' ? (
+							<section
+								aria-label="What the suspension means"
+								className="flex-1 bg-muted p-4 text-sm text-muted-foreground md:p-6"
+							>
+								<div className="max-w-prose rounded-lg border bg-background p-4">
+									<p className="font-medium text-foreground">{item.publisher} is suspended</p>
+									<ul className="mt-2 list-disc space-y-1 ps-5">
+										<li>They can’t publish or schedule while it lasts.</li>
+										<li>Reversing reinstates them, as Reinstate on Publishers does.</li>
+									</ul>
+								</div>
+							</section>
+						) : item.kind === 'verification' ? (
 							<section
 								aria-label="What verifying means"
 								className="flex-1 bg-muted p-4 text-sm text-muted-foreground md:p-6"
@@ -398,7 +492,8 @@ export function ModerationQueue() {
  * isn't the promotion's current revision yet, so it renders in place.
  */
 function QueueFrame({ item }: { item: Item }) {
-	const live = item.kind !== 'held';
+	// A held send isn't current yet, and a taken-down promotion isn't served: both render in place.
+	const live = item.kind !== 'held' && item.kind !== 'appeal';
 	const linkWindow = useLinkWindow(item.promotionId ?? item.publisherId);
 	const link = useQuery(
 		api.admin.contentLink,

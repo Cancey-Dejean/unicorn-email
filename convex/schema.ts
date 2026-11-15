@@ -36,7 +36,17 @@ export const auditAction = v.union(
 	v.literal('promotion.kept'),
 	v.literal('promotion.reopened'),
 	/** Issue 65: an admin declined a publisher's request to be verified, with a reason. */
-	v.literal('verification.declined')
+	v.literal('verification.declined'),
+	/** Issue 66: a publisher's appeal decided: the decision stands, or it was reversed. */
+	v.literal('appeal.upheld'),
+	v.literal('appeal.reversed')
+);
+
+/** Where an appeal is (issue 66): `waiting` for an admin, then `upheld` or `reversed`. */
+export const appealStatus = v.union(
+	v.literal('waiting'),
+	v.literal('upheld'),
+	v.literal('reversed')
 );
 
 /**
@@ -202,6 +212,28 @@ export default defineSchema({
 		sid: v.string(),
 		verifiedAt: v.number()
 	}).index('by_sid', ['sid']),
+
+	/**
+	 * A publisher's appeal of an admin's decision about them (issue 66): a takedown or a suspension,
+	 * which is `decisionId`, its audit event. At most one per decision.
+	 */
+	appeals: defineTable({
+		publisherId: v.id('publishers'),
+		decisionId: v.id('auditEvents'),
+		kind: v.union(v.literal('takedown'), v.literal('suspension')),
+		/** For a takedown. */
+		promotionId: v.optional(v.id('promotions')),
+		message: v.string(),
+		appealedBy: v.id('users'),
+		status: appealStatus,
+		decidedBy: v.optional(v.id('users')),
+		decidedAt: v.optional(v.number()),
+		/** The admin's reply when upheld, which the publisher sees. */
+		reply: v.optional(v.string())
+	})
+		.index('by_decision', ['decisionId'])
+		.index('by_publisher', ['publisherId'])
+		.index('by_status', ['status']),
 
 	auditEvents: defineTable({
 		actorId: v.id('users'),

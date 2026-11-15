@@ -18,7 +18,9 @@ export const auditVerbs = {
 	'send.reopened': 'reopened the send of',
 	'promotion.kept': 'kept',
 	'promotion.reopened': 'reopened',
-	'verification.declined': 'declined the verification request of'
+	'verification.declined': 'declined the verification request of',
+	'appeal.upheld': 'upheld, on appeal, the decision about',
+	'appeal.reversed': 'reversed, on appeal, the decision about'
 } as const;
 
 type AuditLine = FunctionReturnType<typeof api.admin.auditLog>['page'][number];
