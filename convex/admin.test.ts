@@ -53,7 +53,13 @@ async function seed() {
 		return { alderOak, birchLane };
 	});
 	const as = (clerkId: string) =>
-		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: clerkId,
+			tokenIdentifier: `clerk|${clerkId}`,
+			// Signed in just now, as Clerk's session token says (issue 65).
+			fva: [0, -1]
+		});
 	return { t, as, admin: as('admin'), ...ids };
 }
 
@@ -66,6 +72,57 @@ async function errorCode(promise: Promise<unknown>) {
 	expect(error).toBeInstanceOf(ConvexError);
 	return (error as ConvexError<{ code: string }>).data.code;
 }
+
+describe('reverification (issue 65)', () => {
+	const withFva = (t: Awaited<ReturnType<typeof seed>>['t'], fva?: number[] | string) =>
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: 'admin',
+			tokenIdentifier: 'clerk|admin',
+			...(fva === undefined ? {} : { fva })
+		});
+
+	test('privileged actions need a verification within the last 10 minutes', async () => {
+		const { t, alderOak } = await seed();
+		for (const fva of [[11, -1], [45, 30], undefined, 'soon']) {
+			const error = await withFva(t, fva)
+				.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' })
+				.then(
+					() => null,
+					(e: unknown) => e
+				);
+			expect(error).toBeInstanceOf(ConvexError);
+			expect(
+				(error as ConvexError<{ code: string; level: string; afterMinutes: number }>).data
+			).toEqual({
+				code: 'REVERIFY',
+				level: 'first_factor',
+				afterMinutes: 10
+			});
+		}
+		// A second factor verified recently counts too.
+		await withFva(t, [60, 3]).mutation(api.admin.suspend, {
+			publisherId: alderOak,
+			reason: 'Impersonation'
+		});
+		await withFva(t, [10, -1]).mutation(api.admin.reinstate, { publisherId: alderOak });
+	});
+
+	test('reading and routine moderation don’t ask again', async () => {
+		const { t } = await seed();
+		const stale = withFva(t, [600, -1]);
+		await stale.query(api.admin.publishers, {});
+		await stale.query(api.admin.queue, {});
+		await stale.query(api.admin.users, {});
+	});
+
+	test('someone who isn’t an admin is refused before anything else', async () => {
+		const { as, alderOak } = await seed();
+		expect(
+			await errorCode(as('designer').mutation(api.admin.verify, { publisherId: alderOak }))
+		).toBe('FORBIDDEN');
+	});
+});
 
 describe('access', () => {
 	test('only a SuperAdmin can list, read or act on publishers', async () => {

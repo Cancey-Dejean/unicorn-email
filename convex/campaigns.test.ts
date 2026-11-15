@@ -72,7 +72,13 @@ async function seed({ followers = 2 } = {}) {
 		return { alderOak, birchLane, subscribers, unfollowed };
 	});
 	const as = (clerkId: string) =>
-		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: clerkId,
+			tokenIdentifier: `clerk|${clerkId}`,
+			// Signed in just now, as Clerk's session token says (issue 65).
+			fva: [0, -1]
+		});
 	const designer = as('designer');
 
 	const galleryId = await designer.mutation(api.templates.create, {

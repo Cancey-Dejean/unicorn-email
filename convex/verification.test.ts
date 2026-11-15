@@ -35,7 +35,13 @@ async function seed(website: string | null = 'https://www.alderandoak.com/shop')
 		return publisherId;
 	});
 	const as = (clerkId: string) =>
-		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: clerkId,
+			tokenIdentifier: `clerk|${clerkId}`,
+			// Signed in just now, as Clerk's session token says (issue 65).
+			fva: [0, -1]
+		});
 	return { t, publisherId, owner: as('owner'), designer: as('designer'), admin: as('admin'), as };
 }
 

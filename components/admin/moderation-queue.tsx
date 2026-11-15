@@ -39,6 +39,7 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { formatReceived } from '@/lib/inbox';
 import { atLabel } from '@/lib/rate-limits';
 import { cn } from '@/lib/utils';
+import { useReverifiedMutation } from '@/components/admin/use-reverified-mutation';
 
 type Item = FunctionReturnType<typeof api.admin.queue>[number];
 type Kind = Item['kind'];
@@ -100,10 +101,10 @@ export function ModerationQueue() {
 	const reopenSend = useMutation(api.admin.reopenSend);
 	const keep = useMutation(api.admin.keep);
 	const undoKeep = useMutation(api.admin.undoKeep);
-	const takeDown = useMutation(api.admin.takeDown);
-	const restore = useMutation(api.admin.restore);
-	const verify = useMutation(api.admin.verify);
-	const declineVerification = useMutation(api.admin.declineVerification);
+	const takeDown = useReverifiedMutation(api.admin.takeDown);
+	const restore = useReverifiedMutation(api.admin.restore);
+	const verify = useReverifiedMutation(api.admin.verify);
+	const declineVerification = useReverifiedMutation(api.admin.declineVerification);
 
 	if (items === undefined) {
 		return (

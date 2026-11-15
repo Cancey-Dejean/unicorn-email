@@ -38,7 +38,13 @@ async function seed() {
 		return { applicant, designer, admin, alderOak };
 	});
 	const as = (clerkId: string) =>
-		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: clerkId,
+			tokenIdentifier: `clerk|${clerkId}`,
+			// Signed in just now, as Clerk's session token says (issue 65).
+			fva: [0, -1]
+		});
 	return { t, as, ...ids };
 }
 

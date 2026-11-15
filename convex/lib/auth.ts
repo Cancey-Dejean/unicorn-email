@@ -2,6 +2,7 @@ import type { UserIdentity } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { reverificationLevel, reverifyAfterMinutes, verifiedRecently } from './reverification';
 
 // Every public query and mutation calls one of these before touching data (PLAN.md,
 // "Authorization rules"). Identity comes from the Clerk token Convex has validated; roles and
@@ -78,5 +79,24 @@ export async function requireSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 		.withIndex('by_user', (q) => q.eq('userId', user._id))
 		.first();
 	if (role === null || role.role !== 'superadmin') throw new AuthError('FORBIDDEN');
+	return user;
+}
+
+/**
+ * The caller, when they are a SuperAdmin who verified it's them within the last few minutes
+ * (issue 65). For actions that change who can publish or what reaches readers. Throws `FORBIDDEN`
+ * for anyone else, and `REVERIFY` when the verification is too old, which the browser answers
+ * with Clerk's "confirm it's you" prompt before trying again.
+ */
+export async function requireRecentSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
+	const user = await requireSuperAdmin(ctx);
+	const identity = await requireIdentity(ctx);
+	if (!verifiedRecently(identity.fva)) {
+		throw new ConvexError({
+			code: 'REVERIFY',
+			level: reverificationLevel,
+			afterMinutes: reverifyAfterMinutes
+		});
+	}
 	return user;
 }

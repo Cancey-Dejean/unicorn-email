@@ -43,3 +43,11 @@ Clerk establishes identity; Convex holds data and permissions. Convex has to kno
 A wrong `CLERK_JWT_ISSUER_DOMAIN` is the failure to expect: sign-in works, but the page showed "No token" because Convex rejects a token from an issuer it does not trust. The right value is the Clerk Frontend API URL, which is also encoded in the publishable key.
 
 `convex/whoami.ts` and `app/spike/auth/` existed only for this check and were removed with issue 33 (they are in git history). The same handshake now shows up in the app: after sign-in, `/` redirects to your area and `/inbox` renders; with a wrong issuer, `users.access` rejects the server's token and the page errors.
+
+## Amendment, 15 November 2026: the session token for reverification (issue 65)
+
+Privileged admin actions (approve, decline, suspend, reinstate, take down, restore, verify, remove verification, decline verification) now need the admin to have proved it's them within the last 10 minutes (`requireRecentSuperAdmin` in `convex/lib/auth.ts`). The proof is Clerk's `fva` claim, which only the **session token** carries; a JWT template can't add it.
+
+- **Clerk:** each instance's session token is customized (Configure → Sessions → Customize session token) with `{"aud": "convex", "name": "{{user.full_name}}", "email": "{{user.primary_email_address}}", "picture": "{{user.image_url}}"}`. With `aud: "convex"`, `ConvexProviderWithClerk` sends the session token itself rather than the `convex` template, so Convex sees `fva` alongside the claims the app reads. The template stays, for server-side calls (`lib/access.ts`), which don't need `fva`.
+- **Browser:** `useReverifiedMutation` (`components/admin/use-reverified-mutation.ts`) answers `REVERIFY` with Clerk's `useReverification` prompt, then has the provider fetch a fresh token (`useRefreshConvexAuth`) and tries again.
+- **Order matters:** an instance whose session token lacks `aud: "convex"` gives Convex no `fva`, so every privileged action asks again and again. Customize the session token before deploying code that checks it.

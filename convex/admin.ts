@@ -13,7 +13,7 @@ import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
-import { requireSuperAdmin } from './lib/auth';
+import { requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
 import { redactNote } from './lib/redact';
 import { auditAction, promotionStatus, publisherStatus } from './schema';
 
@@ -413,7 +413,7 @@ export const approve = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const publisher = await publisherIn(ctx, publisherId, 'pending');
 		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.approved');
 		await admitApplicant(ctx, publisher);
@@ -430,7 +430,7 @@ export const decline = mutation({
 	args: { publisherId: v.id('publishers'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { publisherId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const trimmed = checkedNote(reason, note);
 		await publisherIn(ctx, publisherId, 'pending');
 		await changeStatus(ctx, actor, publisherId, 'suspended', 'publisher.declined', {
@@ -450,7 +450,7 @@ export const suspend = mutation({
 	args: { publisherId: v.id('publishers'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { publisherId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const trimmed = checkedNote(reason, note);
 		await publisherIn(ctx, publisherId, 'approved');
 		await changeStatus(ctx, actor, publisherId, 'suspended', 'publisher.suspended', {
@@ -522,7 +522,7 @@ export const reinstate = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const publisher = await publisherIn(ctx, publisherId, 'suspended');
 		await changeStatus(ctx, actor, publisherId, 'approved', 'publisher.reinstated');
 		await admitApplicant(ctx, publisher);
@@ -622,7 +622,7 @@ export const takeDown = mutation({
 	args: { promotionId: v.id('promotions'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { promotionId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const trimmed = checkedNote(reason, note);
 		const promotion = await promotionIn(ctx, promotionId, 'active');
 		await ctx.db.patch(promotionId, {
@@ -657,7 +657,7 @@ export const restore = mutation({
 	args: { promotionId: v.id('promotions') },
 	returns: v.null(),
 	handler: async (ctx, { promotionId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const promotion = await promotionIn(ctx, promotionId, 'removed');
 		await ctx.db.patch(promotionId, {
 			status: 'active',
@@ -682,7 +682,7 @@ export const verify = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const publisher = await publisherIn(ctx, publisherId, 'approved');
 		if (publisher.verifiedAt !== undefined) return null;
 		const now = Date.now();
@@ -706,7 +706,7 @@ export const unverify = mutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.null(),
 	handler: async (ctx, { publisherId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const publisher = await publisherIn(ctx, publisherId, 'approved', 'suspended');
 		if (publisher.verifiedAt === undefined) return null;
 		await ctx.db.patch(publisherId, { verifiedAt: undefined });
@@ -737,7 +737,7 @@ export const declineVerification = mutation({
 	args: { publisherId: v.id('publishers'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { publisherId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const actor = await requireRecentSuperAdmin(ctx);
 		const trimmed = checkedNote(reason, note);
 		const request = await verificationRequest(ctx, publisherId);
 		if (request === null || request.status !== 'found') {

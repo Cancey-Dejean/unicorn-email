@@ -39,6 +39,7 @@ The order used on 12 November 2026, for rebuilding it or setting up another envi
 1. **Convex.** Every project already has a production deployment, so there's nothing to create. Don't make the deploy key until step 6: once Vercel has it, every build of `main` deploys functions, and they won't deploy before step 3.
 2. **Clerk.** Create the production instance for the domain (in the dashboard, or `create_production_instance` with the Clerk tools). It copies the development instance's settings, including the `convex` JWT template, with Organizations off.
    - Add the five CNAME records it lists in Cloudflare, set to **DNS only**. Proxied records stop Clerk verifying the domain and issuing certificates.
+   - Customize the session token (Configure → Sessions) as in [ADR-001's amendment](adr/001-clerk-convex-auth.md#amendment-15-november-2026-the-session-token-for-reverification-issue-65): `aud: "convex"` plus `name`, `email` and `picture`. Without it, privileged admin actions keep asking the admin to confirm it's them (issue 65).
    - Clerk's shared Google credentials only work in development. "Continue with Google" needs your own Google OAuth client ID and secret, added in the production instance's SSO settings.
 
 3. **Convex settings.**
