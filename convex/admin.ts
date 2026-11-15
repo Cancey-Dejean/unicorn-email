@@ -11,6 +11,7 @@ import {
 } from './_generated/server';
 import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
+import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { requireSuperAdmin } from './lib/auth';
 import { redactNote } from './lib/redact';
@@ -113,16 +114,51 @@ async function toAuditLine(ctx: Ctx, event: Doc<'auditEvents'>): Promise<Infer<t
 	};
 }
 
-/** Every admin action, newest first, a page at a time. Read-only: nothing here changes it. */
+/** Audit events newest first, narrowed to one group of actions and to those since a time. */
+function auditEvents(ctx: Ctx, group: AuditGroup | undefined, since: number | undefined) {
+	const ordered = ctx.db
+		.query('auditEvents')
+		.withIndex('by_creation_time', (q) => (since === undefined ? q : q.gte('_creationTime', since)))
+		.order('desc');
+	if (group === undefined) return ordered;
+	const actions: readonly string[] = auditGroups[group];
+	return ordered.filter((q) => q.or(...actions.map((action) => q.eq(q.field('action'), action))));
+}
+
+const auditFilters = { group: v.optional(auditGroup), since: v.optional(v.number()) };
+
+/**
+ * Every admin action, newest first, a page at a time; `group` and `since` narrow it (issue 65).
+ * Read-only: nothing here changes it.
+ */
 export const auditLog = query({
-	args: { paginationOpts: paginationOptsValidator },
+	args: { paginationOpts: paginationOptsValidator, ...auditFilters },
 	returns: paginationResultValidator(auditLine),
-	handler: async (ctx, { paginationOpts }) => {
+	handler: async (ctx, { paginationOpts, group, since }) => {
 		await requireSuperAdmin(ctx);
-		const page = await ctx.db.query('auditEvents').order('desc').paginate(paginationOpts);
+		const page = await auditEvents(ctx, group, since).paginate(paginationOpts);
 		return {
 			...page,
 			page: await Promise.all(page.page.map((event) => toAuditLine(ctx, event)))
+		};
+	}
+});
+
+/**
+ * The filtered log for Export (issue 65), newest first: at most `maxAuditExport` lines, with
+ * `more` when older ones were left out.
+ */
+export const auditExport = query({
+	args: auditFilters,
+	returns: v.object({ lines: v.array(auditLine), more: v.boolean() }),
+	handler: async (ctx, { group, since }) => {
+		await requireSuperAdmin(ctx);
+		const events = await auditEvents(ctx, group, since).take(maxAuditExport + 1);
+		return {
+			lines: await Promise.all(
+				events.slice(0, maxAuditExport).map((event) => toAuditLine(ctx, event))
+			),
+			more: events.length > maxAuditExport
 		};
 	}
 });

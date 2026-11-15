@@ -4,7 +4,7 @@ import type { FunctionReturnType } from 'convex/server';
 import type { api } from '@/convex/_generated/api';
 import { formatReceived } from '@/lib/inbox';
 
-const auditVerbs = {
+export const auditVerbs = {
 	'publisher.approved': 'approved',
 	'publisher.suspended': 'suspended',
 	'publisher.declined': 'declined',
