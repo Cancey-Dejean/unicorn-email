@@ -465,3 +465,54 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **A live promotion loads from the content origin** in the queue, as subscribers see it; a held send renders in place, as it isn't the promotion's current revision yet.
   - **Verify** sits under a held send's decisions. It lets the publisher's later sends go out without review; the send in front of you still needs its decision.
   - **The studio** shows a held send as In review, with Withdraw, and a rejected one as Not approved with the admin's reason and Publish again (#229).
+
+### 16 — Publisher verification
+
+- **Date:** 2026-11-14
+- **Issue:** #65. All three options share a mock publisher, record and verification steps (`designs/16-publisher-verification/parts/`). A publisher proves they own their website with a DNS TXT record or a meta tag; once it's found, an admin approves it in the moderation queue; readers see a verified mark. A panel at the bottom right switches between the publisher's, the admin's and the reader's view, and sets the step.
+- **Options:**
+  1. [`designs/16-publisher-verification/option-1.tsx`](../../designs/16-publisher-verification/option-1.tsx) — One settings page: a Verification page in the studio's settings with the website, its status, the record with Copy, and Check now. Readers get a mark with a tooltip.
+     - Mobbin: [Grok — domain](https://mobbin.com/screens/68e05949-06ff-43d9-aa74-51ede25936d4) — one domain on its own page, a Pending badge beside it, and the TXT value with Copy
+     - Mobbin: [Resend — domain](https://mobbin.com/screens/ee71c976-8c06-4610-b736-afbb27829f87) — a status under the domain's name and one button to check the records again
+     - Mobbin: [Upwork — your status](https://mobbin.com/screens/ebb17436-355e-49f0-91c9-cc4a6c4d96ee) — the status said plainly, with what verifying gets you above the button
+  2. [`designs/16-publisher-verification/option-2.tsx`](../../designs/16-publisher-verification/option-2.tsx) — Three steps: numbered steps that each say whether they're done (your website, prove it's yours, Unicorn Email reviews it). Readers see the mark and the word Verified.
+     - Mobbin: [Outseta — setup steps](https://mobbin.com/screens/18bd2af6-3823-4b98-aa54-80ba10af9e15) — numbered steps, each with its status on the right, and Verify at the end of the last
+     - Mobbin: [folk — verified step](https://mobbin.com/screens/53d5ca64-47e3-4745-b549-cd0be5477aca) — a step that turns to Verified, with a line on what you can do now
+     - Mobbin: [Tripadvisor — prove it](https://mobbin.com/screens/fa704337-299a-444d-add7-d158fd9a4b61) — two ways to prove it, side by side, with what each needs
+  3. [`designs/16-publisher-verification/option-3.tsx`](../../designs/16-publisher-verification/option-3.tsx) — Asked where you work: a Get verified card on the studio's dashboard opens a dialog with the record and an "I've added it" box. Readers can select the mark for a short About card.
+     - Mobbin: [Base — get verified](https://mobbin.com/screens/4a6c1935-667c-452b-8a9e-bc704dbd72f3) — "Get verified" introduced by what it gets you, before any steps
+     - Mobbin: [Google Workspace — verify domain](https://mobbin.com/screens/f238c4b7-1fe5-47a3-9b33-7ec625531ada) — the code to paste, then a box to tick once it's added, before Confirm
+     - Mobbin: [Instagram — about this account](https://mobbin.com/screens/7a5b6194-7755-4c77-9739-02fc22103273) — the badge beside a name opening a card saying what verified means
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-14.
+- **What this settles:**
+  - **Verification is three numbered steps,** each saying whether it's done: Your website, Prove it's yours, Unicorn Email reviews it.
+  - **Proving it** offers a DNS TXT record or a meta tag on the homepage, each value with Copy, then Check now. A first miss says the record isn't found yet, as DNS takes a while.
+  - **Once the record is found, an admin decides** in the moderation queue; Not approved gives the reason.
+  - **What verifying gets you** is said before the steps: sends go out without review, and readers see the mark.
+  - **Readers see the mark and the word Verified** beside the publisher's name.
+
+### 17 — Admin users and audit log
+
+- **Date:** 2026-11-14
+- **Issue:** #65. Finding a user and reading what they belong to and do (read only), and the audit log with filters and a CSV export. All three options share mock users and log entries (`designs/17-admin-users/parts/`).
+- **Options:**
+  1. [`designs/17-admin-users/option-1.tsx`](../../designs/17-admin-users/option-1.tsx) — Two tables: Users and Audit log as two plain tables. Users is searched and opens a side sheet; the log has a menu per filter and Export CSV.
+     - Mobbin: [Supabase — users](https://mobbin.com/screens/0cb2b22a-4a91-4251-a2eb-ca8b23c82071) — a users table searched by email, with the chosen user in a panel on the right
+     - Mobbin: [Vanta — event log](https://mobbin.com/screens/41659ab7-5710-4abf-91ca-c6bf482c9b0b) — one dropdown per filter, a date range and Export CSV beside them
+     - Mobbin: [Productboard — members](https://mobbin.com/screens/eee7005c-5aaf-4816-b7c8-1f5f6e5d64de) — a quiet table of name and email rows, opening into a side sheet
+  2. [`designs/17-admin-users/option-2.tsx`](../../designs/17-admin-users/option-2.tsx) — Beside each other: the Publishers layout (design 09), users down the left and the chosen one beside them with their history. The audit log stays in a sheet, with toggles and Export.
+     - Mobbin: [Canny — people](https://mobbin.com/screens/b0cc42bd-8c76-470d-ab23-7cdf0d36f195) — a searchable list of people beside the chosen one's details
+     - Mobbin: [Zoho CRM — users](https://mobbin.com/screens/072d6a70-598d-4195-97ed-c6c8b84d4be6) — users on the left, the chosen user's details on the right, an Admin badge by the name
+     - Mobbin: [Front — audit log](https://mobbin.com/screens/0c2efddc-d2d9-4a17-b589-34523d08e1d8) — filters in a row above the log and Export beside them
+  3. [`designs/17-admin-users/option-3.tsx`](../../designs/17-admin-users/option-3.tsx) — Search first: one Activity page, find a user at the top, the log below as sentences, filtered by chips added with Add filter, and Download.
+     - Mobbin: [PlanetScale — add filter](https://mobbin.com/screens/d7448333-6400-49dd-b11f-e48e4e229200) — Add filter opening a small menu of what to filter by, one at a time
+     - Mobbin: [Klaviyo — search and chips](https://mobbin.com/screens/1f44450b-8a6f-4d19-83e8-24addf2ca0e8) — a search box first, then filter chips, each clearable in place
+     - Mobbin: [Customer.io — activity](https://mobbin.com/screens/decad923-b3e9-4e22-8166-7b20e6c22140) — each event as one sentence naming who did what, with the time at the end
+- **Pick:** Option 2, with a small gap between the users in the list.
+- **Reason:** Owner's choice on 2026-11-14.
+- **What this settles:**
+  - **Users is laid out like Publishers** (design 09): a list searched by name or email down the left, each row an avatar, name and email with a small gap between rows; the chosen user beside it.
+  - **A user's page** shows when they joined and were last seen, follows and reports made as counts, the publishers they belong to, and their history in the audit log. An Admin badge sits by an admin's name.
+  - **It's read only.** Which brands someone follows and what they reported stay private; only the counts show, and the page says so.
+  - **The audit log** opens in a sheet from Audit log at the top right, with filters and Export.
