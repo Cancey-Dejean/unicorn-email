@@ -1413,6 +1413,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'Three steps',
+				chosen: true,
 				summary:
 					'Three numbered steps that each say whether they’re done: your website, prove it’s yours, Unicorn Email reviews it. Readers see the mark and the word Verified.',
 				mobbin: [
