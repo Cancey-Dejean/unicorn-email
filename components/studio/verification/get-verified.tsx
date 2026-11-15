@@ -204,7 +204,8 @@ function Steps({ publisherId }: { publisherId: Id<'publishers'> }) {
 		{
 			n: 2,
 			title: 'Prove it’s yours',
-			done: request?.foundBy === 'meta' ? 'Meta tag found' : 'Record found',
+			// A publisher an admin verified directly has no proof to describe.
+			done: request?.foundBy === 'meta' ? 'Meta tag found' : request?.foundBy ? 'Record found' : '',
 			body:
 				request && domain ? (
 					<div className="grid gap-4">
