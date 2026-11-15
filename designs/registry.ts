@@ -1580,6 +1580,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'Your standing',
+				chosen: true,
 				summary:
 					'A Standing page in the studio: whether you can publish, every action admins have taken, and appeals in their own tab. A row opens in place with the reason and the appeal.',
 				mobbin: [

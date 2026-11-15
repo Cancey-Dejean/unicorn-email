@@ -540,4 +540,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [Contra — notifications](https://mobbin.com/screens/ea5ec766-95eb-44d1-82f6-540764e47b74) — decisions about your work arriving as notifications, unread marked
      - Mobbin: [Hashnode — notifications](https://mobbin.com/screens/751b5d77-fd9b-4e62-8145-9c14932a17eb) — one plain list of notices, a sentence each and when
      - Mobbin: [Hashnode — report form](https://mobbin.com/screens/29c5d0e4-816c-44ae-b0fd-790482eb2bf2) — a calm form page: a message box, Submit, and how long a reply takes
-- **Pick:** Waiting for the owner.
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-15.
+- **What this settles:**
+  - **Standing is its own studio page** (`/studio/standing`), in the studio's links. It says whether the publisher can publish now, and why not when suspended.
+  - **Actions taken** lists every decision admins made about the publisher: takedowns and suspensions, each with its reason (never the admin's note), when, and what it means. A row opens in place.
+  - **Appeals** is its own tab. Each decision can be appealed once, with a message of up to 1,000 characters; the row then shows where it stands: waiting, upheld with the admin's reply, or reversed.
+  - **The admin decides in the moderation queue,** where an appeal is a fifth kind of item, with the decision, its private note, the appeal and, for a takedown, the promotion. An admin other than the one who decided upholds it with a reply, or reverses it (restore, or reinstate). Both are in the audit log.
