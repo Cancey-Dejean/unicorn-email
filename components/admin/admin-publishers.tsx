@@ -3,7 +3,7 @@
 // The admin's home, from the chosen design (09, option 2, "One publisher at a time"):
 // publishers down the left, waiting ones first; the chosen one beside it with its one action,
 // what it publishes and its history. Below md the list and the publisher take turns.
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { ArrowLeftIcon, StoreIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -20,6 +20,7 @@ import { AdminBadge, adminStatusInfo } from './admin-badge';
 import { PromotionAction, PromotionSheet } from './admin-promotion';
 import { AuditLines } from './audit-lines';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
+import { useReverifiedMutation } from '@/components/admin/use-reverified-mutation';
 
 const noPublishers = {
 	icon: StoreIcon,
@@ -233,10 +234,10 @@ type Publisher = NonNullable<FunctionReturnType<typeof api.admin.publisher>>;
  * also be declined, which asks for a reason too.
  */
 function PublisherAction({ publisher }: { publisher: Publisher }) {
-	const approve = useMutation(api.admin.approve);
-	const decline = useMutation(api.admin.decline);
-	const suspend = useMutation(api.admin.suspend);
-	const reinstate = useMutation(api.admin.reinstate);
+	const approve = useReverifiedMutation(api.admin.approve);
+	const decline = useReverifiedMutation(api.admin.decline);
+	const suspend = useReverifiedMutation(api.admin.suspend);
+	const reinstate = useReverifiedMutation(api.admin.reinstate);
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 	const [confirmation, setConfirmation] = useState<Confirmation | null>(null);

@@ -3,7 +3,7 @@
 // A promotion in the admin, from the chosen design (09): its one action, Take down or Restore,
 // and the side sheet that shows it through PromotionFrame, exactly as subscribers see it, so a
 // takedown is decided on the real thing.
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { useState } from 'react';
 import { PromotionFrame } from '@/components/promotion-frame';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
@@ -22,6 +22,7 @@ import { formatReports } from '@/lib/admin';
 import { formatReceived } from '@/lib/inbox';
 import { AdminBadge } from './admin-badge';
 import { ReasonDialog, type Confirmation } from './reason-dialog';
+import { useReverifiedMutation } from '@/components/admin/use-reverified-mutation';
 
 /** What taking down does, spelled out in the confirmation. */
 export const takeDownConsequences = [
@@ -41,8 +42,8 @@ export function PromotionAction({
 	promotion: { _id: Id<'promotions'>; title: string; status: Doc<'promotions'>['status'] };
 	publisher: string;
 }) {
-	const takeDown = useMutation(api.admin.takeDown);
-	const restore = useMutation(api.admin.restore);
+	const takeDown = useReverifiedMutation(api.admin.takeDown);
+	const restore = useReverifiedMutation(api.admin.restore);
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 	const [confirmation, setConfirmation] = useState<Confirmation | null>(null);

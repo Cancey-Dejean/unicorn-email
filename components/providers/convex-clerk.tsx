@@ -16,8 +16,10 @@ if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL);
 
 /**
- * Feeds Clerk session tokens (JWT template `convex`) to the Convex client. Must render inside
- * `<ClerkProvider>`: it reads Clerk's context.
+ * Feeds Clerk tokens to the Convex client: the session token, issued for Convex
+ * (`aud: "convex"`, see ADR-001), which gives the server the session ID for reverification
+ * (issue 65); otherwise the `convex` JWT template. Must render inside `<ClerkProvider>`: it reads
+ * Clerk's context.
  */
 export function ConvexClerk({ children }: { children: React.ReactNode }) {
 	return (

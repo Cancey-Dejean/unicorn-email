@@ -43,3 +43,13 @@ Clerk establishes identity; Convex holds data and permissions. Convex has to kno
 A wrong `CLERK_JWT_ISSUER_DOMAIN` is the failure to expect: sign-in works, but the page showed "No token" because Convex rejects a token from an issuer it does not trust. The right value is the Clerk Frontend API URL, which is also encoded in the publishable key.
 
 `convex/whoami.ts` and `app/spike/auth/` existed only for this check and were removed with issue 33 (they are in git history). The same handshake now shows up in the app: after sign-in, `/` redirects to your area and `/inbox` renders; with a wrong issuer, `users.access` rejects the server's token and the page errors.
+
+## Amendment, 15 November 2026: reverification for privileged admin actions (issue 65)
+
+Privileged admin actions (approve, decline, suspend, reinstate, take down, restore, verify, remove verification, decline verification) need the admin to have confirmed it's them in the current Clerk session within the last 10 minutes (`requireRecentSuperAdmin` in `convex/lib/auth.ts`).
+
+- **Clerk:** each instance's session token is customized (Configure → Sessions → Customize session token) with `{"aud": "convex", "name": "{{user.full_name}}", "email": "{{user.primary_email_address}}", "picture": "{{user.image_url}}"}`. With `aud: "convex"`, `ConvexProviderWithClerk` sends the session token itself rather than the `convex` template, which gives Convex the session ID (`sid`). The template stays, for server-side calls (`lib/access.ts`).
+- **Why not `fva` directly:** the session token carries `fva` (minutes since each factor was verified), but Convex drops array claims, so `ctx.auth` never shows it. Scalar claims like `sid` come through.
+- **The check:** `admin.reverify`, a Convex action, asks Clerk's Backend API for a fresh token for the caller's session (`POST /v1/sessions/{sid}/tokens`), checks it's the caller's, reads its `fva` and records when the admin last verified (`adminReverifications`). Privileged mutations need such a record for the caller's session from the last 10 minutes. It needs `CLERK_SECRET_KEY` on the Convex deployment.
+- **Browser:** `useReverifiedMutation` (`components/admin/use-reverified-mutation.ts`) answers `REVERIFY` by calling `admin.reverify`; when Clerk says it's been too long, Clerk's `useReverification` prompt opens, and the action runs again once it's done.
+- **Order matters:** customize the session token and set `CLERK_SECRET_KEY` on Convex before deploying code that checks it. Without them, every privileged action asks again and again.

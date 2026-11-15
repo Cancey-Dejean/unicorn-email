@@ -60,8 +60,24 @@ async function seed() {
 		});
 		return { admin, owner, subscriber, alderOak };
 	});
+	// Everyone confirmed it's them just now (issue 65); only SuperAdmins' confirmations count.
+	await t.run(async (ctx) => {
+		for (const user of await ctx.db.query('users').collect()) {
+			await ctx.db.insert('adminReverifications', {
+				userId: user._id,
+				sid: `sess_${user.clerkId}`,
+				verifiedAt: Date.now()
+			});
+		}
+	});
 	const as = (clerkId: string) =>
-		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
+		t.withIdentity({
+			issuer: 'clerk',
+			subject: clerkId,
+			tokenIdentifier: `clerk|${clerkId}`,
+			// Clerk's session ID, which reverification is recorded against (issue 65).
+			sid: `sess_${clerkId}`
+		});
 	return { t, ...ids, asAdmin: as('admin'), asOwner: as('owner') };
 }
 
