@@ -467,9 +467,10 @@ const sidebarMenuButtonVariants = cva(
 					'bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]'
 			},
 			size: {
-				// Collapsed to icons, a default button fills the rail's width with a larger icon centred.
+				// Collapsed to icons, a default button fills the rail's width with a larger icon centred; its
+				// label stays for screen readers, so the link keeps its name.
 				default:
-					'h-8 text-sm group-data-[collapsible=icon]:h-9! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:[&_svg]:size-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>:not(:first-child)]:hidden',
+					'h-8 text-sm group-data-[collapsible=icon]:h-9! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:[&_svg]:size-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:[&>:not(:first-child)]:sr-only',
 				sm: 'h-7 text-xs group-data-[collapsible=icon]:size-8!',
 				lg: 'h-12 text-sm group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0!'
 			}
