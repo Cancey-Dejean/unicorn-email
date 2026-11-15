@@ -522,3 +522,28 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **A user's page** shows when they joined and were last seen, follows and reports made as counts, the publishers they belong to, and their history in the audit log. An Admin badge sits by an admin's name.
   - **It's read only.** Which brands someone follows and what they reported stay private; only the counts show, and the page says so.
   - **The audit log** opens in a sheet from Audit log at the top right, with filters and Export.
+
+### 18 — Notices and appeals
+
+- **Date:** 2026-11-15
+- **Issue:** #66. All three options share a mock takedown and suspension, the appeal form and where an appeal stands (`designs/18-appeals/parts/`). A publisher sees the decision with its reason (never the admin's note) and can appeal it once, with a message. An admin who didn't make the decision upholds it with a reply the publisher sees, or reverses it, from the moderation queue (design 15), with the promotion beside the appeal for a takedown. Controls at the bottom right switch the notice, where the appeal stands, and whose view.
+- **Options:**
+  1. [`designs/18-appeals/option-1.tsx`](../../designs/18-appeals/option-1.tsx) — On the thing itself: a banner over the studio, and the taken-down promotion's row, open one dialog with the reason, what it means and Appeal; the appeal's progress shows in the same dialog.
+     - Mobbin: [TikTok — restricted video](https://mobbin.com/screens/50fc627d-79ca-4b2b-810a-9b5cc9423a91) — a banner over the studio opening a dialog with the item, the reason, and Appeal
+     - Mobbin: [TikTok — appeal received](https://mobbin.com/screens/52ceb8ef-8046-4211-8e94-a33cd1aed69b) — the same dialog turning into "Appeal received", the reason kept beside it
+     - Mobbin: [Stripe — account status](https://mobbin.com/screens/b24bf79e-1acc-4d99-9f38-b81aa68daaf8) — what happened and what to do now, said plainly, with the review's progress
+  2. [`designs/18-appeals/option-2.tsx`](../../designs/18-appeals/option-2.tsx) — Your standing: a Standing page in the studio, with whether you can publish, every action admins have taken, and appeals in their own tab; a row opens in place with the reason and the appeal.
+     - Mobbin: [Upwork — account health](https://mobbin.com/screens/4a11dba0-b37b-4a99-91bf-a00f5d7bb103) — platform access and standing side by side, above an enforcement history with violations and appeals as two tabs
+     - Mobbin: [Threads — account status](https://mobbin.com/screens/ed92efa2-20ab-4826-92ec-098e576584e0) — "Actions we've taken" as plain rows in the account's own settings
+     - Mobbin: [Stripe — account status](https://mobbin.com/screens/b24bf79e-1acc-4d99-9f38-b81aa68daaf8) — what happened and what to do now, with the review's steps beside it
+  3. [`designs/18-appeals/option-3.tsx`](../../designs/18-appeals/option-3.tsx) — Notices: a bell in the studio's header collects notices from Unicorn Email; each opens as a page with the reason, a timeline of what happened since, and the appeal.
+     - Mobbin: [Contra — notifications](https://mobbin.com/screens/ea5ec766-95eb-44d1-82f6-540764e47b74) — decisions about your work arriving as notifications, unread marked
+     - Mobbin: [Hashnode — notifications](https://mobbin.com/screens/751b5d77-fd9b-4e62-8145-9c14932a17eb) — one plain list of notices, a sentence each and when
+     - Mobbin: [Hashnode — report form](https://mobbin.com/screens/29c5d0e4-816c-44ae-b0fd-790482eb2bf2) — a calm form page: a message box, Submit, and how long a reply takes
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-15.
+- **What this settles:**
+  - **Standing is its own studio page** (`/studio/standing`), in the studio's links. It says whether the publisher can publish now, and why not when suspended.
+  - **Actions taken** lists every decision admins made about the publisher: takedowns and suspensions, each with its reason (never the admin's note), when, and what it means. A row opens in place.
+  - **Appeals** is its own tab. Each decision can be appealed once, with a message of up to 1,000 characters; the row then shows where it stands: waiting, upheld with the admin's reply, or reversed.
+  - **The admin decides in the moderation queue,** where an appeal is a fifth kind of item, with the decision, its private note, the appeal and, for a takedown, the promotion. An admin other than the one who decided upholds it with a reply, or reverses it (restore, or reinstate). Both are in the audit log.

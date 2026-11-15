@@ -57,6 +57,9 @@ import AskedWhereYouWork from './16-publisher-verification/option-3';
 import TwoTables from './17-admin-users/option-1';
 import BesideEachOther from './17-admin-users/option-2';
 import SearchFirst from './17-admin-users/option-3';
+import OnTheThing from './18-appeals/option-1';
+import YourStanding from './18-appeals/option-2';
+import Notices from './18-appeals/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
@@ -119,5 +122,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'16-publisher-verification/option-3': AskedWhereYouWork,
 	'17-admin-users/option-1': TwoTables,
 	'17-admin-users/option-2': BesideEachOther,
-	'17-admin-users/option-3': SearchFirst
+	'17-admin-users/option-3': SearchFirst,
+	'18-appeals/option-1': OnTheThing,
+	'18-appeals/option-2': YourStanding,
+	'18-appeals/option-3': Notices
 };
