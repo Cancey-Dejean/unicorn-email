@@ -67,9 +67,16 @@ test('the audit log is read-only, shows who did what, and redacts the note', asy
 	await expect(suspended).toContainText('Other · Audit check, write to [redacted]');
 	await expect(suspended.locator('time')).toBeVisible();
 	await expect(log).not.toContainText('e2e@example.com');
-	// Nothing in it can be changed: its only controls close it or load more.
-	const controls = await log.getByRole('button').allTextContents();
-	expect(controls.every((name) => /^(Close|Load more)?$/.test(name.trim()))).toBe(true);
+	// Nothing in it can be changed: besides the filters (issue 65), its only controls close it,
+	// load more or export what it shows.
+	const controls = await log.locator('button:not([aria-pressed])').allTextContents();
+	expect(controls.every((name) => /^(Close|Load more|Export CSV)?$/.test(name.trim()))).toBe(true);
+
+	// The filters narrow it: a suspend is a Publishers action, not a Sends one.
+	await log.getByRole('button', { name: 'Publishers', exact: true }).click();
+	await expect(line(`Morgan Reyes reinstated ${shop}`)).toBeVisible();
+	await log.getByRole('button', { name: 'Sends', exact: true }).click();
+	await expect(log.getByRole('listitem').filter({ hasText: shop })).toHaveCount(0);
 });
 
 test('suspending asks for a reason and is logged; reinstating puts it back', async ({ page }) => {
