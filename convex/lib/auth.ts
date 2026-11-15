@@ -2,7 +2,7 @@ import type { UserIdentity } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { reverificationLevel, reverifyAfterMinutes, verifiedRecently } from './reverification';
+import { reverificationLevel, reverifyAfterMinutes } from './reverification';
 
 // Every public query and mutation calls one of these before touching data (PLAN.md,
 // "Authorization rules"). Identity comes from the Clerk token Convex has validated; roles and
@@ -25,7 +25,7 @@ export class AuthError extends ConvexError<{ code: AuthErrorCode }> {
  * none. Only for code that runs before the caller has a `users` row (`users.ensureUser`);
  * everything else uses `requireUser`.
  */
-export async function requireIdentity(ctx: Ctx): Promise<UserIdentity> {
+export async function requireIdentity(ctx: Pick<Ctx, 'auth'>): Promise<UserIdentity> {
 	const identity = await ctx.auth.getUserIdentity();
 	if (identity === null) throw new AuthError('UNAUTHENTICATED');
 	return identity;
@@ -83,15 +83,26 @@ export async function requireSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 }
 
 /**
- * The caller, when they are a SuperAdmin who verified it's them within the last few minutes
- * (issue 65). For actions that change who can publish or what reaches readers. Throws `FORBIDDEN`
- * for anyone else, and `REVERIFY` when the verification is too old, which the browser answers
- * with Clerk's "confirm it's you" prompt before trying again.
+ * The caller, when they are a SuperAdmin who confirmed it's them in this session within the last
+ * few minutes (issue 65): for actions that change who can publish or what reaches readers.
+ * Throws `FORBIDDEN` for anyone else, and `REVERIFY` when there is no recent confirmation, which
+ * the browser answers with `admin.reverify`, and Clerk's prompt if that finds none either.
  */
 export async function requireRecentSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 	const user = await requireSuperAdmin(ctx);
-	const identity = await requireIdentity(ctx);
-	if (!verifiedRecently(identity.fva)) {
+	const { sid } = await requireIdentity(ctx);
+	const receipt =
+		typeof sid === 'string'
+			? await ctx.db
+					.query('adminReverifications')
+					.withIndex('by_sid', (q) => q.eq('sid', sid))
+					.unique()
+			: null;
+	if (
+		receipt === null ||
+		receipt.userId !== user._id ||
+		Date.now() - receipt.verifiedAt > reverifyAfterMinutes * 60_000
+	) {
 		throw new ConvexError({
 			code: 'REVERIFY',
 			level: reverificationLevel,

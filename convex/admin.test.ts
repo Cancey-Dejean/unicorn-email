@@ -1,6 +1,6 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
-import { describe, expect, test } from 'vite-plus/test';
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
@@ -52,13 +52,23 @@ async function seed() {
 		});
 		return { alderOak, birchLane };
 	});
+	// Everyone confirmed it's them just now (issue 65); only SuperAdmins' confirmations count.
+	await t.run(async (ctx) => {
+		for (const user of await ctx.db.query('users').collect()) {
+			await ctx.db.insert('adminReverifications', {
+				userId: user._id,
+				sid: `sess_${user.clerkId}`,
+				verifiedAt: Date.now()
+			});
+		}
+	});
 	const as = (clerkId: string) =>
 		t.withIdentity({
 			issuer: 'clerk',
 			subject: clerkId,
 			tokenIdentifier: `clerk|${clerkId}`,
-			// Signed in just now, as Clerk's session token says (issue 65).
-			fva: [0, -1]
+			// Clerk's session ID, which reverification is recorded against (issue 65).
+			sid: `sess_${clerkId}`
 		});
 	return { t, as, admin: as('admin'), ...ids };
 }
@@ -74,53 +84,113 @@ async function errorCode(promise: Promise<unknown>) {
 }
 
 describe('reverification (issue 65)', () => {
-	const withFva = (t: Awaited<ReturnType<typeof seed>>['t'], fva?: number[] | string) =>
+	const session = (t: Awaited<ReturnType<typeof seed>>['t'], sid?: string) =>
 		t.withIdentity({
 			issuer: 'clerk',
 			subject: 'admin',
 			tokenIdentifier: 'clerk|admin',
-			...(fva === undefined ? {} : { fva })
+			...(sid === undefined ? {} : { sid })
 		});
+	const reverifyError = {
+		code: 'REVERIFY',
+		level: 'first_factor',
+		afterMinutes: 10
+	};
+	const errorData = async (promise: Promise<unknown>) =>
+		(
+			(await promise.then(
+				() => null,
+				(e: unknown) => e
+			)) as ConvexError<typeof reverifyError>
+		).data;
 
-	test('privileged actions need a verification within the last 10 minutes', async () => {
-		const { t, alderOak } = await seed();
-		for (const fva of [[11, -1], [45, 30], undefined, 'soon']) {
-			const error = await withFva(t, fva)
-				.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' })
-				.then(
-					() => null,
-					(e: unknown) => e
-				);
-			expect(error).toBeInstanceOf(ConvexError);
-			expect(
-				(error as ConvexError<{ code: string; level: string; afterMinutes: number }>).data
-			).toEqual({
-				code: 'REVERIFY',
-				level: 'first_factor',
-				afterMinutes: 10
-			});
-		}
-		// A second factor verified recently counts too.
-		await withFva(t, [60, 3]).mutation(api.admin.suspend, {
-			publisherId: alderOak,
-			reason: 'Impersonation'
-		});
-		await withFva(t, [10, -1]).mutation(api.admin.reinstate, { publisherId: alderOak });
+	/** Clerk's Backend API, issuing the session a token with `claims`. */
+	function stubClerk(claims: Record<string, unknown> | null) {
+		const encode = (value: unknown) =>
+			btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+			claims === null
+				? new Response('{}', { status: 404 })
+				: Response.json({ jwt: `${encode({ alg: 'RS256' })}.${encode(claims)}.signature` })
+		);
+		vi.stubGlobal('fetch', fetch);
+		vi.stubEnv('CLERK_SECRET_KEY', 'sk_test_example');
+		return fetch;
+	}
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
 	});
 
-	test('reading and routine moderation don’t ask again', async () => {
+	test('privileged actions need a recent confirmation for the caller’s own session', async () => {
+		const { t, alderOak } = await seed();
+		const suspend = (sid?: string) =>
+			session(t, sid).mutation(api.admin.suspend, {
+				publisherId: alderOak,
+				reason: 'Other',
+				note: 'x'
+			});
+		// No session ID, another session, and a confirmation too old are all refused.
+		expect(await errorData(suspend())).toEqual(reverifyError);
+		expect(await errorData(suspend('sess_elsewhere'))).toEqual(reverifyError);
+		await t.run(async (ctx) => {
+			const receipt = (await ctx.db
+				.query('adminReverifications')
+				.withIndex('by_sid', (q) => q.eq('sid', 'sess_admin'))
+				.unique())!;
+			await ctx.db.patch(receipt._id, { verifiedAt: Date.now() - 11 * 60_000 });
+		});
+		expect(await errorData(suspend('sess_admin'))).toEqual(reverifyError);
+
+		// Clerk says the admin verified 3 minutes ago: recorded, and the action goes through.
+		const fetch = stubClerk({ sub: 'admin', fva: [3, -1] });
+		expect(await session(t, 'sess_admin').action(api.admin.reverify, {})).toEqual({
+			verified: true
+		});
+		expect(fetch.mock.calls[0][0]).toBe('https://api.clerk.com/v1/sessions/sess_admin/tokens');
+		expect(fetch.mock.calls[0][1]?.headers).toMatchObject({
+			authorization: 'Bearer sk_test_example'
+		});
+		await suspend('sess_admin');
+	});
+
+	test('Clerk saying it’s been too long, or another person’s session, records nothing', async () => {
 		const { t } = await seed();
-		const stale = withFva(t, [600, -1]);
+		for (const claims of [
+			{ sub: 'admin', fva: [11, -1] },
+			{ sub: 'admin', fva: [-1, -1] },
+			{ sub: 'admin' },
+			{ sub: 'someone-else', fva: [0, -1] },
+			null
+		]) {
+			stubClerk(claims);
+			expect(await session(t, 'sess_new').action(api.admin.reverify, {})).toEqual({
+				verified: false
+			});
+		}
+		const receipts = await t.run((ctx) =>
+			ctx.db
+				.query('adminReverifications')
+				.withIndex('by_sid', (q) => q.eq('sid', 'sess_new'))
+				.collect()
+		);
+		expect(receipts).toEqual([]);
+	});
+
+	test('a second factor verified recently counts too; only SuperAdmins get a receipt', async () => {
+		const { t, as } = await seed();
+		stubClerk({ sub: 'admin', fva: [90, 2] });
+		expect(await session(t, 'sess_new').action(api.admin.reverify, {})).toEqual({ verified: true });
+		stubClerk({ sub: 'designer', fva: [0, -1] });
+		expect(await errorCode(as('designer').action(api.admin.reverify, {}))).toBe('FORBIDDEN');
+	});
+
+	test('reading and routine moderation don’t ask', async () => {
+		const { t } = await seed();
+		const stale = session(t, 'sess_none');
 		await stale.query(api.admin.publishers, {});
 		await stale.query(api.admin.queue, {});
 		await stale.query(api.admin.users, {});
-	});
-
-	test('someone who isn’t an admin is refused before anything else', async () => {
-		const { as, alderOak } = await seed();
-		expect(
-			await errorCode(as('designer').mutation(api.admin.verify, { publisherId: alderOak }))
-		).toBe('FORBIDDEN');
 	});
 });
 

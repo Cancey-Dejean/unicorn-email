@@ -3,7 +3,7 @@
 import { useAuth } from '@clerk/nextjs';
 import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { api } from '@/convex/_generated/api';
 
 if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
@@ -16,41 +16,17 @@ if (!process.env.NEXT_PUBLIC_CONVEX_URL) {
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL);
 
 /**
- * Tells Convex to fetch a new token now, rather than when the one it holds expires: after the
- * admin confirms it's them (issue 65), so Convex sees the fresh verification at once.
- */
-const RefreshConvexAuth = createContext<() => void>(() => {});
-export const useRefreshConvexAuth = () => useContext(RefreshConvexAuth);
-const Refreshes = createContext(0);
-
-/**
- * Clerk's auth with each refresh folded into `orgRole`: Convex fetches a new token whenever
- * `orgRole` changes. Nothing in this app reads `orgRole`.
- */
-function useAuthWithRefresh() {
-	const auth = useAuth();
-	const refreshes = useContext(Refreshes);
-	const orgRole = refreshes ? `${auth.orgRole ?? ''}#${refreshes}` : auth.orgRole;
-	return useMemo(() => ({ ...auth, orgRole }), [auth, orgRole]);
-}
-
-/**
- * Feeds Clerk tokens to the Convex client: the session token once it is issued for Convex
- * (`aud: "convex"`), which carries `fva` for reverification, otherwise the `convex` JWT template.
- * Must render inside `<ClerkProvider>`: it reads Clerk's context.
+ * Feeds Clerk tokens to the Convex client: the session token, issued for Convex
+ * (`aud: "convex"`, see ADR-001), which gives the server the session ID for reverification
+ * (issue 65); otherwise the `convex` JWT template. Must render inside `<ClerkProvider>`: it reads
+ * Clerk's context.
  */
 export function ConvexClerk({ children }: { children: React.ReactNode }) {
-	const [refreshes, setRefreshes] = useState(0);
-	const refresh = useCallback(() => setRefreshes((n) => n + 1), []);
 	return (
-		<RefreshConvexAuth value={refresh}>
-			<Refreshes value={refreshes}>
-				<ConvexProviderWithClerk client={convex} useAuth={useAuthWithRefresh}>
-					<EnsureUser />
-					{children}
-				</ConvexProviderWithClerk>
-			</Refreshes>
-		</RefreshConvexAuth>
+		<ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+			<EnsureUser />
+			{children}
+		</ConvexProviderWithClerk>
 	);
 }
 

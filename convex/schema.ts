@@ -191,6 +191,18 @@ export default defineSchema({
 		.index('by_publisher', ['publisherId'])
 		.index('by_status', ['status']),
 
+	/**
+	 * When a SuperAdmin last confirmed it's them in a Clerk session, as Clerk's Backend API reported
+	 * it (issue 65). Privileged admin actions need one from the last few minutes, for the caller's
+	 * own session. One row per session.
+	 */
+	adminReverifications: defineTable({
+		userId: v.id('users'),
+		/** Clerk's session ID, the session token's `sid`. */
+		sid: v.string(),
+		verifiedAt: v.number()
+	}).index('by_sid', ['sid']),
+
 	auditEvents: defineTable({
 		actorId: v.id('users'),
 		action: auditAction,

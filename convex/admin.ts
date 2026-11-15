@@ -3,6 +3,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
+	action,
 	internalMutation,
 	mutation,
 	query,
@@ -13,7 +14,9 @@ import { followerCount } from './campaigns';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
-import { requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
+import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
+import { sessionTokenClaims } from './lib/clerkSessions';
+import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
 import { redactNote } from './lib/redact';
 import { auditAction, promotionStatus, publisherStatus } from './schema';
 
@@ -160,6 +163,47 @@ export const auditExport = query({
 			),
 			more: events.length > maxAuditExport
 		};
+	}
+});
+
+/**
+ * Confirms the admin proved it's them recently in this session (issue 65), from Clerk's Backend
+ * API, and records it for the privileged actions to check. `verified` false means it's been too
+ * long: the browser shows Clerk's "confirm it's you" prompt, then calls this again.
+ */
+export const reverify = action({
+	args: {},
+	returns: v.object({ verified: v.boolean() }),
+	handler: async (ctx): Promise<{ verified: boolean }> => {
+		const identity = await requireIdentity(ctx);
+		const sid = identity.sid;
+		if (typeof sid !== 'string') return { verified: false };
+		const claims = await sessionTokenClaims(sid);
+		// The session must be the caller's own.
+		if (claims === null || claims.sub !== identity.subject) return { verified: false };
+		const minutes = minutesSinceVerified(claims.fva);
+		if (minutes === null || minutes > reverifyAfterMinutes) return { verified: false };
+		await ctx.runMutation(internal.admin.recordReverification, {
+			sid,
+			verifiedAt: Date.now() - minutes * 60_000
+		});
+		return { verified: true };
+	}
+});
+
+/** Records a confirmation for the caller's session. SuperAdmins only. */
+export const recordReverification = internalMutation({
+	args: { sid: v.string(), verifiedAt: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { sid, verifiedAt }) => {
+		const user = await requireSuperAdmin(ctx);
+		const existing = await ctx.db
+			.query('adminReverifications')
+			.withIndex('by_sid', (q) => q.eq('sid', sid))
+			.unique();
+		if (existing) await ctx.db.patch(existing._id, { userId: user._id, verifiedAt });
+		else await ctx.db.insert('adminReverifications', { userId: user._id, sid, verifiedAt });
+		return null;
 	}
 });
 

@@ -1,19 +1,16 @@
 'use client';
 
-// Privileged admin actions (issue 65) are refused with `REVERIFY` when the admin last proved it's
-// them more than a few minutes ago. This runs the mutation; on `REVERIFY` it shows Clerk's
-// "confirm it's you" prompt, then has Convex fetch a fresh token and tries again. Cancelling the
-// prompt rejects, like any failed action.
-import { useAuth, useReverification } from '@clerk/nextjs';
-import { useMutation } from 'convex/react';
+// Privileged admin actions (issue 65) are refused with `REVERIFY` when the admin hasn't confirmed
+// it's them in this session for a few minutes. This runs the mutation; on `REVERIFY` it asks the
+// server to check with Clerk (`admin.reverify`) and tries again. When Clerk says it's been too
+// long, Clerk's "confirm it's you" prompt opens, and the whole thing runs again once it's done.
+// Cancelling the prompt rejects, like any failed action.
+import { useReverification } from '@clerk/nextjs';
+import { useAction, useMutation } from 'convex/react';
 import type { FunctionReference } from 'convex/server';
 import { ConvexError } from 'convex/values';
-import { useRefreshConvexAuth } from '@/components/providers/convex-clerk';
-import {
-	reverificationLevel,
-	reverifyAfterMinutes,
-	verifiedRecently
-} from '@/convex/lib/reverification';
+import { api } from '@/convex/_generated/api';
+import { reverificationLevel, reverifyAfterMinutes } from '@/convex/lib/reverification';
 
 const isReverify = (error: unknown) =>
 	error instanceof ConvexError && (error.data as { code?: string } | null)?.code === 'REVERIFY';
@@ -29,41 +26,20 @@ const reverificationHint = {
 	}
 } as const;
 
-const fvaOf = (token: string | null) => {
-	try {
-		const payload = token?.split('.')[1];
-		return payload
-			? (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { fva?: unknown }).fva
-			: undefined;
-	} catch {
-		return undefined;
-	}
-};
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** How long to wait for Convex to pick up a fresh token before asking again. */
-const tokenWaits = 8;
-
 export function useReverifiedMutation<Mutation extends FunctionReference<'mutation'>>(
 	mutation: Mutation
 ) {
 	const run = useMutation(mutation);
-	const { getToken } = useAuth();
-	const refreshConvexAuth = useRefreshConvexAuth();
+	const reverify = useAction(api.admin.reverify);
 	const reverified = useReverification(async (args: Mutation['_args']) => {
-		for (let attempt = 0; ; attempt++) {
-			try {
-				return { done: (await run(args)) as Mutation['_returnType'] };
-			} catch (error) {
-				if (!isReverify(error)) throw error;
-				// Already confirmed with Clerk, but Convex still holds the older token: refresh it.
-				const fresh = verifiedRecently(fvaOf(await getToken({ skipCache: attempt === 0 })));
-				if (!fresh || attempt >= tokenWaits) return reverificationHint;
-				refreshConvexAuth();
-				await pause(250 * (attempt + 1));
-			}
+		try {
+			return { done: (await run(args)) as Mutation['_returnType'] };
+		} catch (error) {
+			if (!isReverify(error)) throw error;
 		}
+		const { verified } = await reverify({});
+		if (!verified) return reverificationHint;
+		return { done: (await run(args)) as Mutation['_returnType'] };
 	});
 	return async (args: Mutation['_args']): Promise<Mutation['_returnType']> =>
 		(await reverified(args)).done;

@@ -71,13 +71,23 @@ async function seed({ followers = 2 } = {}) {
 		});
 		return { alderOak, birchLane, subscribers, unfollowed };
 	});
+	// Everyone confirmed it's them just now (issue 65); only SuperAdmins' confirmations count.
+	await t.run(async (ctx) => {
+		for (const user of await ctx.db.query('users').collect()) {
+			await ctx.db.insert('adminReverifications', {
+				userId: user._id,
+				sid: `sess_${user.clerkId}`,
+				verifiedAt: Date.now()
+			});
+		}
+	});
 	const as = (clerkId: string) =>
 		t.withIdentity({
 			issuer: 'clerk',
 			subject: clerkId,
 			tokenIdentifier: `clerk|${clerkId}`,
-			// Signed in just now, as Clerk's session token says (issue 65).
-			fva: [0, -1]
+			// Clerk's session ID, which reverification is recorded against (issue 65).
+			sid: `sess_${clerkId}`
 		});
 	const designer = as('designer');
 
@@ -755,6 +765,11 @@ describe('suspended by an admin', () => {
 				clerkId: 'admin'
 			});
 			await ctx.db.insert('platformRoles', { userId, role: 'superadmin' });
+			await ctx.db.insert('adminReverifications', {
+				userId: userId,
+				sid: 'sess_admin',
+				verifiedAt: Date.now()
+			});
 		});
 		const admin = as('admin');
 		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' });
@@ -1048,6 +1063,11 @@ describe('visibility', () => {
 				clerkId: 'admin'
 			});
 			await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+			await ctx.db.insert('adminReverifications', {
+				userId: admin,
+				sid: 'sess_admin',
+				verifiedAt: Date.now()
+			});
 		});
 		const args = { promotionId, visibility: 'public' as const };
 
@@ -1108,6 +1128,11 @@ describe('held for review', () => {
 				clerkId: 'admin'
 			});
 			await ctx.db.insert('platformRoles', { userId: admin, role: 'superadmin' });
+			await ctx.db.insert('adminReverifications', {
+				userId: admin,
+				sid: 'sess_admin',
+				verifiedAt: Date.now()
+			});
 		});
 		return { ...fixture, admin: fixture.as('admin') };
 	}
@@ -1261,6 +1286,11 @@ describe('held for review', () => {
 					clerkId: 'admin'
 				});
 				await ctx.db.insert('platformRoles', { userId: user, role: 'superadmin' });
+				await ctx.db.insert('adminReverifications', {
+					userId: user,
+					sid: 'sess_admin',
+					verifiedAt: Date.now()
+				});
 			});
 			return { ...fixture, admin: fixture.as('admin') };
 		});
