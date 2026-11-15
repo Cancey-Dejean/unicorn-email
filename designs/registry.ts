@@ -1497,6 +1497,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'Beside each other',
+				chosen: true,
 				summary:
 					'The Publishers layout (design 09): users down the left, the chosen one beside them with their history. The audit log stays in a sheet, with toggles and Export.',
 				mobbin: [

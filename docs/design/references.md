@@ -509,4 +509,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [PlanetScale — add filter](https://mobbin.com/screens/d7448333-6400-49dd-b11f-e48e4e229200) — Add filter opening a small menu of what to filter by, one at a time
      - Mobbin: [Klaviyo — search and chips](https://mobbin.com/screens/1f44450b-8a6f-4d19-83e8-24addf2ca0e8) — a search box first, then filter chips, each clearable in place
      - Mobbin: [Customer.io — activity](https://mobbin.com/screens/decad923-b3e9-4e22-8166-7b20e6c22140) — each event as one sentence naming who did what, with the time at the end
-- **Pick:** Waiting for the owner.
+- **Pick:** Option 2, with a small gap between the users in the list.
+- **Reason:** Owner's choice on 2026-11-14.
+- **What this settles:**
+  - **Users is laid out like Publishers** (design 09): a list searched by name or email down the left, each row an avatar, name and email with a small gap between rows; the chosen user beside it.
+  - **A user's page** shows when they joined and were last seen, follows and reports made as counts, the publishers they belong to, and their history in the audit log. An Admin badge sits by an admin's name.
+  - **It's read only.** Which brands someone follows and what they reported stay private; only the counts show, and the page says so.
+  - **The audit log** opens in a sheet from Audit log at the top right, with filters and Export.

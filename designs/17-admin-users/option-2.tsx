@@ -85,7 +85,7 @@ export default function BesideEachOther() {
 						{found.length === 0 ? (
 							<p className="p-3 text-sm text-muted-foreground">No one matches “{query}”.</p>
 						) : (
-							<ul className="mt-1">
+							<ul className="mt-1 grid gap-1">
 								{found.map((user) => (
 									<li key={user.id}>
 										<button
