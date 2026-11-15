@@ -22,6 +22,7 @@ import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
 import type * as lib_assets from "../lib/assets.js";
+import type * as lib_auditGroups from "../lib/auditGroups.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_checks from "../lib/checks.js";
 import type * as lib_clerk from "../lib/clerk.js";
@@ -75,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   inbox: typeof inbox;
   "lib/adminReasons": typeof lib_adminReasons;
   "lib/assets": typeof lib_assets;
+  "lib/auditGroups": typeof lib_auditGroups;
   "lib/auth": typeof lib_auth;
   "lib/checks": typeof lib_checks;
   "lib/clerk": typeof lib_clerk;

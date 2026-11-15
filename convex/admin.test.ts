@@ -5,8 +5,9 @@ import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
 import { maxAdminNoteLength, maxReportNoteLength } from './lib/adminReasons';
+import { auditGroups } from './lib/auditGroups';
 import { publishRevision, storeArtifact } from './promotions';
-import schema from './schema';
+import schema, { auditAction } from './schema';
 import { modules } from './test.setup';
 
 /**
@@ -724,6 +725,63 @@ describe('audit log', () => {
 			['publisher.approved', 'Birch Lane']
 		]);
 		expect(second.isDone).toBe(true);
+	});
+
+	test('narrows to a group of actions and to those since a time (issue 65)', async () => {
+		const { t, admin, alderOak, birchLane } = await seed();
+		await admin.mutation(api.admin.approve, { publisherId: birchLane });
+		await admin.mutation(api.admin.verify, { publisherId: alderOak });
+		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' });
+		const all = { numItems: 10, cursor: null };
+
+		const verification = await admin.query(api.admin.auditLog, {
+			paginationOpts: all,
+			group: 'verification'
+		});
+		expect(verification.page.map((e) => e.action)).toEqual(['publisher.verified']);
+		const publishers = await admin.query(api.admin.auditLog, {
+			paginationOpts: all,
+			group: 'publishers'
+		});
+		expect(publishers.page.map((e) => e.action)).toEqual([
+			'publisher.suspended',
+			'publisher.approved'
+		]);
+
+		const times = await t.run(async (ctx) =>
+			(await ctx.db.query('auditEvents').collect()).map((e) => e._creationTime)
+		);
+		const recent = await admin.query(api.admin.auditLog, {
+			paginationOpts: all,
+			since: times[1]
+		});
+		expect(recent.page.map((e) => e.action)).toEqual(['publisher.suspended', 'publisher.verified']);
+	});
+
+	test('every action belongs to exactly one filter group', () => {
+		const grouped = Object.values(auditGroups).flat();
+		expect(new Set(grouped).size).toBe(grouped.length);
+		expect([...grouped].sort()).toEqual(auditAction.members.map((m) => m.value).sort());
+	});
+
+	test('Export gives the filtered lines, without more than it may', async () => {
+		const { as, admin, alderOak, birchLane } = await seed();
+		expect(await errorCode(as('designer').query(api.admin.auditExport, {}))).toBe('FORBIDDEN');
+		await admin.mutation(api.admin.approve, { publisherId: birchLane });
+		await admin.mutation(api.admin.suspend, {
+			publisherId: alderOak,
+			reason: 'Other',
+			note: 'Mail me at someone@example.com'
+		});
+		const all = await admin.query(api.admin.auditExport, {});
+		expect(all.more).toBe(false);
+		expect(all.lines.map((e) => [e.action, e.target])).toEqual([
+			['publisher.suspended', 'Alder & Oak'],
+			['publisher.approved', 'Birch Lane']
+		]);
+		expect(JSON.stringify(all)).not.toContain('someone@example.com');
+		const sends = await admin.query(api.admin.auditExport, { group: 'sends' });
+		expect(sends).toEqual({ lines: [], more: false });
 	});
 
 	test('a promotion action names the promotion by its published title', async () => {
