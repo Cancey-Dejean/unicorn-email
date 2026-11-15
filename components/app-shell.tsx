@@ -3,6 +3,7 @@ import {
 	InboxIcon,
 	LayoutDashboardIcon,
 	ShieldCheckIcon,
+	UserSearchIcon,
 	StoreIcon,
 	UsersIcon
 } from 'lucide-react';
@@ -97,6 +98,7 @@ function navFor(access: Access): NavItem[] {
 	if (access.superAdmin) {
 		navMain.push({ title: 'Admin', url: '/admin', icon: <StoreIcon /> });
 		navMain.push({ title: 'Moderation', url: '/moderation', icon: <ShieldCheckIcon /> });
+		navMain.push({ title: 'Users', url: '/users', icon: <UserSearchIcon /> });
 	}
 	return navMain;
 }

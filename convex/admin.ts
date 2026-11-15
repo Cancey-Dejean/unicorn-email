@@ -127,6 +127,125 @@ export const auditLog = query({
 	}
 });
 
+// User lookup (issue 65, design 17 option 2): find a user and read what they belong to and do.
+// Read only. Which brands someone follows and what they reported stay private: only counts.
+
+/** The most users a search returns; narrow it down to find others. */
+export const maxUserResults = 100;
+
+const userRow = v.object({
+	_id: v.id('users'),
+	name: v.string(),
+	email: v.optional(v.string()),
+	joinedAt: v.number(),
+	superAdmin: v.boolean()
+});
+
+async function superAdminIds(ctx: Ctx) {
+	return new Set(
+		(await ctx.db.query('platformRoles').collect())
+			.filter((r) => r.role === 'superadmin')
+			.map((r) => r.userId)
+	);
+}
+
+const toUserRow = (user: Doc<'users'>, admins: Set<Id<'users'>>): Infer<typeof userRow> => ({
+	_id: user._id,
+	name: user.name ?? user.email ?? 'No name',
+	email: user.email,
+	joinedAt: user._creationTime,
+	superAdmin: admins.has(user._id)
+});
+
+/**
+ * Users whose name or email contains `search`, by name; everyone when it's empty. Deleted
+ * accounts are left out. At most `maxUserResults`, with `more` when there were others.
+ */
+export const users = query({
+	args: { search: v.optional(v.string()) },
+	returns: v.object({ users: v.array(userRow), more: v.boolean() }),
+	handler: async (ctx, { search }) => {
+		await requireSuperAdmin(ctx);
+		const words = (search ?? '').trim().toLowerCase();
+		const admins = await superAdminIds(ctx);
+		const found = (await ctx.db.query('users').collect())
+			.filter((u) => u.deletedAt === undefined)
+			.filter(
+				(u) =>
+					!words ||
+					(u.name ?? '').toLowerCase().includes(words) ||
+					(u.email ?? '').toLowerCase().includes(words)
+			)
+			.map((u) => toUserRow(u, admins))
+			.sort((a, b) => a.name.localeCompare(b.name));
+		return { users: found.slice(0, maxUserResults), more: found.length > maxUserResults };
+	}
+});
+
+/**
+ * One user, read only: the publishers they belong to, how many brands they follow and how many
+ * reports they made (counts only), and what they did as an admin, newest first.
+ */
+export const user = query({
+	args: { userId: v.id('users') },
+	returns: v.union(
+		v.object({
+			...userRow.fields,
+			memberships: v.array(
+				v.object({
+					publisherId: v.id('publishers'),
+					name: v.string(),
+					role: v.union(v.literal('owner'), v.literal('designer'))
+				})
+			),
+			follows: v.number(),
+			reportsMade: v.number(),
+			history: v.array(auditLine)
+		}),
+		v.null()
+	),
+	handler: async (ctx, { userId }) => {
+		await requireSuperAdmin(ctx);
+		const found = await ctx.db.get(userId);
+		if (found === null || found.deletedAt !== undefined) return null;
+		const memberships = await ctx.db
+			.query('publisherMemberships')
+			.withIndex('by_user', (q) => q.eq('userId', userId))
+			.collect();
+		const follows = await ctx.db
+			.query('subscriptions')
+			.withIndex('by_subscriber_revoked', (q) =>
+				q.eq('subscriberId', userId).eq('revokedAt', undefined)
+			)
+			.collect();
+		const reports = await ctx.db
+			.query('promotionReports')
+			.withIndex('by_reporter', (q) => q.eq('reporterId', userId))
+			.collect();
+		const history = await ctx.db
+			.query('auditEvents')
+			.withIndex('by_actor', (q) => q.eq('actorId', userId))
+			.order('desc')
+			.take(50);
+		return {
+			...toUserRow(found, await superAdminIds(ctx)),
+			memberships: (
+				await Promise.all(
+					memberships.map(async (m) => {
+						const publisher = await ctx.db.get(m.publisherId);
+						return publisher && { publisherId: publisher._id, name: publisher.name, role: m.role };
+					})
+				)
+			)
+				.filter((m) => m !== null)
+				.sort((a, b) => a.name.localeCompare(b.name)),
+			follows: follows.length,
+			reportsMade: reports.length,
+			history: await Promise.all(history.map((event) => toAuditLine(ctx, event)))
+		};
+	}
+});
+
 /** How many subscribers have reported the promotion. */
 async function reportCount(ctx: Ctx, promotionId: Id<'promotions'>) {
 	const reports = await ctx.db
