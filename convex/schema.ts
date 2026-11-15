@@ -200,7 +200,10 @@ export default defineSchema({
 		promotionId: v.optional(v.id('promotions')),
 		reason: v.optional(v.string()),
 		note: v.optional(v.string())
-	}).index('by_publisher', ['publisherId']),
+	})
+		.index('by_publisher', ['publisherId'])
+		/** A user's own actions as an admin, for the user lookup (issue 65). */
+		.index('by_actor', ['actorId']),
 
 	/**
 	 * A subscriber's consent to receive a publisher's promotions. Each follow inserts a row and
