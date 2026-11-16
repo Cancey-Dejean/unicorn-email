@@ -2085,5 +2085,92 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '24-inbox-organization',
+		title: 'Inbox organization and power-user tools',
+		scope:
+			'Muting a publisher (new promotions skip the inbox for Archive; you keep following), labels, saved searches, bulk actions with labelling and muting, keyboard shortcuts for every action, and a command palette. Each option makes all of them clickable and runs the same shortcuts: J and K move, X selects, E archives, S favorites, U marks read, L labels, M mutes, / searches, ? lists them and ⌘K opens commands.',
+		persona: 'subscriber',
+		status: 'reviewed',
+		issue: 72,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Labels down the left',
+				summary:
+					'A column beside the list: the four folders, your labels with counts and a plus for a new one, then saved searches. Selecting adds Label and Mute to the bulk toolbar; a Shortcuts button opens the list of keys.',
+				mobbin: [
+					{
+						app: 'Cloaked',
+						url: 'https://mobbin.com/screens/be1d5c4b-2c3a-4173-b04d-5aa37f46609c',
+						taken:
+							'A second column with the mailboxes, then categories under their own heading with a plus to add one.'
+					},
+					{
+						app: 'Proton',
+						url: 'https://mobbin.com/screens/c4463e29-f21c-414f-9bc6-ff781741d52d',
+						taken:
+							'Label as from the bulk toolbar: a list with a filter field and a tick per label.'
+					},
+					{
+						app: 'Zendesk',
+						url: 'https://mobbin.com/screens/f679b815-490f-4349-a70b-36c23bb89a18',
+						taken: 'The shortcuts dialog in two columns, grouped by where they work, keys as chips.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Everything from ⌘K',
+				summary:
+					'The inbox looks as it does today. The search field becomes Search or run a command: search, save a search, go to a label or saved search, and label, mute or archive with each key beside it. A line at the foot teaches the keys; where you are shows as chips.',
+				mobbin: [
+					{
+						app: 'Superhuman Mail',
+						url: 'https://mobbin.com/screens/1f3fb485-0f95-4826-bca2-74fed2449f6f',
+						taken:
+							'One command box over the inbox listing actions such as Label, each with its key on the right.'
+					},
+					{
+						app: 'ClickUp',
+						url: 'https://mobbin.com/screens/137326d0-2a37-48a8-8d27-cf85dee3d85e',
+						taken:
+							'Search and commands in one box at the top of the page, with a hint along its foot.'
+					},
+					{
+						app: 'Notion Mail',
+						url: 'https://mobbin.com/screens/8aec2e56-7abe-4a9f-8117-b4e5392db612',
+						taken: 'What the list is showing as removable chips above it.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Views beside the folders',
+				chosen: true,
+				summary:
+					'Saved searches become views, tabs after the four folders. Label, Publisher and Unread filters narrow any folder, and Save as view keeps them. Every row ends in a menu with Label, Mute and the rest, each with its key; the shortcuts list can be searched.',
+				mobbin: [
+					{
+						app: 'Notion Mail',
+						url: 'https://mobbin.com/screens/56b847ba-3585-4b1e-9c84-3bb70cd9797d',
+						taken:
+							'Views kept alongside the inbox, with the filters that make each one as chips above the list.'
+					},
+					{
+						app: 'Pipedrive',
+						url: 'https://mobbin.com/screens/9f7f7509-c104-4490-9995-46071e539830',
+						taken:
+							'Labels and Filters as two menus above the list, and a small form to name a new one.'
+					},
+					{
+						app: 'Frame.io',
+						url: 'https://mobbin.com/screens/7bf0c9af-dd42-4511-a35e-15e097df461b',
+						taken: 'A shortcuts list with a search field at the top.'
+					}
+				]
+			}
+		]
 	}
 ];

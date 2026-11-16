@@ -80,6 +80,9 @@ import PickerWithSnippetsSheet from './22-template-gallery/chosen';
 import OneNotificationsPage from './23-notifications/option-1';
 import BellOnEachSubscription from './23-notifications/option-2';
 import AskedWhenYouFollow from './23-notifications/option-3';
+import LabelsDownTheLeft from './24-inbox-organization/option-1';
+import EverythingFromCommandK from './24-inbox-organization/option-2';
+import ViewsBesideTheFolders from './24-inbox-organization/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -159,5 +162,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'22-template-gallery/chosen': PickerWithSnippetsSheet,
 	'23-notifications/option-1': OneNotificationsPage,
 	'23-notifications/option-2': BellOnEachSubscription,
-	'23-notifications/option-3': AskedWhenYouFollow
+	'23-notifications/option-3': AskedWhenYouFollow,
+	'24-inbox-organization/option-1': LabelsDownTheLeft,
+	'24-inbox-organization/option-2': EverythingFromCommandK,
+	'24-inbox-organization/option-3': ViewsBesideTheFolders
 };
