@@ -50,6 +50,7 @@ import type * as lib_sanitize_urls from "../lib/sanitize/urls.js";
 import type * as lib_seedData from "../lib/seedData.js";
 import type * as lib_sha256 from "../lib/sha256.js";
 import type * as lib_tailwind_index from "../lib/tailwind/index.js";
+import type * as lib_team from "../lib/team.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as lib_verification from "../lib/verification.js";
 import type * as memberships from "../memberships.js";
@@ -59,6 +60,8 @@ import type * as seed from "../seed.js";
 import type * as studio from "../studio.js";
 import type * as subscriptions from "../subscriptions.js";
 import type * as tailwind from "../tailwind.js";
+import type * as team from "../team.js";
+import type * as teamEmails from "../teamEmails.js";
 import type * as templates from "../templates.js";
 import type * as users from "../users.js";
 import type * as verification from "../verification.js";
@@ -112,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   "lib/seedData": typeof lib_seedData;
   "lib/sha256": typeof lib_sha256;
   "lib/tailwind/index": typeof lib_tailwind_index;
+  "lib/team": typeof lib_team;
   "lib/templateLimits": typeof lib_templateLimits;
   "lib/verification": typeof lib_verification;
   memberships: typeof memberships;
@@ -121,6 +125,8 @@ declare const fullApi: ApiFromModules<{
   studio: typeof studio;
   subscriptions: typeof subscriptions;
   tailwind: typeof tailwind;
+  team: typeof team;
+  teamEmails: typeof teamEmails;
   templates: typeof templates;
   users: typeof users;
   verification: typeof verification;
@@ -152,4 +158,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
+};

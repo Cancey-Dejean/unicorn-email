@@ -29,6 +29,8 @@ export const rateLimits = {
 	apply: { limit: 5, window: hour },
 	/** New reports. Per subscriber. */
 	report: { limit: 20, window: hour },
+	/** Team invites emailed, first or again. Per publisher. */
+	teamInvite: { limit: 30, window: hour },
 	/** Looking for a verification record, which reaches out to DNS and the website. Per publisher. */
 	verificationCheck: { limit: 30, window: hour }
 } as const;

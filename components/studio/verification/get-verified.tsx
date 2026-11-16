@@ -2,7 +2,7 @@
 
 // Get verified (issue 65), from the chosen design (16, option 2, "Three steps"): your website,
 // prove it's yours, Unicorn Email reviews it. Each step says whether it's done, and only the
-// step you're on is open. Only an owner can ask; others see where it stands.
+// step you're on is open. Only an owner or admin can ask; others see where it stands.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
@@ -196,7 +196,7 @@ function Steps({ publisherId }: { publisherId: Id<'publishers'> }) {
 							Continue
 						</Button>
 					) : (
-						<p className="text-muted-foreground">Only an owner of {state.name} can ask.</p>
+						<p className="text-muted-foreground">Only an owner or admin of {state.name} can ask.</p>
 					)}
 				</form>
 			)

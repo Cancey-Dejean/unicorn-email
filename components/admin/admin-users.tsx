@@ -18,14 +18,13 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { initials } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { AuditLines } from './audit-lines';
+import { roleInfo } from '@/convex/lib/team';
 
 const noUsers = {
 	icon: UsersIcon,
 	title: 'No one yet',
 	description: 'People show up here once they sign up.'
 };
-
-const roleLabels = { owner: 'Owner', designer: 'Designer' } as const;
 
 const formatDay = (time: number) =>
 	new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -189,7 +188,7 @@ function UserDetail({ userId }: { userId: Id<'users'> }) {
 						{user.memberships.map((m) => (
 							<li key={m.publisherId} className="flex justify-between gap-3 p-3">
 								<span className="truncate">{m.name}</span>
-								<span className="text-muted-foreground">{roleLabels[m.role]}</span>
+								<span className="text-muted-foreground">{roleInfo[m.role].label}</span>
 							</li>
 						))}
 					</ul>

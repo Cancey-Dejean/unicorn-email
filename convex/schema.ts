@@ -15,7 +15,33 @@ export const publisherStatus = v.union(
  */
 export const featureFlagName = v.literal('contentOrigin');
 
-export const membershipRole = v.union(v.literal('owner'), v.literal('designer'));
+/** A member's role (issue 69). `publisher_admin` runs the team; see `managerRoles`. */
+export const membershipRole = v.union(
+	v.literal('owner'),
+	v.literal('publisher_admin'),
+	v.literal('designer')
+);
+
+/** The roles an invite can give: never owner. */
+export const invitableRole = v.union(v.literal('publisher_admin'), v.literal('designer'));
+
+/** Where an invite is (issue 69): `waiting` for the invitee, then one of the others. */
+export const inviteStatus = v.union(
+	v.literal('waiting'),
+	v.literal('accepted'),
+	v.literal('declined'),
+	v.literal('withdrawn')
+);
+
+/** What happened to a publisher's team, for its team log (issue 69). */
+export const teamAction = v.union(
+	v.literal('invited'),
+	v.literal('invite.withdrawn'),
+	v.literal('joined'),
+	v.literal('declined'),
+	v.literal('role.changed'),
+	v.literal('removed')
+);
 
 export const auditAction = v.union(
 	v.literal('publisher.approved'),
@@ -170,6 +196,46 @@ export default defineSchema({
 	})
 		.index('by_publisher_user', ['publisherId', 'userId'])
 		.index('by_user', ['userId']),
+
+	/**
+	 * An invitation to join a publisher's team (issue 69, design 21). Emailed to `email`, which the
+	 * person joining must be signed in with; `token` is in the link. Waiting until `expiresAt`,
+	 * which emailing it again renews.
+	 */
+	publisherInvites: defineTable({
+		publisherId: v.id('publishers'),
+		/** Lowercased. */
+		email: v.string(),
+		role: invitableRole,
+		token: v.string(),
+		invitedBy: v.id('users'),
+		status: inviteStatus,
+		/** When it was last emailed, first or again. */
+		emailedAt: v.number(),
+		expiresAt: v.number(),
+		/** Who accepted or declined it, and when, or withdrew it. */
+		decidedBy: v.optional(v.id('users')),
+		decidedAt: v.optional(v.number())
+	})
+		.index('by_token', ['token'])
+		.index('by_publisher_status', ['publisherId', 'status'])
+		.index('by_publisher_email', ['publisherId', 'email']),
+
+	/**
+	 * Append-only record of changes to a publisher's team (issue 69): invites, joins, role changes
+	 * and removals. Apart from `auditEvents`, which records SuperAdmins' decisions.
+	 */
+	teamEvents: defineTable({
+		publisherId: v.id('publishers'),
+		actorId: v.id('users'),
+		action: teamAction,
+		/** The member acted on, for joins, role changes and removals. */
+		userId: v.optional(v.id('users')),
+		/** The address invited, for invite actions. */
+		email: v.optional(v.string()),
+		role: v.optional(membershipRole),
+		previousRole: v.optional(membershipRole)
+	}).index('by_publisher', ['publisherId']),
 
 	/** A rate limit's state for one action and subject: see `convex/lib/rateLimits.ts`. */
 	rateLimits: defineTable({

@@ -9,14 +9,14 @@ import {
 	type MutationCtx,
 	type QueryCtx
 } from './_generated/server';
-import { requirePublisherMember } from './lib/auth';
+import { isManager, managerRoles, requirePublisherMember } from './lib/auth';
 import { maxPublisherWebsiteLength } from './lib/publisherApplication';
 import { spendRate } from './lib/rateLimits';
 import { isAllowedUrl } from './lib/sanitize/urls';
 import { domainOf, htmlHasToken, newToken, txtHasToken } from './lib/verification';
 import { verificationStatus } from './schema';
 
-// Publisher verification (issue 65, design 16 option 2, "Three steps"). A publisher's owner asks
+// Publisher verification (issue 65, design 16 option 2, "Three steps"). A publisher's owner or admin asks
 // to be verified for their website's domain and gets a code; they add it as a TXT record on the
 // domain or a meta tag on its home page, then Check looks for it. Once found, the request waits
 // in the moderation queue for an admin to verify or decline it (`admin.verify`,
@@ -50,7 +50,7 @@ export const mine = query({
 		/** The domain its website would verify, or null when it has none that can be. */
 		domain: v.union(v.string(), v.null()),
 		verifiedAt: v.optional(v.number()),
-		/** Only an owner can ask. */
+		/** Only an owner or admin can ask. */
 		canAsk: v.boolean(),
 		request: v.union(request, v.null())
 	}),
@@ -63,7 +63,7 @@ export const mine = query({
 			website: publisher.website,
 			domain: domainOf(publisher.website),
 			verifiedAt: publisher.verifiedAt,
-			canAsk: membership.role === 'owner' && publisher.status === 'approved',
+			canAsk: isManager(membership.role) && publisher.status === 'approved',
 			request: found && {
 				domain: found.domain,
 				token: found.token,
@@ -80,13 +80,13 @@ export const mine = query({
 /**
  * Ask to be verified, step 1. Gives the publisher a code for its website's domain; `website`
  * sets the website first, for a publisher that applied without one or has moved. Asking again
- * after a decline, or for another domain, starts over with a new code. Owners only.
+ * after a decline, or for another domain, starts over with a new code. Owners and admins only.
  */
 export const ask = mutation({
 	args: { publisherId: v.id('publishers'), website: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { publisherId, website }) => {
-		const { user } = await requirePublisherMember(ctx, publisherId, ['owner']);
+		const { user } = await requirePublisherMember(ctx, publisherId, managerRoles);
 		const publisher = (await ctx.db.get(publisherId))!;
 		if (publisher.status !== 'approved') throw new ConvexError({ code: 'WRONG_STATUS' });
 		if (publisher.verifiedAt !== undefined) return null;
@@ -157,7 +157,7 @@ export const startCheck = internalMutation({
 	args: { publisherId: v.id('publishers') },
 	returns: v.union(v.object({ domain: v.string(), token: v.string() }), v.null()),
 	handler: async (ctx, { publisherId }) => {
-		await requirePublisherMember(ctx, publisherId, ['owner']);
+		await requirePublisherMember(ctx, publisherId, managerRoles);
 		const found = await requestFor(ctx, publisherId);
 		if (found === null || found.status !== 'waiting') return null;
 		await spendRate(ctx, 'verificationCheck', publisherId);

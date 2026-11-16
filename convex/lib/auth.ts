@@ -71,6 +71,16 @@ export async function requirePublisherMember(
 	return { user, membership };
 }
 
+/**
+ * The roles that run a publisher's team (issue 69): they invite and remove people, change roles,
+ * get the publisher verified and appeal decisions. Designers make and publish promotions.
+ */
+export const managerRoles = ['owner', 'publisher_admin'] as const;
+
+/** Whether `role` is one of `managerRoles`. */
+export const isManager = (role: Doc<'publisherMemberships'>['role']) =>
+	(managerRoles as readonly string[]).includes(role);
+
 /** The caller, when they hold the SuperAdmin platform role. Throws `FORBIDDEN` otherwise. */
 export async function requireSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 	const user = await requireUser(ctx);

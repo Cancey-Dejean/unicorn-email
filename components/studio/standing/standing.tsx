@@ -3,7 +3,7 @@
 // Standing (issue 66), from the chosen design (18, option 2, "Your standing"): whether the
 // publisher can publish, every takedown and suspension admins decided about them with its
 // reason, and their appeals in a tab of their own. A decision still in force can be appealed
-// once, by an owner; the row then says where the appeal stands.
+// once, by an owner or admin; the row then says where the appeal stands.
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
@@ -283,7 +283,7 @@ function ActionRow({
 						canAppeal ? (
 							<AppealForm action={action} publisherId={publisherId} />
 						) : (
-							<p className="text-muted-foreground">Only an owner can appeal it.</p>
+							<p className="text-muted-foreground">Only an owner or admin can appeal it.</p>
 						)
 					) : null}
 				</div>

@@ -1,4 +1,4 @@
-import { publisherStatus } from './schema';
+import { membershipRole, publisherStatus } from './schema';
 import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { followerCount } from './campaigns';
@@ -37,7 +37,9 @@ export const publishers = query({
 			_id: v.id('publishers'),
 			name: v.string(),
 			slug: v.string(),
-			status: publisherStatus
+			status: publisherStatus,
+			/** The caller's role there (issue 69). */
+			role: membershipRole
 		})
 	),
 	handler: async (ctx) => {
@@ -57,7 +59,8 @@ export const publishers = query({
 						_id: publisher._id,
 						name: publisher.name,
 						slug: publisher.slug,
-						status: publisher.status
+						status: publisher.status,
+						role: m.role
 					}
 				);
 			})

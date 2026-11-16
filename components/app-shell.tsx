@@ -12,6 +12,7 @@ import { Suspense } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppUser } from '@/components/app-user';
 import type { NavItem } from '@/components/nav-main';
+import { PublisherSwitcher } from '@/components/studio/publisher-switcher';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { VisitorFooter } from '@/components/visitor-footer';
 import { type Access, accessFor, getAccess, landingPath } from '@/lib/access';
@@ -105,16 +106,19 @@ function navFor(access: Access): NavItem[] {
 
 function Shell({
 	navMain,
+	header,
 	footer,
 	children
 }: {
 	navMain: NavItem[];
+	/** In place of the Unicorn Email mark: the studio's publisher switcher. */
+	header?: React.ReactNode;
 	footer: React.ReactNode;
 	children: React.ReactNode;
 }) {
 	return (
 		<>
-			<AppSidebar variant="inset" navMain={navMain} footer={footer} />
+			<AppSidebar variant="inset" navMain={navMain} header={header} footer={footer} />
 			<SidebarInset className="min-h-0 min-w-0 overflow-hidden">{children}</SidebarInset>
 		</>
 	);
@@ -124,7 +128,11 @@ async function GuardedShell({ area, children }: { area: Area; children: React.Re
 	const access = await getAccess();
 	if (!allowed[area](access)) redirect(landingPath(access));
 	return (
-		<Shell navMain={navFor(access)} footer={<AppUser />}>
+		<Shell
+			navMain={navFor(access)}
+			header={area === 'studio' ? <PublisherSwitcher /> : undefined}
+			footer={<AppUser />}
+		>
 			{children}
 		</Shell>
 	);

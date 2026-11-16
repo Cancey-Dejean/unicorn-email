@@ -19,7 +19,7 @@ import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './l
 import { sessionTokenClaims } from './lib/clerkSessions';
 import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
 import { redactNote } from './lib/redact';
-import { auditAction, promotionStatus, publisherStatus } from './schema';
+import { auditAction, membershipRole, promotionStatus, publisherStatus } from './schema';
 
 // Light admin (issue 53): a SuperAdmin approves, suspends and reinstates publishers. Every
 // action is checked against the publisher's current status and writes an audit event with who,
@@ -374,7 +374,7 @@ export const user = query({
 				v.object({
 					publisherId: v.id('publishers'),
 					name: v.string(),
-					role: v.union(v.literal('owner'), v.literal('designer'))
+					role: membershipRole
 				})
 			),
 			follows: v.number(),
