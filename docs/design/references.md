@@ -591,4 +591,10 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [Chatbase — chat widget](https://mobbin.com/screens/d552c617-816a-42c2-a930-050e35338e7a) — settings on the left, the widget live on the right, the code with Copy below
      - Mobbin: [ElevenLabs — widget](https://mobbin.com/screens/3233daf0-a4c9-435e-b09a-81489a89cc94) — a few named variants as a segmented choice, rather than free styling
      - Mobbin: [Zendesk — web widget](https://mobbin.com/screens/038781ef-06f0-4264-bf53-d8da31d56379) — the preview framed as the customer's own page
-- **Pick:** Waiting for the owner.
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Each approved publisher has a follow link,** `/f/<slug>`, which opens a page whose only job is following: avatar, name, what they publish and how often, one button, and their recent public emails.
+  - **A new visitor** sees Sign up to follow, makes an account, and comes back to the page to confirm; **a reader** confirms at once. Following still asks for consent, as everywhere else. Someone who already follows sees that they do.
+  - **A Get followers card on the studio's dashboard** holds the link with Copy, a way to see the page, and the follow button's code.
+  - **The button is a plain link styled inline,** with no script on the publisher's site.

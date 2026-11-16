@@ -1744,6 +1744,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'A follow page',
+				chosen: true,
 				summary:
 					'The link opens a page whose only job is following: who the brand is, one button, recent emails. A Get followers card on the dashboard holds the link and the code.',
 				mobbin: [
