@@ -74,7 +74,10 @@ export const builtDesigns = [
 	'22-template-gallery/option-1',
 	'22-template-gallery/option-2',
 	'22-template-gallery/option-3',
-	'22-template-gallery/chosen'
+	'22-template-gallery/chosen',
+	'23-notifications/option-1',
+	'23-notifications/option-2',
+	'23-notifications/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

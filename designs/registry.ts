@@ -2002,5 +2002,88 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '23-notifications',
+		title: 'Notifications',
+		scope:
+			'Opt-in notices that a promotion arrived: an email digest (daily or weekly, from digest@unicornemail.com through Resend) and browser notifications, chosen per publisher you follow. Notices only, never the promotion. Everything starts off, and turning notifications off never unfollows. Each option switches between its settings, the digest email and the browser notification.',
+		persona: 'subscriber',
+		status: 'reviewed',
+		issue: 71,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One Notifications page',
+				summary:
+					'Notifications in the user menu: the digest and browser notifications as two switches, then every publisher you follow with a menu of which it uses.',
+				mobbin: [
+					{
+						app: 'Later',
+						url: 'https://mobbin.com/screens/8b195bbf-955e-4fdc-84a3-a6f9def55c95',
+						taken: 'Email and Push as two plain sections of switches on one settings page.'
+					},
+					{
+						app: 'Digg',
+						url: 'https://mobbin.com/screens/9d65130e-3cdc-4e42-92f0-892ed535606a',
+						taken:
+							'General switches first, then each community with its own None / In app / Push menu.'
+					},
+					{
+						app: 'Vanta',
+						url: 'https://mobbin.com/screens/a72333eb-ec02-4b30-9e23-bfc794ddfbce',
+						taken: 'A digest switch that, once on, offers how often to send it.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A bell on each subscription',
+				chosen: true,
+				summary:
+					'No new page: each row in Subscriptions gains a bell menu. Choosing a channel that’s off turns it on, with a short note before the browser asks. Notification settings above the list.',
+				mobbin: [
+					{
+						app: 'Campsite',
+						url: 'https://mobbin.com/screens/630d697e-38e2-4c5c-9608-68eb1ffb5c98',
+						taken: 'A bell beside Joined on each channel row, opening its notification choices.'
+					},
+					{
+						app: 'Slack',
+						url: 'https://mobbin.com/screens/2b4ce17d-4c08-4230-aea5-9266b7bc5493',
+						taken: 'Each choice in the menu with a line saying what it means.'
+					},
+					{
+						app: 'hilos',
+						url: 'https://mobbin.com/screens/8e09c2a5-98e3-444f-bcf2-f88ba533ca1f',
+						taken:
+							'Saying what notifications are for, and that the browser asks next, before it asks.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Asked when you follow',
+				summary:
+					'Following ends with one question: the digest and this browser as two unticked boxes, and Not now. Account gains a Notifications section with a table, a box per channel per publisher.',
+				mobbin: [
+					{
+						app: 'Eventbrite',
+						url: 'https://mobbin.com/screens/7ce4d5f5-4524-4050-914f-ff763e3340fa',
+						taken: 'Asking about alerts straight after following, over the page you followed from.'
+					},
+					{
+						app: 'AirOps',
+						url: 'https://mobbin.com/screens/a33cf381-5620-42a5-8533-afa05089d716',
+						taken: 'A table with one row per thing and one column of switches per channel.'
+					},
+					{
+						app: 'Intercom',
+						url: 'https://mobbin.com/screens/2f3ff7ad-6480-4b4f-8736-5a7b7547b4ec',
+						taken: 'Each channel named and explained once at the head of its column.'
+					}
+				]
+			}
+		]
 	}
 ];
