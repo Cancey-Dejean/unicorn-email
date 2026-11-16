@@ -126,7 +126,9 @@ export const following = query({
 			category: v.string(),
 			description: v.string(),
 			cadence: v.optional(v.string()),
-			followedAt: v.number()
+			followedAt: v.number(),
+			/** Muted (issue 72): new promotions go straight to Archive. */
+			muted: v.boolean()
 		})
 	),
 	handler: async (ctx) => {
@@ -151,7 +153,8 @@ export const following = query({
 						category: publisher.category,
 						description: publisher.description,
 						cadence: publisher.cadence,
-						followedAt: subscription.consentedAt
+						followedAt: subscription.consentedAt,
+						muted: subscription.muted === true
 					}
 				);
 			})

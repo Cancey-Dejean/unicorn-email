@@ -1,6 +1,6 @@
 import type { Id } from '@/convex/_generated/dataModel';
 
-// The inbox's view state lives in the URL: the folder, search text and publisher filter travel
+// The inbox's view state lives in the URL: the folder, search text and filters travel
 // from the list to both readers and back, so each screen restores what the other was showing.
 
 export const folders = [
@@ -18,7 +18,31 @@ export type InboxView = {
 	/** Search text, trimmed. Empty when not searching. */
 	q: string;
 	publisherId?: Id<'publishers'>;
+	/** Only promotions with this label of the subscriber's (issue 72). */
+	labelId?: Id<'labels'>;
+	/** Only unread ones, in any folder (issue 72). */
+	unread?: boolean;
 };
+
+/** Whether the view narrows its folder at all. */
+export const isFiltered = (view: InboxView) =>
+	Boolean(view.q || view.publisherId || view.labelId || view.unread);
+
+/** The view's folder and filters, as the inbox queries take them. */
+export const filtersOf = ({ folder, publisherId, labelId, unread }: InboxView) => ({
+	folder,
+	publisherId,
+	labelId,
+	unread: unread || undefined
+});
+
+/** Whether two views show the same thing, as a saved view's tab decides it is the one open. */
+export const sameView = (a: InboxView, b: InboxView) =>
+	a.folder === b.folder &&
+	a.q === b.q &&
+	a.publisherId === b.publisherId &&
+	a.labelId === b.labelId &&
+	Boolean(a.unread) === Boolean(b.unread);
 
 /** The view a URL's search params describe. Unknown values fall back to the plain Inbox. */
 export function viewFrom(params: URLSearchParams): InboxView {
@@ -26,16 +50,20 @@ export function viewFrom(params: URLSearchParams): InboxView {
 	return {
 		folder: isFolder(folder) ? folder : 'inbox',
 		q: params.get('q')?.trim() ?? '',
-		publisherId: (params.get('publisher') as Id<'publishers'> | null) ?? undefined
+		publisherId: (params.get('publisher') as Id<'publishers'> | null) ?? undefined,
+		labelId: (params.get('label') as Id<'labels'> | null) ?? undefined,
+		unread: params.get('unread') === '1' || undefined
 	};
 }
 
 /** The view as a query string, `?…` or empty, leaving out defaults. */
-export function viewQuery({ folder, q, publisherId }: InboxView): string {
+export function viewQuery({ folder, q, publisherId, labelId, unread }: InboxView): string {
 	const params = new URLSearchParams();
 	if (folder !== 'inbox') params.set('folder', folder);
 	if (q) params.set('q', q);
 	if (publisherId) params.set('publisher', publisherId);
+	if (labelId) params.set('label', labelId);
+	if (unread) params.set('unread', '1');
 	const query = params.toString();
 	return query ? `?${query}` : '';
 }

@@ -15,7 +15,14 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VerifiedMark } from '@/components/verified-mark';
 import { api } from '@/convex/_generated/api';
-import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
+import {
+	expandHref,
+	filtersOf,
+	formatReceived,
+	frameTitle,
+	inboxHref,
+	viewFrom
+} from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
 import { ReportDialog } from './report-dialog';
@@ -73,12 +80,9 @@ export function ImmersiveReader() {
 	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId, {
 		fullScreen: true
 	});
-	// Paging follows the folder and publisher filter; search results are ranked, not dated, so
+	// Paging follows the folder and filters; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
-	const place = useQuery(
-		api.inbox.neighbors,
-		view.q ? 'skip' : { deliveryId, folder: view.folder, publisherId: view.publisherId }
-	);
+	const place = useQuery(api.inbox.neighbors, view.q ? 'skip' : { deliveryId, ...filtersOf(view) });
 
 	if (reader === undefined) {
 		return (

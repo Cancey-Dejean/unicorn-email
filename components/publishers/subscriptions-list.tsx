@@ -3,9 +3,10 @@
 // Subscriptions from the chosen design (04, filter chips, toggle list, card grid): the publishers
 // the subscriber follows, and those they unfollowed whose promotions are still in the inbox, as
 // rows with an on / off switch. Both directions go through the consent dialog. Each followed row
-// has a bell (issue 71, design 23 option 2): what that publisher may notify them by.
+// has a bell (issue 71, design 23 option 2): what that publisher may notify them by. A muted
+// publisher (issue 72, muted from the inbox) says so, with Unmute beside it.
 import { useMutation, useQuery } from 'convex/react';
-import { UsersIcon } from 'lucide-react';
+import { UsersIcon, Volume2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { FollowDialog, unfollowNote, type Confirming } from '@/components/inbox/follow-dialog';
@@ -33,6 +34,7 @@ export function SubscriptionsList() {
 	const rows = useQuery(api.subscriptions.overview);
 	const [confirming, setConfirming] = useState<Confirming | null>(null);
 	const setMode = useMutation(api.notifications.setPublisherMode);
+	const setMuted = useMutation(api.subscriptions.setMuted);
 	const settings = useQuery(api.notifications.settings);
 	const browser = useBrowserPush();
 	const [asking, setAsking] = useState<{
@@ -84,7 +86,7 @@ export function SubscriptionsList() {
 					</div>
 				) : (
 					<ul className="mt-6 divide-y rounded-lg border">
-						{rows.map(({ publisher, following, lastReceivedAt, notify }) => {
+						{rows.map(({ publisher, following, lastReceivedAt, notify, muted }) => {
 							const choice: NotifyChoice = following ? (notify ?? 'off') : 'off';
 							return (
 								<li key={publisher._id} className="flex items-center gap-3 p-3">
@@ -97,12 +99,23 @@ export function SubscriptionsList() {
 												lastReceivedAt === undefined
 													? 'no promotions yet'
 													: `last promotion ${formatReceived(lastReceivedAt)}`,
-												choice === 'off' ? null : notifyInfo[choice].label.toLowerCase()
+												choice === 'off' ? null : notifyInfo[choice].label.toLowerCase(),
+												following && muted ? 'muted: new promotions go to Archive' : null
 											]
 												.filter(Boolean)
 												.join(' · ')}
 										</p>
 									</div>
+									{following && muted ? (
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => void setMuted({ publisherId: publisher._id, muted: false })}
+										>
+											<Volume2Icon />
+											Unmute<span className="sr-only"> {publisher.name}</span>
+										</Button>
+									) : null}
 									{following ? (
 										<NotifyMenu
 											name={publisher.name}

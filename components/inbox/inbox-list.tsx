@@ -2,34 +2,50 @@
 
 // The inbox from the chosen design (02, table with bulk actions): folder tabs with counts, a
 // full-width table with checkboxes and a bulk toolbar, and the promotion in a side sheet
-// (`/inbox/[deliveryId]`). Search sits in the header and the publisher filter beside the tabs,
-// as removable chips from the chosen search design (04). Folder, search and filter travel in the
-// URL; the list lives in the inbox layout, so opening and closing the sheet keeps its place.
+// (`/inbox/[deliveryId]`). Search sits in the header. Organization (issue 72, design 24 option 3):
+// saved views as tabs after the folders; Label, Publisher and Unread filters with Save as view;
+// labels on rows; a menu at the end of each row; Label and Mute in the bulk toolbar; a key for
+// every action, ? for the list and ⌘K for commands. Folder, search and filters travel in the URL;
+// the list lives in the inbox layout, so opening and closing the sheet keeps its place.
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import {
 	ArchiveIcon,
 	ArchiveRestoreIcon,
+	BookmarkIcon,
+	BookmarkXIcon,
 	ChevronDownIcon,
 	EyeOffIcon,
+	MailIcon,
 	MailOpenIcon,
+	MoreHorizontalIcon,
+	PlusIcon,
 	SearchIcon,
 	StarIcon,
+	TagIcon,
+	Volume2Icon,
+	VolumeXIcon,
 	XIcon
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { SiteHeader } from '@/components/site-header';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
 	Table,
@@ -40,14 +56,18 @@ import {
 	TableRow
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Toggle } from '@/components/ui/toggle';
 import { VerifiedMark } from '@/components/verified-mark';
 import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
 	expandHref,
+	filtersOf,
 	folders,
 	formatReceived,
 	inboxHref,
+	isFiltered,
 	isFolder,
 	paneHref,
 	viewFrom,
@@ -57,19 +77,49 @@ import {
 import { cn } from '@/lib/utils';
 import { EmptyInbox } from './empty-inbox';
 import { readPosition, writePosition } from './list-position';
+import { LabelChip, LabelDot, LabelList, type Label } from './organize/labels';
+import { MuteDialog, type Muting } from './organize/mute-dialog';
+import { Palette, type PalettePage } from './organize/palette';
+import {
+	Kbd,
+	keysOf,
+	ShortcutsDialog,
+	useShortcuts,
+	type ShortcutAction
+} from './organize/shortcuts';
+import { currentView, SaveView, ViewTabs } from './organize/views';
 import { PublisherAvatar } from './publisher-avatar';
 import { TestBadge } from './test-badge';
 import { emptyFolder, noResults, SkeletonTable, StateMessage } from './states';
 
 type Row = FunctionReturnType<typeof api.inbox.list>['page'][number];
+type Flags = { read?: boolean; favorite?: boolean; archived?: boolean; hidden?: true };
 
 /** The element that scrolls inside a `ScrollArea`. */
 const viewportOf = (area: HTMLElement | null) =>
 	area?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]') ?? null;
 
 const pageSize = 25;
-/** `inbox.update` takes at most this many at once (`maxUpdate`). */
+/** `inbox.update` and `labels.apply` take at most this many at once. */
 const batchSize = 100;
+const searchFieldId = 'inbox-search';
+
+/** The row whose open button has focus, if any. */
+function focusedRow(): Id<'inboxDeliveries'> | null {
+	const row = document.activeElement?.closest<HTMLElement>('[data-delivery-id]');
+	return (row?.dataset.deliveryId as Id<'inboxDeliveries'> | undefined) ?? null;
+}
+
+/** Moves focus to the next or previous row's open button, or the first one if none has it. */
+function moveFocus(step: 1 | -1) {
+	const buttons = [...document.querySelectorAll<HTMLElement>('[data-row-open]')].filter((b) =>
+		b.checkVisibility()
+	);
+	const at = buttons.findIndex((b) => b === document.activeElement);
+	const next = at === -1 ? 0 : Math.min(Math.max(at + step, 0), buttons.length - 1);
+	buttons[next]?.focus();
+	buttons[next]?.scrollIntoView({ block: 'nearest' });
+}
 
 export function InboxList() {
 	const view = viewFrom(useSearchParams());
@@ -81,13 +131,17 @@ export function InboxList() {
 
 	const counts = useQuery(api.inbox.counts);
 	const following = useQuery(api.subscriptions.following);
+	const labels = useQuery(api.labels.list);
+	const views = useQuery(api.views.list);
 	const update = useMutation(api.inbox.update);
+	const setMuted = useMutation(api.subscriptions.setMuted);
+	const removeView = useMutation(api.views.remove);
 
 	// Coming back from the immersive reader: load as many rows as were showing, so the same
 	// place can be scrolled back to.
 	const [returning] = useState(() => (typeof window === 'undefined' ? null : readPosition(query)));
 	const initialNumItems = Math.max(pageSize, returning?.loaded ?? 0);
-	const filters = { folder: view.folder, publisherId: view.publisherId };
+	const filters = filtersOf(view);
 	const listed = usePaginatedQuery(api.inbox.list, view.q ? 'skip' : filters, {
 		initialNumItems
 	});
@@ -97,7 +151,8 @@ export function InboxList() {
 		{ initialNumItems }
 	);
 	const { results, status, loadMore } = view.q ? searched : listed;
-	const rows = useStickyOpenRow(results, view.folder === 'unread' && !view.q ? openId : null);
+	const unreadOnly = view.folder === 'unread' || view.unread;
+	const rows = useStickyOpenRow(results, unreadOnly && !view.q ? openId : null);
 
 	const area = useRef<HTMLDivElement>(null);
 	const loaded = status !== 'LoadingFirstPage';
@@ -160,10 +215,7 @@ export function InboxList() {
 		router.push(isMobile ? expandHref(id, view) : paneHref(id, view), { scroll: false });
 	}
 
-	async function change(
-		ids: Row['_id'][],
-		flags: { read?: boolean; favorite?: boolean; archived?: boolean; hidden?: true }
-	) {
+	async function change(ids: Row['_id'][], flags: Flags) {
 		try {
 			for (let i = 0; i < ids.length; i += batchSize) {
 				await update({ deliveryIds: ids.slice(i, i + batchSize), ...flags });
@@ -173,10 +225,107 @@ export function InboxList() {
 		}
 	}
 
-	function bulk(flags: Parameters<typeof change>[1]) {
+	function bulk(flags: Flags) {
 		void change(checked, flags);
 		setChecked([]);
 	}
+
+	// Organization: dialogs, and which promotions an action from the keyboard or palette is for.
+	const [palette, setPalette] = useState(false);
+	const [page, setPage] = useState<PalettePage>('root');
+	const [help, setHelp] = useState(false);
+	const [muting, setMuting] = useState<Muting[]>([]);
+	const [labelling, setLabelling] = useState(false);
+	// Save as view, in the filter row; Add view, beside the tabs.
+	const [saving, setSaving] = useState(false);
+	const [adding, setAdding] = useState(false);
+	// The row focused when the palette opened: focus moves into the palette, so remember it.
+	const [focused, setFocused] = useState<Row['_id'] | null>(null);
+
+	const targets = (): Row['_id'][] => {
+		if (checked.length) return checked;
+		const row = (typeof document === 'undefined' ? null : focusedRow()) ?? focused;
+		return row && rows.some((r) => r._id === row) ? [row] : [];
+	};
+	const rowsOf = (ids: Row['_id'][]) => rows.filter((r) => ids.includes(r._id));
+	const labelsById = new Map((labels ?? []).map((l) => [l._id, l]));
+	const muted = new Set(following?.filter((p) => p.muted).map((p) => p._id));
+	const followed = new Set(following?.map((p) => p._id));
+	const applied = (ids: Row['_id'][]) => (labelId: Id<'labels'>) =>
+		ids.length > 0 && rowsOf(ids).every((r) => r.labelIds.includes(labelId));
+
+	function openPalette(onPage: PalettePage = 'root', row?: Row['_id']) {
+		setFocused(row ?? focusedRow());
+		setPage(onPage);
+		setPalette(true);
+	}
+
+	/** Who muting these promotions would mute: publishers followed and not muted yet. */
+	function mutingFor(ids: Row['_id'][]): Muting[] {
+		const found = new Map<Id<'publishers'>, string>();
+		for (const r of rowsOf(ids)) {
+			if (followed.has(r.publisherId) && !muted.has(r.publisherId))
+				found.set(r.publisherId, r.publisherName);
+		}
+		return [...found].map(([_id, name]) => ({ _id, name }));
+	}
+
+	function run(action: ShortcutAction) {
+		switch (action) {
+			case 'next':
+				return moveFocus(1);
+			case 'previous':
+				return moveFocus(-1);
+			case 'search':
+				return document.getElementById(searchFieldId)?.focus();
+			case 'help':
+				return setHelp(true);
+			case 'palette':
+				return openPalette();
+			case 'select': {
+				const row = focusedRow();
+				if (row)
+					setChecked(
+						checked.includes(row) ? checked.filter((id) => id !== row) : [...checked, row]
+					);
+				return;
+			}
+		}
+		const ids = targets();
+		const chosen = rowsOf(ids);
+		if (!chosen.length) return;
+		switch (action) {
+			case 'archive':
+				void change(ids, { archived: !chosen.every((r) => r.archived) });
+				return setChecked([]);
+			case 'favorite':
+				return void change(ids, { favorite: !chosen.every((r) => r.favorite) });
+			case 'read':
+				return void change(ids, { read: chosen.some((r) => !r.read) });
+			case 'label':
+				return openPalette('label', ids.length === 1 ? ids[0] : undefined);
+			case 'mute':
+				return setMuting(mutingFor(ids));
+		}
+	}
+
+	useShortcuts(
+		{
+			next: () => run('next'),
+			previous: () => run('previous'),
+			select: () => run('select'),
+			archive: () => run('archive'),
+			favorite: () => run('favorite'),
+			read: () => run('read'),
+			label: () => run('label'),
+			mute: () => run('mute'),
+			search: () => run('search'),
+			help: () => run('help'),
+			palette: () => run('palette')
+		},
+		// The reading pane has its own actions.
+		openId === null
+	);
 
 	// Load the next page when the end of the list scrolls into view.
 	const end = useRef<HTMLTableRowElement>(null);
@@ -192,7 +341,19 @@ export function InboxList() {
 	}, [status, loadMore]);
 
 	const filteredPublisher = following?.find((p) => p._id === view.publisherId);
-	const filtered = Boolean(view.q || view.publisherId);
+	const filteredLabel = view.labelId ? labelsById.get(view.labelId) : undefined;
+	const filtered = isFiltered(view);
+	const saved = currentView(views, view);
+	const suggested =
+		view.q ||
+		[filteredLabel?.name, filteredPublisher?.name, view.unread && 'Unread']
+			.filter(Boolean)
+			.join(', ');
+	const paletteTargets = palette ? targets() : [];
+	const subject =
+		paletteTargets.length > 1
+			? `${paletteTargets.length} selected`
+			: rowsOf(paletteTargets)[0]?.title;
 
 	return (
 		<>
@@ -200,17 +361,54 @@ export function InboxList() {
 				<SearchField value={view.q} onChange={(q) => navigate({ ...view, q }, true)} />
 			</SiteHeader>
 
-			<div className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto border-b px-4">
+			<nav
+				aria-label="Folders and views"
+				className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b px-4"
+			>
+				<Tabs
+					value={view.folder}
+					onValueChange={(value) => isFolder(value) && navigate({ ...view, folder: value })}
+				>
+					<TabsList aria-label="Folders">
+						{folders.map((folder) => (
+							<TabsTrigger key={folder.value} value={folder.value}>
+								{folder.label}{' '}
+								<span className="text-muted-foreground tabular-nums">
+									{counts?.[folder.value] ?? ''}
+								</span>
+							</TabsTrigger>
+						))}
+					</TabsList>
+				</Tabs>
+				{views?.length ? (
+					<>
+						<span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+						<ViewTabs views={views} view={view} onGo={(next) => navigate(next)} />
+					</>
+				) : null}
+				<SaveView
+					view={view}
+					suggested={suggested}
+					open={adding}
+					onOpenChange={setAdding}
+					className="hidden sm:inline-flex"
+				>
+					<PlusIcon />
+					Add view
+				</SaveView>
+			</nav>
+
+			<div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
 				{checked.length ? (
 					<>
 						<span className="text-sm font-medium whitespace-nowrap">{checked.length} selected</span>
 						<Button variant="outline" size="sm" onClick={() => bulk({ read: true })}>
 							<MailOpenIcon />
-							<span className="sr-only sm:not-sr-only">Mark read</span>
+							<span className="sr-only lg:not-sr-only">Mark read</span>
 						</Button>
 						<Button variant="outline" size="sm" onClick={() => bulk({ favorite: true })}>
 							<StarIcon />
-							<span className="sr-only sm:not-sr-only">Favorite</span>
+							<span className="sr-only lg:not-sr-only">Favorite</span>
 						</Button>
 						{view.folder === 'archive' ? (
 							<Button variant="outline" size="sm" onClick={() => bulk({ archived: false })}>
@@ -223,6 +421,26 @@ export function InboxList() {
 								<span className="sr-only sm:not-sr-only">Archive</span>
 							</Button>
 						)}
+						<Popover open={labelling} onOpenChange={setLabelling}>
+							<PopoverTrigger render={<Button variant="outline" size="sm" />}>
+								<TagIcon />
+								<span className="sr-only sm:not-sr-only">Label</span>
+							</PopoverTrigger>
+							<PopoverContent align="start" className="w-64 p-0">
+								<LabelList
+									labels={labels ?? []}
+									deliveryIds={checked}
+									applied={applied(checked)}
+									onDone={() => setLabelling(false)}
+								/>
+							</PopoverContent>
+						</Popover>
+						{mutingFor(checked).length ? (
+							<Button variant="outline" size="sm" onClick={() => setMuting(mutingFor(checked))}>
+								<VolumeXIcon />
+								<span className="sr-only sm:not-sr-only">Mute</span>
+							</Button>
+						) : null}
 						<Button variant="outline" size="sm" onClick={() => bulk({ hidden: true })}>
 							<EyeOffIcon />
 							<span className="sr-only sm:not-sr-only">Hide</span>
@@ -233,62 +451,107 @@ export function InboxList() {
 					</>
 				) : (
 					<>
-						<Tabs
-							value={view.folder}
-							onValueChange={(value) => isFolder(value) && navigate({ ...view, folder: value })}
-						>
-							<TabsList aria-label="Folders">
-								{folders.map((folder) => (
-									<TabsTrigger key={folder.value} value={folder.value}>
-										{folder.label}{' '}
-										<span className="text-muted-foreground tabular-nums">
-											{counts?.[folder.value] ?? ''}
-										</span>
-									</TabsTrigger>
-								))}
-							</TabsList>
-						</Tabs>
-						<div className="ms-auto flex items-center gap-1.5">
-							{filteredPublisher ? (
-								<Badge variant="secondary" className="h-8 gap-1.5 pe-1">
-									From: {filteredPublisher.name}
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										className="size-6"
-										aria-label="Remove publisher filter"
-										onClick={() => navigate({ ...view, publisherId: undefined })}
-									>
-										<XIcon />
-									</Button>
-								</Badge>
-							) : following?.length ? (
-								// Phones get the folders only, as the search field is hidden there too.
-								<DropdownMenu>
-									<DropdownMenuTrigger
-										render={
-											<Button
-												variant="outline"
-												size="sm"
-												className="hidden border-dashed sm:inline-flex"
-											/>
+						{labels?.length ? (
+							<DropdownMenu>
+								<DropdownMenuTrigger render={<FilterButton on={filteredLabel !== undefined} />}>
+									{filteredLabel ? <LabelDot color={filteredLabel.color} /> : <TagIcon />}
+									{filteredLabel ? `Label: ${filteredLabel.name}` : 'Label'}
+									<ChevronDownIcon />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="start" className="w-56">
+									<DropdownMenuRadioGroup
+										value={view.labelId ?? ''}
+										onValueChange={(value) =>
+											navigate({ ...view, labelId: (value as Id<'labels'>) || undefined })
 										}
 									>
-										Publisher <ChevronDownIcon />
-									</DropdownMenuTrigger>
-									<DropdownMenuContent align="end" className="w-56">
-										{following.map((publisher) => (
-											<DropdownMenuItem
-												key={publisher._id}
-												onClick={() => navigate({ ...view, publisherId: publisher._id })}
-											>
-												<PublisherAvatar name={publisher.name} className="size-5" />
-												{publisher.name}
-											</DropdownMenuItem>
+										<DropdownMenuRadioItem value="" closeOnClick>
+											Any label
+										</DropdownMenuRadioItem>
+										{labels.map((l) => (
+											<DropdownMenuRadioItem key={l._id} value={l._id} closeOnClick>
+												<LabelDot color={l.color} />
+												<span className="truncate">{l.name}</span>
+											</DropdownMenuRadioItem>
 										))}
-									</DropdownMenuContent>
-								</DropdownMenu>
+									</DropdownMenuRadioGroup>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						) : null}
+						{following?.length ? (
+							<DropdownMenu>
+								<DropdownMenuTrigger render={<FilterButton on={filteredPublisher !== undefined} />}>
+									{filteredPublisher ? `From: ${filteredPublisher.name}` : 'Publisher'}
+									<ChevronDownIcon />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="start" className="w-60">
+									<DropdownMenuRadioGroup
+										value={view.publisherId ?? ''}
+										onValueChange={(value) =>
+											navigate({ ...view, publisherId: (value as Id<'publishers'>) || undefined })
+										}
+									>
+										<DropdownMenuRadioItem value="" closeOnClick>
+											Any publisher
+										</DropdownMenuRadioItem>
+										{following.map((publisher) => (
+											<DropdownMenuRadioItem key={publisher._id} value={publisher._id} closeOnClick>
+												<PublisherAvatar name={publisher.name} className="size-5" />
+												<span className="flex-1 truncate">{publisher.name}</span>
+												{publisher.muted ? (
+													<span className="text-xs text-muted-foreground">Muted</span>
+												) : null}
+											</DropdownMenuRadioItem>
+										))}
+									</DropdownMenuRadioGroup>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						) : null}
+						{view.folder !== 'unread' ? (
+							<Toggle
+								variant="outline"
+								size="sm"
+								pressed={Boolean(view.unread)}
+								onPressedChange={(unread) => navigate({ ...view, unread: unread || undefined })}
+							>
+								Unread
+							</Toggle>
+						) : null}
+						{filtered ? (
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={() => navigate({ folder: view.folder, q: '' })}
+							>
+								<XIcon />
+								Clear
+							</Button>
+						) : null}
+						<div className="ms-auto flex items-center gap-1">
+							{saved ? (
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => void removeView({ viewId: saved._id })}
+								>
+									<BookmarkXIcon />
+									Remove view
+								</Button>
+							) : filtered ? (
+								<SaveView view={view} suggested={suggested} open={saving} onOpenChange={setSaving}>
+									<BookmarkIcon />
+									Save as view
+								</SaveView>
 							) : null}
+							<Button
+								variant="ghost"
+								size="sm"
+								className="hidden sm:inline-flex"
+								onClick={() => setHelp(true)}
+							>
+								Shortcuts
+								<Kbd>?</Kbd>
+							</Button>
 						</div>
 					</>
 				)}
@@ -327,7 +590,10 @@ export function InboxList() {
 								<TableHead className="w-10">
 									<span className="sr-only">Favorite</span>
 								</TableHead>
-								<TableHead className="hidden w-28 pe-4 text-end md:table-cell">Received</TableHead>
+								<TableHead className="hidden w-28 text-end md:table-cell">Received</TableHead>
+								<TableHead className="w-10 pe-4">
+									<span className="sr-only">More</span>
+								</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -335,6 +601,11 @@ export function InboxList() {
 								<DeliveryRow
 									key={row._id}
 									row={row}
+									labels={row.labelIds
+										.map((id) => labelsById.get(id))
+										.filter((l) => l !== undefined)}
+									muted={muted.has(row.publisherId)}
+									followed={followed.has(row.publisherId)}
 									checked={checked.includes(row._id)}
 									onCheck={() =>
 										setChecked(
@@ -344,12 +615,15 @@ export function InboxList() {
 										)
 									}
 									onOpen={() => open(row._id)}
-									onFavorite={() => void change([row._id], { favorite: !row.favorite })}
+									onChange={(flags) => void change([row._id], flags)}
+									onLabel={() => openPalette('label', row._id)}
+									onMute={() => setMuting([{ _id: row.publisherId, name: row.publisherName }])}
+									onUnmute={() => void setMuted({ publisherId: row.publisherId, muted: false })}
 								/>
 							))}
 							{status === 'CanLoadMore' || status === 'LoadingMore' ? (
 								<TableRow ref={end} className="hover:bg-transparent">
-									<TableCell colSpan={5} className="h-12 text-center text-muted-foreground">
+									<TableCell colSpan={6} className="h-12 text-center text-muted-foreground">
 										{status === 'LoadingMore' ? 'Loading more…' : null}
 									</TableCell>
 								</TableRow>
@@ -358,22 +632,74 @@ export function InboxList() {
 					</Table>
 				)}
 			</ScrollArea>
+
+			<Palette
+				open={palette}
+				onOpenChange={setPalette}
+				page={page}
+				onPageChange={setPage}
+				view={view}
+				labels={labels ?? []}
+				views={views ?? []}
+				targets={paletteTargets}
+				subject={subject}
+				applied={applied(paletteTargets)}
+				run={run}
+				go={(next) => navigate(next)}
+				onSaveSearch={() => setSaving(true)}
+			/>
+			<ShortcutsDialog open={help} onOpenChange={setHelp} />
+			<MuteDialog
+				publishers={muting}
+				onOpenChange={(isOpen) => {
+					if (isOpen) return;
+					setMuting([]);
+					setChecked([]);
+				}}
+			/>
 		</>
+	);
+}
+
+function FilterButton({
+	on,
+	className,
+	...props
+}: React.ComponentProps<typeof Button> & { on: boolean }) {
+	return (
+		<Button
+			variant="outline"
+			size="sm"
+			className={cn(on ? 'border-foreground/30 bg-muted' : 'border-dashed', className)}
+			{...props}
+		/>
 	);
 }
 
 function DeliveryRow({
 	row,
+	labels,
+	muted,
+	followed,
 	checked,
 	onCheck,
 	onOpen,
-	onFavorite
+	onChange,
+	onLabel,
+	onMute,
+	onUnmute
 }: {
 	row: Row;
+	labels: Label[];
+	muted: boolean;
+	followed: boolean;
 	checked: boolean;
 	onCheck: () => void;
 	onOpen: () => void;
-	onFavorite: () => void;
+	onChange: (flags: Flags) => void;
+	onLabel: () => void;
+	onMute: () => void;
+	onUnmute: () => void;
 }) {
 	const unread = !row.read;
 	const received = formatReceived(row.receivedAt);
@@ -381,7 +707,7 @@ function DeliveryRow({
 		<TableRow
 			data-delivery-id={row._id}
 			data-state={checked ? 'selected' : undefined}
-			className="cursor-pointer"
+			className="cursor-pointer focus-within:bg-muted/50"
 			onClick={onOpen}
 		>
 			<TableCell className="ps-4" onClick={(event) => event.stopPropagation()}>
@@ -392,6 +718,12 @@ function DeliveryRow({
 					<PublisherAvatar name={row.publisherName} className="size-6" />
 					<span className={cn('truncate', unread && 'font-semibold')}>{row.publisherName}</span>
 					{row.publisherVerified ? <VerifiedMark className="-ms-1" /> : null}
+					{muted ? (
+						<span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+							<VolumeXIcon className="size-3" aria-hidden="true" />
+							Muted
+						</span>
+					) : null}
 				</span>
 			</TableCell>
 			<TableCell className="max-w-0">
@@ -423,11 +755,19 @@ function DeliveryRow({
 							{row.test ? <TestBadge className="me-1.5" /> : null}
 							<span className={cn(unread && 'font-semibold')}>{row.title}</span>
 							{row.preheader ? (
-								<span className="hidden text-muted-foreground md:inline"> — {row.preheader}</span>
+								<span className="hidden text-muted-foreground lg:inline"> — {row.preheader}</span>
 							) : null}
 						</span>
 						<span className="block truncate text-muted-foreground md:hidden">{row.preheader}</span>
 					</span>
+					{labels.length ? (
+						<span className="flex max-w-[45%] shrink-0 gap-1 overflow-hidden">
+							<span className="sr-only">Labels:</span>
+							{labels.map((label) => (
+								<LabelChip key={label._id} label={label} />
+							))}
+						</span>
+					) : null}
 				</button>
 			</TableCell>
 			<TableCell onClick={(event) => event.stopPropagation()}>
@@ -436,7 +776,7 @@ function DeliveryRow({
 					size="icon-sm"
 					aria-label={row.favorite ? 'Remove from favorites' : 'Add to favorites'}
 					aria-pressed={row.favorite}
-					onClick={onFavorite}
+					onClick={() => onChange({ favorite: !row.favorite })}
 				>
 					<StarIcon
 						className={cn(
@@ -445,8 +785,59 @@ function DeliveryRow({
 					/>
 				</Button>
 			</TableCell>
-			<TableCell className="hidden pe-4 text-end text-muted-foreground md:table-cell">
+			<TableCell className="hidden text-end text-muted-foreground md:table-cell">
 				{received}
+			</TableCell>
+			<TableCell className="pe-4" onClick={(event) => event.stopPropagation()}>
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${row.title}`} />}
+					>
+						<MoreHorizontalIcon />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="w-64">
+						<DropdownMenuGroup>
+							<DropdownMenuLabel className="truncate">{row.title}</DropdownMenuLabel>
+							<DropdownMenuItem onClick={onLabel}>
+								<TagIcon />
+								Label…
+								<DropdownMenuShortcut>{keysOf('label')}</DropdownMenuShortcut>
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => onChange({ read: unread })}>
+								{unread ? <MailOpenIcon /> : <MailIcon />}
+								{unread ? 'Mark read' : 'Mark unread'}
+								<DropdownMenuShortcut>{keysOf('read')}</DropdownMenuShortcut>
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => onChange({ archived: !row.archived })}>
+								{row.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+								{row.archived ? 'Move to Inbox' : 'Archive'}
+								<DropdownMenuShortcut>{keysOf('archive')}</DropdownMenuShortcut>
+							</DropdownMenuItem>
+							<DropdownMenuItem onClick={() => onChange({ favorite: !row.favorite })}>
+								<StarIcon />
+								{row.favorite ? 'Remove from favorites' : 'Favorite'}
+								<DropdownMenuShortcut>{keysOf('favorite')}</DropdownMenuShortcut>
+							</DropdownMenuItem>
+						</DropdownMenuGroup>
+						{followed ? (
+							<>
+								<DropdownMenuSeparator />
+								{muted ? (
+									<DropdownMenuItem onClick={onUnmute}>
+										<Volume2Icon />
+										Unmute {row.publisherName}
+									</DropdownMenuItem>
+								) : (
+									<DropdownMenuItem onClick={onMute}>
+										<VolumeXIcon />
+										<span className="truncate">Mute {row.publisherName}…</span>
+										<DropdownMenuShortcut>{keysOf('mute')}</DropdownMenuShortcut>
+									</DropdownMenuItem>
+								)}
+							</>
+						) : null}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</TableCell>
 		</TableRow>
 	);
@@ -477,6 +868,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (q: string)
 		<div className="relative hidden sm:block">
 			<SearchIcon className="absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
 			<Input
+				id={searchFieldId}
 				type="search"
 				className="h-8 w-56 ps-7"
 				placeholder="Search"
