@@ -306,7 +306,7 @@ function RoleMenu({
 						}
 					>
 						{invitableRoles.map((r) => (
-							<DropdownMenuRadioItem key={r} value={r} className="items-start">
+							<DropdownMenuRadioItem key={r} value={r} closeOnClick className="items-start">
 								<span className="grid gap-0.5">
 									<span className="font-medium">{roleInfo[r].label}</span>
 									<span className="text-xs text-muted-foreground">{roleInfo[r].can}</span>
