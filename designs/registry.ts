@@ -1550,7 +1550,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'A publisher sees why a promotion was taken down or they were suspended, and can appeal it once; an admin upholds the decision with a reply, or reverses it, from the moderation queue. Each option switches between the publisher’s view and the admin’s.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 66,
 		options: [
 			{
@@ -1623,6 +1623,87 @@ export const groups: DesignGroup[] = [
 						app: 'Hashnode',
 						url: 'https://mobbin.com/screens/29c5d0e4-816c-44ae-b0fd-790482eb2bf2',
 						taken: 'A calm form page: a message box, Submit, and how long a reply takes.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '19-analytics',
+		title: 'Analytics',
+		scope:
+			'Delivered, opened, opened full screen, favorited and unfollowed for a publisher’s promotions, as totals only: no view shows a single follower, and any number from fewer than 10 people is hidden.',
+		persona: 'designer',
+		status: 'draft',
+		issue: 67,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Numbers in the list',
+				summary:
+					'The Promotions list carries each sent promotion’s numbers in columns, with 30-day totals above; a row opens a side sheet with the funnel.',
+				mobbin: [
+					{
+						app: 'Loops',
+						url: 'https://mobbin.com/screens/116994c2-d023-4a15-8b04-c091822348bf',
+						taken: 'Sends and open rate as quiet columns in the campaign list itself.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/c58a8a79-3c1b-4e54-8ffc-8e02ebdcc519',
+						taken: 'A rate with its count under it, and a totals row above the campaigns.'
+					},
+					{
+						app: 'Kajabi',
+						url: 'https://mobbin.com/screens/1bd7d306-6cb4-4e55-807c-691dfa810209',
+						taken: 'A dash where there’s nothing to show yet, rather than a misleading 0%.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A report per promotion',
+				chosen: true,
+				summary:
+					'Each sent promotion has a report: four numbers across the top beside the usual, the funnel with its drop-off, and the unfollows after.',
+				mobbin: [
+					{
+						app: 'Outseta',
+						url: 'https://mobbin.com/screens/7a71aa0b-3ec9-4a09-ad81-bca70ab64b18',
+						taken: 'One report per send, with delivered and opened as numbers over thin bars.'
+					},
+					{
+						app: 'Mailchimp',
+						url: 'https://mobbin.com/screens/ddfbd5d9-4aec-4614-afdc-94c82bde4fae',
+						taken: 'The funnel’s steps in a row, with the drop-off between each.'
+					},
+					{
+						app: 'Juicebox',
+						url: 'https://mobbin.com/screens/774a41e7-26b8-43b9-9d05-41db01134411',
+						taken: 'Stat cards across the top, each with how it compares.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Audience over time',
+				summary:
+					'An Insights page leads with followers and how many came and went each week, then the usual rates and recent promotions, one line each.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/3164af62-f2f2-4f32-a3f3-6d59331ce6ba',
+						taken: 'Followers as a line beside new and lost as bars, each with its total above.'
+					},
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/35b96220-1685-4827-a7d1-64bc1419bba1',
+						taken: 'Lifetime totals and recent averages in one strip under the chart.'
+					},
+					{
+						app: 'Substack',
+						url: 'https://mobbin.com/screens/4bf687f1-37ea-4584-98fb-8fca277b37a1',
+						taken: 'A home that opens on the audience, with the latest post beside it.'
 					}
 				]
 			}

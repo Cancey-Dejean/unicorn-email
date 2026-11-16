@@ -547,3 +547,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Actions taken** lists every decision admins made about the publisher: takedowns and suspensions, each with its reason (never the admin's note), when, and what it means. A row opens in place.
   - **Appeals** is its own tab. Each decision can be appealed once, with a message of up to 1,000 characters; the row then shows where it stands: waiting, upheld with the admin's reply, or reversed.
   - **The admin decides in the moderation queue,** where an appeal is a fifth kind of item, with the decision, its private note, the appeal and, for a takedown, the promotion. An admin other than the one who decided upholds it with a reply, or reverses it (restore, or reinstate). Both are in the audit log.
+
+### 19 — Analytics
+
+- **Date:** 2026-11-16
+- **Issue:** #67. All three options share mock totals for four sent promotions and nine weeks of followers (`designs/19-analytics/parts/`). Every number is a total: no option lists or links to a single follower, and any count or rate from fewer than 10 people shows as "Fewer than 10" or a dash. The fourth promotion went to 8 people, to show that. Opened counts followers who opened it at least once; opened full screen, those who expanded it; unfollowed, those who left within a week of it arriving.
+- **Options:**
+  1. [`designs/19-analytics/option-1.tsx`](../../designs/19-analytics/option-1.tsx) — Numbers in the list: the Promotions list carries each sent promotion's numbers in columns, with 30-day totals above; a row opens a side sheet with the funnel.
+     - Mobbin: [Loops — campaigns](https://mobbin.com/screens/116994c2-d023-4a15-8b04-c091822348bf) — sends and open rate as quiet columns in the campaign list itself
+     - Mobbin: [Customer.io — analysis](https://mobbin.com/screens/c58a8a79-3c1b-4e54-8ffc-8e02ebdcc519) — a rate with its count under it, and a totals row above the campaigns
+     - Mobbin: [Kajabi — email campaigns](https://mobbin.com/screens/1bd7d306-6cb4-4e55-807c-691dfa810209) — a dash where there's nothing to show, rather than a misleading 0%
+  2. [`designs/19-analytics/option-2.tsx`](../../designs/19-analytics/option-2.tsx) — A report per promotion: four numbers across the top beside the usual, the funnel with its drop-off, and the unfollows after.
+     - Mobbin: [Outseta — broadcast performance](https://mobbin.com/screens/7a71aa0b-3ec9-4a09-ad81-bca70ab64b18) — one report per send, with delivered and opened as numbers over thin bars
+     - Mobbin: [Mailchimp — conversion funnel](https://mobbin.com/screens/ddfbd5d9-4aec-4614-afdc-94c82bde4fae) — the funnel's steps in a row, with the drop-off between each
+     - Mobbin: [Juicebox — sequence analytics](https://mobbin.com/screens/774a41e7-26b8-43b9-9d05-41db01134411) — stat cards across the top, each with how it compares
+  3. [`designs/19-analytics/option-3.tsx`](../../designs/19-analytics/option-3.tsx) — Audience over time: an Insights page leads with followers and how many came and went each week, then the usual rates and recent promotions.
+     - Mobbin: [Klaviyo — subscriber growth](https://mobbin.com/screens/3164af62-f2f2-4f32-a3f3-6d59331ce6ba) — followers as a line beside new and lost as bars, each with its total above
+     - Mobbin: [Kit — subscribers](https://mobbin.com/screens/35b96220-1685-4827-a7d1-64bc1419bba1) — lifetime totals and recent averages in one strip under the chart
+     - Mobbin: [Substack — home](https://mobbin.com/screens/4bf687f1-37ea-4584-98fb-8fca277b37a1) — a home that opens on the audience, with the latest post beside it
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Each sent promotion has a report,** opened from its row in Promotions, with a picker to move between sent promotions.
+  - **Four numbers across the top:** delivered, opened, opened full screen and favorited, each beside the publisher's usual over their last three sends.
+  - **The funnel** from delivered to favorited, with how many dropped off at each step; then **after it arrived**, how many unfollowed within a week.
+  - **Totals only.** No view lists a follower; a count or rate from fewer than 10 people is hidden, and a send to fewer than 10 shows no numbers. Rates under 1% show to one place.
+  - **Opened and opened full screen are recorded from now on,** as the first time each follower opened it and expanded it; earlier sends show those two as not recorded.

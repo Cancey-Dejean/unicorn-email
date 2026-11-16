@@ -60,6 +60,9 @@ import SearchFirst from './17-admin-users/option-3';
 import OnTheThing from './18-appeals/option-1';
 import YourStanding from './18-appeals/option-2';
 import Notices from './18-appeals/option-3';
+import NumbersInTheList from './19-analytics/option-1';
+import ReportPerPromotion from './19-analytics/option-2';
+import AudienceOverTime from './19-analytics/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
@@ -125,5 +128,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'17-admin-users/option-3': SearchFirst,
 	'18-appeals/option-1': OnTheThing,
 	'18-appeals/option-2': YourStanding,
-	'18-appeals/option-3': Notices
+	'18-appeals/option-3': Notices,
+	'19-analytics/option-1': NumbersInTheList,
+	'19-analytics/option-2': ReportPerPromotion,
+	'19-analytics/option-3': AudienceOverTime
 };
