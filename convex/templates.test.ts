@@ -4,7 +4,9 @@ import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
-import { maxSourceLength } from './lib/templateLimits';
+import { starters } from './lib/starters';
+import { maxPastPromotions, maxSourceLength } from './lib/templateLimits';
+import { publishRevision, storeArtifact } from './promotions';
 import { modules } from './test.setup';
 
 /** Alder & Oak with an owner and a designer, Birch Lane with its own designer, a subscriber. */
@@ -492,4 +494,175 @@ describe('cross-publisher access', () => {
 		const { t, templateId } = await withTemplate();
 		expect(await errorCode(t.query(api.templates.get, { templateId }))).toBe('UNAUTHENTICATED');
 	});
+});
+
+describe('starting a promotion (issue 70)', () => {
+	const draftOf = async (t: Awaited<ReturnType<typeof seed>>['t'], templateId: Id<'templates'>) =>
+		(await t.run((ctx) => ctx.db.get(templateId)))!;
+
+	test('from a starter, a template, a past promotion or nothing, each as a copy', async () => {
+		const { t, owner, alderOak, templateId } = await withTemplate();
+		const fromStarter = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Spring launch',
+			from: { kind: 'starter', starterId: starters[0]!.id }
+		});
+		expect(await draftOf(t, fromStarter.templateId)).toMatchObject({
+			name: 'Spring launch',
+			html: starters[0]!.html,
+			css: starters[0]!.css,
+			promotionId: fromStarter.promotionId
+		});
+
+		const fromTemplate = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Autumn again',
+			from: { kind: 'template', templateId }
+		});
+		expect(await draftOf(t, fromTemplate.templateId)).toMatchObject({
+			html: '<h1>Autumn</h1>',
+			startedFrom: templateId
+		});
+
+		const fromPromotion = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Spring launch, second go',
+			from: { kind: 'promotion', promotionId: fromStarter.promotionId }
+		});
+		expect((await draftOf(t, fromPromotion.templateId)).html).toBe(starters[0]!.html);
+
+		const blank = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'From nothing',
+			from: { kind: 'blank' }
+		});
+		expect(await draftOf(t, blank.templateId)).toMatchObject({ html: '', css: '' });
+		expect((await historyOf(owner, blank.templateId)).map((r) => r.note)).toEqual([
+			'Started blank'
+		]);
+	});
+
+	test('never from another publisher’s template or promotion, or an unknown starter', async () => {
+		const { as, owner, alderOak, birchLane, templateId } = await withTemplate();
+		const other = as('other-designer');
+		expect(
+			await errorCode(
+				other.mutation(api.templates.start, {
+					publisherId: birchLane,
+					title: 'Taken',
+					from: { kind: 'template', templateId }
+				})
+			)
+		).toBe('NOT_FOUND');
+		const { promotionId } = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Ours',
+			from: { kind: 'blank' }
+		});
+		expect(
+			await errorCode(
+				other.mutation(api.templates.start, {
+					publisherId: birchLane,
+					title: 'Taken',
+					from: { kind: 'promotion', promotionId }
+				})
+			)
+		).toBe('NOT_FOUND');
+		expect(
+			await errorCode(
+				owner.mutation(api.templates.start, {
+					publisherId: alderOak,
+					title: 'Nope',
+					from: { kind: 'starter', starterId: 'nope' }
+				})
+			)
+		).toBe('NOT_FOUND');
+		expect(
+			await errorCode(
+				as('subscriber').mutation(api.templates.start, {
+					publisherId: alderOak,
+					title: 'Nope',
+					from: { kind: 'blank' }
+				})
+			)
+		).toBe('FORBIDDEN');
+	});
+
+	test('past promotions are the published ones, newest first, members only', async () => {
+		const { t, as, owner, alderOak } = await withTemplate();
+		const start = (title: string) =>
+			owner.mutation(api.templates.start, {
+				publisherId: alderOak,
+				title,
+				from: { kind: 'blank' }
+			});
+		const draft = await start('Still a draft');
+		const first = await start('First out');
+		const second = await start('Second out');
+		await t.run(async (ctx) => {
+			for (const { promotionId } of [first, second]) {
+				const artifactId = await storeArtifact(ctx, {
+					publisherId: alderOak,
+					html: '<p>x</p>',
+					css: ''
+				});
+				await publishRevision(ctx, {
+					promotionId,
+					artifactId,
+					title: 'x',
+					preheader: '',
+					publishedBy: (await ctx.db.query('users').first())!._id
+				});
+			}
+		});
+		const past = await owner.query(api.templates.pastPromotions, { publisherId: alderOak });
+		expect(past.map((p) => p.title)).toEqual(['Second out', 'First out']);
+		expect(past.map((p) => p._id)).not.toContain(draft.promotionId);
+		expect(
+			await errorCode(
+				as('other-designer').query(api.templates.pastPromotions, { publisherId: alderOak })
+			)
+		).toBe('FORBIDDEN');
+	});
+});
+
+test('past promotions stop at the most recent few', async () => {
+	const { t, owner, alderOak } = await withTemplate();
+	await t.run(async (ctx) => {
+		const userId = (await ctx.db.query('users').first())!._id;
+		for (let i = 0; i <= maxPastPromotions; i++) {
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId: alderOak,
+				title: `Sent ${i}`,
+				createdBy: userId,
+				status: 'active'
+			});
+			await ctx.db.insert('templates', {
+				publisherId: alderOak,
+				name: `Sent ${i}`,
+				promotionId,
+				html: '',
+				css: '',
+				version: 1,
+				createdBy: userId,
+				updatedBy: userId,
+				updatedAt: 0
+			});
+			const artifactId = await storeArtifact(ctx, {
+				publisherId: alderOak,
+				html: '<p>x</p>',
+				css: ''
+			});
+			await publishRevision(ctx, {
+				promotionId,
+				artifactId,
+				title: 'x',
+				preheader: '',
+				publishedBy: userId
+			});
+		}
+	});
+	const past = await owner.query(api.templates.pastPromotions, { publisherId: alderOak });
+	expect(past).toHaveLength(maxPastPromotions);
+	expect(past[0]?.title).toBe(`Sent ${maxPastPromotions}`);
 });

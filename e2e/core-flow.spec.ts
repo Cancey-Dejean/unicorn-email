@@ -95,10 +95,11 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		// The designer creates a draft from the shop's template, and it shows in the preview.
 		await designer.goto('/studio');
 		await designer.getByRole('button', { name: 'New promotion' }).click();
-		const create = designer.getByRole('dialog', { name: 'New promotion' });
-		await create.getByLabel('Name').fill(title);
-		await expect(create).toContainText('Core flow template');
-		await create.getByRole('button', { name: 'Create and edit' }).click();
+		await expect(designer).toHaveURL('/studio/new');
+		await designer.getByRole('tab', { name: /Your templates/ }).click();
+		await designer.getByRole('button', { name: /Core flow template/ }).click();
+		await designer.getByLabel('Promotion name').fill(title);
+		await designer.getByRole('button', { name: 'Start promotion' }).click();
 		await expect(designer).toHaveURL(/\/studio\/templates\/[^/]+$/);
 		await expect(designer.locator('header output')).toHaveText('Saved');
 		const preview = designer.locator(`iframe[title="Live preview of ${title}"]`);
