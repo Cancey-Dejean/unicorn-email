@@ -25,7 +25,7 @@ const holdings = [
 		'Consent'
 	],
 	[
-		'Your inbox: what you received, and what you read, favorited, archived or hid',
+		'Your inbox: what you received, what you read, favorited, archived or hid, the labels you made and put on promotions, your saved views, and which publishers you muted',
 		'To run your inbox',
 		'Providing the service'
 	],
@@ -206,7 +206,8 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 				</li>
 				<li>
 					<strong className="font-medium text-foreground">Download your data</strong> from Account:
-					a file with your profile, who you follow, your inbox and your reports.
+					a file with your profile, who you follow, your inbox with its labels and saved views, and
+					your reports.
 				</li>
 				<li>
 					<strong className="font-medium text-foreground">Delete your account</strong> from Account.

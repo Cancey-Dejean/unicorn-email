@@ -126,7 +126,9 @@ export const following = query({
 			category: v.string(),
 			description: v.string(),
 			cadence: v.optional(v.string()),
-			followedAt: v.number()
+			followedAt: v.number(),
+			/** Muted (issue 72): new promotions go straight to Archive. */
+			muted: v.boolean()
 		})
 	),
 	handler: async (ctx) => {
@@ -151,7 +153,8 @@ export const following = query({
 						category: publisher.category,
 						description: publisher.description,
 						cadence: publisher.cadence,
-						followedAt: subscription.consentedAt
+						followedAt: subscription.consentedAt,
+						muted: subscription.muted === true
 					}
 				);
 			})
@@ -253,7 +256,9 @@ export const overview = query({
 			following: v.boolean(),
 			lastReceivedAt: v.optional(v.number()),
 			/** What it may notify them by (issue 71); absent when nothing or not followed. */
-			notify: v.optional(notifyMode)
+			notify: v.optional(notifyMode),
+			/** Muted (issue 72): new promotions go straight to Archive. */
+			muted: v.boolean()
 		})
 	),
 	handler: async (ctx) => {
@@ -269,6 +274,7 @@ export const overview = query({
 			.collect();
 		const followed = new Set(follows.map((s) => s.publisherId));
 		const notify = new Map(follows.map((s) => [s.publisherId, s.notify]));
+		const muted = new Set(follows.filter((s) => s.muted).map((s) => s.publisherId));
 		const lastReceived = new Map<Id<'publishers'>, number>();
 		const deliveries = await ctx.db
 			.query('inboxDeliveries')
@@ -288,7 +294,25 @@ export const overview = query({
 				publisher: toCard(p),
 				following: followed.has(p._id),
 				lastReceivedAt: lastReceived.get(p._id),
-				notify: notify.get(p._id)
+				notify: notify.get(p._id),
+				muted: muted.has(p._id)
 			}));
+	}
+});
+
+/**
+ * Mutes or unmutes a publisher the caller follows (issue 72). Muted, its new promotions go
+ * straight to Archive, unread, with no browser notification; nothing already received moves, and
+ * the digest still lists them. Throws `NOT_FOLLOWING`: muting lives on the follow.
+ */
+export const setMuted = mutation({
+	args: { publisherId: v.id('publishers'), muted: v.boolean() },
+	returns: v.null(),
+	handler: async (ctx, { publisherId, muted }) => {
+		const user = await requireUser(ctx);
+		const subscription = await activeSubscription(ctx, user._id, publisherId);
+		if (subscription === null) throw new ConvexError({ code: 'NOT_FOLLOWING' });
+		await ctx.db.patch(subscription._id, { muted: muted ? true : undefined });
+		return null;
 	}
 });

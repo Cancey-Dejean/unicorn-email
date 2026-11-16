@@ -10,7 +10,8 @@ import { activeSubscription } from './subscriptions';
  * retried or concurrent call returns the existing delivery instead of inserting another.
  *
  * Consent is re-checked now (PLAN.md, "Consent and privacy"): returns null, delivering nothing,
- * unless the subscriber has an active subscription to the campaign's publisher. Everything the
+ * unless the subscriber has an active subscription to the campaign's publisher. A muted
+ * subscription (issue 72) delivers straight to Archive, unread. Everything the
  * delivery shows is taken from the campaign's revision, never from the caller.
  */
 export async function deliver(
@@ -47,10 +48,11 @@ export async function deliver(
 		searchText: `${revision.title} ${publisher.name}`,
 		read: false,
 		favorite: false,
-		archived: false,
+		// A muted publisher's promotions skip the inbox for Archive (issue 72).
+		archived: subscription.muted === true,
 		hidden: false
 	});
-	// A browser notification, if they chose one for this publisher (issue 71).
+	// A browser notification, if they chose one for this publisher (issue 71) and haven't muted it.
 	await afterDelivery(ctx, subscription, deliveryId);
 	return deliveryId;
 }

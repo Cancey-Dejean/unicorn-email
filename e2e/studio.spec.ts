@@ -476,7 +476,7 @@ test('Send a test puts the draft in your own inbox, labelled Test', async ({ pag
 		await page.goto('/inbox');
 		const row = page.getByRole('row').filter({ hasText: walnut }).first();
 		await expect(row).toContainText('Test');
-		await row.getByRole('button', { name: new RegExp(walnut) }).click();
+		await row.locator('[data-row-open]').click();
 		await expect(page.getByRole('heading', { name: `Test ${walnut}` })).toBeVisible();
 		await page.keyboard.press('Escape');
 	} finally {
