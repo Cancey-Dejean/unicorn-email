@@ -1715,7 +1715,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'A publisher shares one link and can put a follow button on their own website; a new visitor goes from the link to following in one flow, signing up on the way. The button is a plain link, with no script on their site. Each option switches between the publisher’s view and the visitor’s.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 68,
 		options: [
 			{
@@ -1785,6 +1785,113 @@ export const groups: DesignGroup[] = [
 						app: 'Zendesk',
 						url: 'https://mobbin.com/screens/038781ef-06f0-4264-bf53-d8da31d56379',
 						taken: 'The preview framed as the customer’s own page.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '21-publisher-teams',
+		title: 'Publisher teams and roles',
+		scope:
+			'Inviting people to a publisher, the three roles (owner, admin, designer) and what each may do, and switching between the publishers you belong to. An invite is emailed from invites@unicornemail.com (React Email through Resend), with its link to copy as a backup. Each option switches between the owner’s view, a designer’s, the invite email, and the invitee’s.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 69,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One team page',
+				summary:
+					'Team opens one page: invite on one line at the top, the team with each role as a menu that says what it allows, and invites waiting below, each with Resend email and Copy link. The switcher sits at the top of the sidebar.',
+				mobbin: [
+					{
+						app: 'Lyssna',
+						url: 'https://mobbin.com/screens/249efdbd-e4f4-4fc7-a442-97f80c2c9a68',
+						taken:
+							'Invite as one row above the team, and a role menu where each role says what it can do.'
+					},
+					{
+						app: 'Loops',
+						url: 'https://mobbin.com/screens/653b13b2-4f92-41e9-aaae-68bced1e4eee',
+						taken:
+							'A plain list of the team with “(you)” by your own name, and pending invites in it.'
+					},
+					{
+						app: 'Hotjar',
+						url: 'https://mobbin.com/screens/7157c63f-ee8e-46ba-851a-4bd2f21a8dd5',
+						taken: 'The switcher at the top left, listing every place you belong to.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Invite in a side panel',
+				summary:
+					'A table of members with a tab for waiting invites. Invite member opens a side panel where each role is a described choice, then confirms the email went, with the link to copy too. Switching is in the account menu.',
+				mobbin: [
+					{
+						app: 'Hashnode',
+						url: 'https://mobbin.com/screens/fc3b71d9-60d3-4dea-9302-ec5d7b8505e1',
+						taken: 'Team members and Pending invites as tabs, with Invite member at the top right.'
+					},
+					{
+						app: 'beehiiv',
+						url: 'https://mobbin.com/screens/08d14944-4ca3-4dee-a021-18722d5d2abe',
+						taken: 'Inviting in a side panel, each role a choice with a sentence on what it allows.'
+					},
+					{
+						app: 'Uxcel',
+						url: 'https://mobbin.com/screens/3a8bb4e5-cb7b-4148-a0ca-0b92c38d5a6e',
+						taken: 'Workspaces listed in the account menu with a check by the current one.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Your publishers',
+				summary:
+					'The studio opens on cards of every publisher you belong to, with your role; choosing one is switching. Team on a card opens a dialog with an invite link per role, emailing one person an invite, and the team.',
+				mobbin: [
+					{
+						app: 'Webflow',
+						url: 'https://mobbin.com/screens/e6ef30e7-d8d2-450f-b039-1fd1ccc0bdd3',
+						taken: 'The places you belong to as cards on a page of their own.'
+					},
+					{
+						app: 'Cohere',
+						url: 'https://mobbin.com/screens/375b879f-604c-4ecf-ab68-1e0da1310259',
+						taken: 'An invite link with its role beside it, above inviting one address with a role.'
+					},
+					{
+						app: 'Dub',
+						url: 'https://mobbin.com/screens/b810f603-540c-4891-a0f2-9358d8714a58',
+						taken: 'Saying in the dialog how long invites last.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1, with option 2’s tabs',
+				summary:
+					'Option 1’s team page, invite line and role menus, with Members and Invited as tabs: the team as a table with when each joined, and waiting invites with Resend email and Copy link.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Lyssna',
+						url: 'https://mobbin.com/screens/249efdbd-e4f4-4fc7-a442-97f80c2c9a68',
+						taken:
+							'Invite as one row above the team, and a role menu where each role says what it can do.'
+					},
+					{
+						app: 'Hashnode',
+						url: 'https://mobbin.com/screens/fc3b71d9-60d3-4dea-9302-ec5d7b8505e1',
+						taken: 'Team members and Pending invites as tabs with their counts.'
+					},
+					{
+						app: 'Hotjar',
+						url: 'https://mobbin.com/screens/7157c63f-ee8e-46ba-851a-4bd2f21a8dd5',
+						taken: 'The switcher at the top left, listing every place you belong to.'
 					}
 				]
 			}

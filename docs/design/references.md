@@ -598,3 +598,31 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **A new visitor** sees Sign up to follow, makes an account, and comes back to the page to confirm; **a reader** confirms at once. Following still asks for consent, as everywhere else. Someone who already follows sees that they do.
   - **A Get followers card on the studio's dashboard** holds the link with Copy, a way to see the page, and the follow button's code.
   - **The button is a plain link styled inline,** with no script on the publisher's site.
+
+### 21 — Publisher teams and roles
+
+- **Date:** 2026-11-16
+- **Issue:** #69. All three options share the roles and what each may do, Alder & Oak's mock team and a waiting invite, the invite email, and the invitee's page (`designs/21-publisher-teams/parts/`). Invites are emailed from `invites@unicornemail.com` with React Email through Resend, with no open or click tracking; the link can also be copied to send another way. Controls at the bottom right switch between the owner's view, a designer's, the invite email and the invitee's page.
+- **Options:**
+  1. [`designs/21-publisher-teams/option-1.tsx`](../../designs/21-publisher-teams/option-1.tsx) — One team page: invite on one line at the top, the team with each role as a menu that says what it allows, and waiting invites below with Resend email and Copy link. The publisher switcher sits at the top of the sidebar.
+     - Mobbin: [Lyssna — team members](https://mobbin.com/screens/249efdbd-e4f4-4fc7-a442-97f80c2c9a68) — invite as one row above the team, and a role menu where each role says what it can do
+     - Mobbin: [Loops — team](https://mobbin.com/screens/653b13b2-4f92-41e9-aaae-68bced1e4eee) — a plain list of the team with "(you)" by your own name, and pending invites in it
+     - Mobbin: [Hotjar — site switcher](https://mobbin.com/screens/7157c63f-ee8e-46ba-851a-4bd2f21a8dd5) — the switcher at the top left, listing every place you belong to
+  2. [`designs/21-publisher-teams/option-2.tsx`](../../designs/21-publisher-teams/option-2.tsx) — Invite in a side panel: a table of members with a tab for waiting invites; Invite member opens a side panel where each role is a described choice, then confirms the email went. Switching is in the account menu.
+     - Mobbin: [Hashnode — members and roles](https://mobbin.com/screens/fc3b71d9-60d3-4dea-9302-ec5d7b8505e1) — Team members and Pending invites as tabs, with Invite member at the top right
+     - Mobbin: [beehiiv — invite team member](https://mobbin.com/screens/08d14944-4ca3-4dee-a021-18722d5d2abe) — inviting in a side panel, each role a choice with a sentence on what it allows
+     - Mobbin: [Uxcel — account menu](https://mobbin.com/screens/3a8bb4e5-cb7b-4148-a0ca-0b92c38d5a6e) — workspaces listed in the account menu with a check by the current one
+  3. [`designs/21-publisher-teams/option-3.tsx`](../../designs/21-publisher-teams/option-3.tsx) — Your publishers: the studio opens on cards of every publisher you belong to; Team on a card opens a dialog with an invite link per role, emailing one person an invite, and the team.
+     - Mobbin: [Webflow — workspace](https://mobbin.com/screens/e6ef30e7-d8d2-450f-b039-1fd1ccc0bdd3) — the places you belong to as cards on a page of their own
+     - Mobbin: [Cohere — invite team members](https://mobbin.com/screens/375b879f-604c-4ecf-ab68-1e0da1310259) — an invite link with its role beside it, above inviting one address with a role
+     - Mobbin: [Dub — invite teammates](https://mobbin.com/screens/b810f603-540c-4891-a0f2-9358d8714a58) — saying in the dialog how long invites last
+- **Pick:** Option 1, with option 2's tabs. Built as: [`designs/21-publisher-teams/chosen.tsx`](../../designs/21-publisher-teams/chosen.tsx)
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Three roles:** owner (one per publisher; everything, and hands the publisher on), admin (invites and removes people, verification, appeals, and designs), designer (makes, edits and publishes promotions, and sees their reports). Nobody is invited as owner.
+  - **A Team page in the studio** for everyone on the team. The owner and admins invite by address and role on one line, change roles from a menu that says what each allows, and remove people; designers see the team without those controls.
+  - **Below the invite line, two tabs:** Members · N, a table of the team with when each joined and their role, and Invited · N (owner and admins only), the invites still waiting.
+  - **Invites are emailed** from `invites@unicornemail.com` (React Email, Resend, no tracking) and last 14 days. Each waiting invite has Resend email, Copy link and Withdraw.
+  - **The invitee** opens the link, signs up first if they're new, and joins with Join the team, or declines.
+  - **A publisher switcher** replaces the logo at the top of the studio's sidebar, listing every publisher you belong to with your role there.
+  - **Role changes, invites, joins and removals are audited and checked on the server.**

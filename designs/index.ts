@@ -69,6 +69,10 @@ import ButtonBuilder from './20-follow-links/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
+import OneTeamPage from './21-publisher-teams/option-1';
+import InviteInASidePanel from './21-publisher-teams/option-2';
+import YourPublishers from './21-publisher-teams/option-3';
+import TeamPageWithTabs from './21-publisher-teams/chosen';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -137,5 +141,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'19-analytics/option-3': AudienceOverTime,
 	'20-follow-links/option-1': ShareDialog,
 	'20-follow-links/option-2': AFollowPage,
-	'20-follow-links/option-3': ButtonBuilder
+	'20-follow-links/option-3': ButtonBuilder,
+	'21-publisher-teams/option-1': OneTeamPage,
+	'21-publisher-teams/option-2': InviteInASidePanel,
+	'21-publisher-teams/option-3': YourPublishers,
+	'21-publisher-teams/chosen': TeamPageWithTabs
 };
