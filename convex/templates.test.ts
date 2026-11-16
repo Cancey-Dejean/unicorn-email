@@ -5,7 +5,7 @@ import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 import { starters } from './lib/starters';
-import { maxSourceLength } from './lib/templateLimits';
+import { maxPastPromotions, maxSourceLength } from './lib/templateLimits';
 import { publishRevision, storeArtifact } from './promotions';
 import { modules } from './test.setup';
 
@@ -624,4 +624,45 @@ describe('starting a promotion (issue 70)', () => {
 			)
 		).toBe('FORBIDDEN');
 	});
+});
+
+test('past promotions stop at the most recent few', async () => {
+	const { t, owner, alderOak } = await withTemplate();
+	await t.run(async (ctx) => {
+		const userId = (await ctx.db.query('users').first())!._id;
+		for (let i = 0; i <= maxPastPromotions; i++) {
+			const promotionId = await ctx.db.insert('promotions', {
+				publisherId: alderOak,
+				title: `Sent ${i}`,
+				createdBy: userId,
+				status: 'active'
+			});
+			await ctx.db.insert('templates', {
+				publisherId: alderOak,
+				name: `Sent ${i}`,
+				promotionId,
+				html: '',
+				css: '',
+				version: 1,
+				createdBy: userId,
+				updatedBy: userId,
+				updatedAt: 0
+			});
+			const artifactId = await storeArtifact(ctx, {
+				publisherId: alderOak,
+				html: '<p>x</p>',
+				css: ''
+			});
+			await publishRevision(ctx, {
+				promotionId,
+				artifactId,
+				title: 'x',
+				preheader: '',
+				publishedBy: userId
+			});
+		}
+	});
+	const past = await owner.query(api.templates.pastPromotions, { publisherId: alderOak });
+	expect(past).toHaveLength(maxPastPromotions);
+	expect(past[0]?.title).toBe(`Sent ${maxPastPromotions}`);
 });

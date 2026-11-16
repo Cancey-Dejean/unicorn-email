@@ -19,7 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { starterGoals, starters, type StarterGoal } from '@/convex/lib/starters';
-import { maxNameLength } from '@/convex/lib/templateLimits';
+import { maxNameLength, maxPastPromotions } from '@/convex/lib/templateLimits';
 import { rateLimitRefusal } from '@/lib/rate-limits';
 import { editorHref, studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
@@ -158,6 +158,11 @@ export function NewPromotionPage() {
 						<TabsTrigger value="past">Past promotions{past ? ` · ${past.length}` : ''}</TabsTrigger>
 					</TabsList>
 				</Tabs>
+				{source === 'past' && past && past.length >= maxPastPromotions ? (
+					<p className="text-sm text-muted-foreground">
+						Your {maxPastPromotions} most recent published promotions.
+					</p>
+				) : null}
 				{source === 'starters' ? (
 					<>
 						<ToggleGroup

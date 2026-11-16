@@ -5,7 +5,12 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { requirePublisherMember } from './lib/auth';
 import { starterById } from './lib/starters';
 import { spendRate } from './lib/rateLimits';
-import { maxNameLength, maxNoteLength, maxSourceLength } from './lib/templateLimits';
+import {
+	maxNameLength,
+	maxNoteLength,
+	maxPastPromotions,
+	maxSourceLength
+} from './lib/templateLimits';
 
 // Templates and their revision history (issue 41). Every function acts for one publisher and
 // checks the caller's membership of it (PLAN.md, "Authorization rules" 3): a template of
@@ -435,8 +440,9 @@ export const start = mutation({
 });
 
 /**
- * The publisher's promotions that have been published, newest first, with their drafts' HTML
- * and CSS for previews, to start a new promotion from (issue 70).
+ * The publisher's most recent promotions that have been published, newest first, with their
+ * drafts' HTML and CSS for previews, to start a new promotion from (issue 70). Only the newest
+ * `maxPastPromotions` are read in full: each carries its whole design for its preview.
  */
 export const pastPromotions = query({
 	args: { publisherId: v.id('publishers') },
@@ -456,7 +462,11 @@ export const pastPromotions = query({
 				.query('promotions')
 				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
 				.collect()
-		).filter((p) => p.currentRevisionId !== undefined && p.status !== 'removed');
+		)
+			.filter((p) => p.currentRevisionId !== undefined && p.status !== 'removed')
+			// Newest first by when they were made, which is the order they went out in nearly always.
+			.sort((a, b) => b._creationTime - a._creationTime)
+			.slice(0, maxPastPromotions);
 		const rows = await Promise.all(
 			promotions.map(async (p) => {
 				const [revision, draft] = await Promise.all([
