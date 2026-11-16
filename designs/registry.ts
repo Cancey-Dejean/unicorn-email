@@ -1896,5 +1896,111 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '22-template-gallery',
+		title: 'Template gallery and snippets',
+		scope:
+			'Starting a promotion from Unicorn Email’s starter templates, your own templates or a past promotion, and snippets: pieces of HTML promotions share, inserted in the editor. Starters are checked like any promotion, and inserting a snippet copies it in. Each option switches between where you start and the editor.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 70,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One place to start',
+				summary:
+					'New promotion opens a full-page picker: starters by goal, your templates and past promotions as tabs, then a name and Start. In the editor, a Snippets dialog to insert one or make a new one.',
+				mobbin: [
+					{
+						app: 'Mailchimp',
+						url: 'https://mobbin.com/screens/47854fa3-cef9-4c87-a316-bb0cdaec2e52',
+						taken:
+							'Choosing a template in a full-page view over the app, with a close in the corner.'
+					},
+					{
+						app: 'Squarespace',
+						url: 'https://mobbin.com/screens/4b685ff1-ec9c-47fb-8479-8cd1a212b279',
+						taken: 'Goals as tabs across the top, “Previously used” among them, and Start blank.'
+					},
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/547b43d7-4183-401a-bb28-f9fb1ce7b47f',
+						taken: '“Add a snippet” as a small dialog over the editor, with search and Create.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Templates page with sections',
+				summary:
+					'The Templates page gains starters above your templates and a Snippets tab; each promotion’s menu gets Duplicate and Save as template. In the editor, snippets sit in a panel beside the code.',
+				mobbin: [
+					{
+						app: 'Wix',
+						url: 'https://mobbin.com/screens/29f7f87b-1b77-4d1e-aff4-58b048535a76',
+						taken: '“Designed templates” as a section of tall previews named by what they’re for.'
+					},
+					{
+						app: 'Airtable',
+						url: 'https://mobbin.com/screens/a2f280ad-4f7f-4b90-aca0-669408121693',
+						taken: 'A duplicate dialog with the new name and switches for what comes along.'
+					},
+					{
+						app: 'Pipedrive',
+						url: 'https://mobbin.com/screens/638a2296-7814-4e7f-bb54-9068e8b1a22d',
+						taken: 'Saved rows as a searchable column of previews beside the email.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'A library with a large preview',
+				summary:
+					'A Library page: starters by goal, your templates, past promotions and snippets down the left, cards in the middle, the chosen one large on the right. In the editor, save selected HTML as a snippet.',
+				mobbin: [
+					{
+						app: 'Flodesk',
+						url: 'https://mobbin.com/screens/ae778614-ca13-466e-a21e-514fb7de721a',
+						taken: '“What’s your goal?” as a plain list down the left of the templates.'
+					},
+					{
+						app: 'Salesforce',
+						url: 'https://mobbin.com/screens/54491d87-66f5-49cb-a229-47e179f62c29',
+						taken: 'The layouts as small cards with a large preview of the chosen one beside them.'
+					},
+					{
+						app: 'Flodesk',
+						url: 'https://mobbin.com/screens/ce6cd555-f787-4cac-98ff-29ced8bc4eeb',
+						taken: 'Saved blocks as a column of previews beside the email, to drop back in.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1, with option 3’s snippets sheet',
+				summary:
+					'Option 1’s full-page picker for starters, your templates and past promotions, and in the editor option 3’s Snippets sheet: insert one, or save the selected HTML as a new one.',
+				chosen: true,
+				mobbin: [
+					{
+						app: 'Mailchimp',
+						url: 'https://mobbin.com/screens/47854fa3-cef9-4c87-a316-bb0cdaec2e52',
+						taken:
+							'Choosing a template in a full-page view over the app, with a close in the corner.'
+					},
+					{
+						app: 'Squarespace',
+						url: 'https://mobbin.com/screens/4b685ff1-ec9c-47fb-8479-8cd1a212b279',
+						taken: 'Goals as tabs across the top, “Previously used” among them, and Start blank.'
+					},
+					{
+						app: 'Flodesk',
+						url: 'https://mobbin.com/screens/ce6cd555-f787-4cac-98ff-29ced8bc4eeb',
+						taken: 'Saved blocks as a column of previews beside the email, to drop back in.'
+					}
+				]
+			}
+		]
 	}
 ];

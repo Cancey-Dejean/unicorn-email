@@ -626,3 +626,28 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **The invitee** opens the link, signs up first if they're new, and joins with Join the team, or declines.
   - **A publisher switcher** replaces the logo at the top of the studio's sidebar, listing every publisher you belong to with your role there.
   - **Role changes, invites, joins and removals are audited and checked on the server.**
+
+### 22 — Template gallery and snippets
+
+- **Date:** 2026-11-16
+- **Issue:** #70. All three options share the mock starters, Alder & Oak's templates, past promotions and snippets, a scaled preview, and the editor frame (`designs/22-template-gallery/parts/`). Starters are Unicorn Email's and checked like any promotion; starting from one, a template or a past promotion makes a copy. Inserting a snippet copies its HTML (and CSS) in, so later changes to it never reach promotions already sent. Controls at the bottom right switch between where you start and the editor.
+- **Options:**
+  1. [`designs/22-template-gallery/option-1.tsx`](../../designs/22-template-gallery/option-1.tsx) — One place to start: New promotion opens a full-page picker with starters by goal, your templates and past promotions as tabs, then a name and Start. In the editor, a Snippets dialog to insert one or make a new one.
+     - Mobbin: [Mailchimp — select a template](https://mobbin.com/screens/47854fa3-cef9-4c87-a316-bb0cdaec2e52) — choosing a template in a full-page view over the app, with a close in the corner
+     - Mobbin: [Squarespace — templates store](https://mobbin.com/screens/4b685ff1-ec9c-47fb-8479-8cd1a212b279) — goals as tabs across the top, "Previously used" among them, and Start blank
+     - Mobbin: [Kit — add a snippet](https://mobbin.com/screens/547b43d7-4183-401a-bb28-f9fb1ce7b47f) — "Add a snippet" as a small dialog over the editor, with search and Create
+  2. [`designs/22-template-gallery/option-2.tsx`](../../designs/22-template-gallery/option-2.tsx) — Templates page with sections: starters above your templates and a Snippets tab; Duplicate and Save as template on each promotion; a snippets panel beside the code.
+     - Mobbin: [Wix — email templates](https://mobbin.com/screens/29f7f87b-1b77-4d1e-aff4-58b048535a76) — "Designed templates" as a section of tall previews named by what they're for
+     - Mobbin: [Airtable — duplicate](https://mobbin.com/screens/a2f280ad-4f7f-4b90-aca0-669408121693) — a duplicate dialog with the new name and switches for what comes along
+     - Mobbin: [Pipedrive — content editor rows](https://mobbin.com/screens/638a2296-7814-4e7f-bb54-9068e8b1a22d) — saved rows as a searchable column of previews beside the email
+  3. [`designs/22-template-gallery/option-3.tsx`](../../designs/22-template-gallery/option-3.tsx) — A library with a large preview: starters by goal, your templates, past promotions and snippets down the left, cards in the middle, the chosen one large on the right. In the editor, a Snippets sheet with Save selection.
+     - Mobbin: [Flodesk — templates by goal](https://mobbin.com/screens/ae778614-ca13-466e-a21e-514fb7de721a) — "What's your goal?" as a plain list down the left of the templates
+     - Mobbin: [Salesforce — email layout](https://mobbin.com/screens/54491d87-66f5-49cb-a229-47e179f62c29) — the layouts as small cards with a large preview of the chosen one beside them
+     - Mobbin: [Flodesk — favorite blocks](https://mobbin.com/screens/ce6cd555-f787-4cac-98ff-29ced8bc4eeb) — saved blocks as a column of previews beside the email, to drop back in
+- **Pick:** Option 1, with option 3's snippets sheet. Built as: [`designs/22-template-gallery/chosen.tsx`](../../designs/22-template-gallery/chosen.tsx)
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **New promotion opens one full-page picker** with three tabs: Starters (Unicorn Email's, filtered by goal: Launch, Sale, Story, Newsletter, Seasonal), Your templates, and Past promotions. Start blank stays in the corner. Picking one shows a bar at the foot with the promotion's name and Start promotion.
+  - **Starters are Unicorn Email's,** shared by every publisher, and pass the sanitizer and the prepublish checks. Starting from one makes the publisher's own copy.
+  - **A past promotion starts a copy:** a new draft with its design; its history, reports and who received it stay with the original.
+  - **Snippets are the publisher's** pieces of HTML (with their CSS). In the editor, a Snippets sheet on the right lists them with previews and Insert, which copies one in. Save selection keeps the HTML selected in the code as a new snippet, with a name.

@@ -70,7 +70,11 @@ export const builtDesigns = [
 	'21-publisher-teams/option-1',
 	'21-publisher-teams/option-2',
 	'21-publisher-teams/option-3',
-	'21-publisher-teams/chosen'
+	'21-publisher-teams/chosen',
+	'22-template-gallery/option-1',
+	'22-template-gallery/option-2',
+	'22-template-gallery/option-3',
+	'22-template-gallery/chosen'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

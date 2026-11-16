@@ -73,6 +73,10 @@ import OneTeamPage from './21-publisher-teams/option-1';
 import InviteInASidePanel from './21-publisher-teams/option-2';
 import YourPublishers from './21-publisher-teams/option-3';
 import TeamPageWithTabs from './21-publisher-teams/chosen';
+import OnePlaceToStart from './22-template-gallery/option-1';
+import TemplatesPageWithSections from './22-template-gallery/option-2';
+import LibraryWithPreview from './22-template-gallery/option-3';
+import PickerWithSnippetsSheet from './22-template-gallery/chosen';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -145,5 +149,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'21-publisher-teams/option-1': OneTeamPage,
 	'21-publisher-teams/option-2': InviteInASidePanel,
 	'21-publisher-teams/option-3': YourPublishers,
-	'21-publisher-teams/chosen': TeamPageWithTabs
+	'21-publisher-teams/chosen': TeamPageWithTabs,
+	'22-template-gallery/option-1': OnePlaceToStart,
+	'22-template-gallery/option-2': TemplatesPageWithSections,
+	'22-template-gallery/option-3': LibraryWithPreview,
+	'22-template-gallery/chosen': PickerWithSnippetsSheet
 };
