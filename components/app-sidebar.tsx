@@ -101,12 +101,15 @@ export type Persona = keyof typeof personas;
 export function AppSidebar({
 	persona = 'subscriber',
 	navMain,
+	header,
 	footer,
 	...props
 }: React.ComponentProps<typeof Sidebar> & {
 	persona?: Persona;
 	/** Real navigation for the app. Replaces the persona's mock lists, which only /design shows. */
 	navMain?: NavItem[];
+	/** Replaces the Unicorn Email mark at the top, as a publisher switcher does. */
+	header?: React.ReactNode;
 	/** Replaces the placeholder user menu. */
 	footer?: React.ReactNode;
 }) {
@@ -114,16 +117,18 @@ export function AppSidebar({
 	return (
 		<Sidebar collapsible="icon" {...props}>
 			<SidebarHeader>
-				<SidebarMenu>
-					<SidebarMenuItem>
-						<SidebarMenuButton size="lg" tooltip="Unicorn Email">
-							<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-								U
-							</span>
-							<span className="text-base font-semibold">Unicorn Email</span>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-				</SidebarMenu>
+				{header ?? (
+					<SidebarMenu>
+						<SidebarMenuItem>
+							<SidebarMenuButton size="lg" tooltip="Unicorn Email">
+								<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+									U
+								</span>
+								<span className="text-base font-semibold">Unicorn Email</span>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					</SidebarMenu>
+				)}
 			</SidebarHeader>
 			<SidebarContent>
 				{navMain ? (
