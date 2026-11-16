@@ -115,6 +115,18 @@ describe('follow', () => {
 		expect((await subscriptions())[0]).toMatchObject({ publisherId: northwind, source: 'brands' });
 	});
 
+	test('records a follow from a follow link as coming from there (issue 68)', async () => {
+		const { as, subscriptions, northwind } = await seed();
+		await as('subscriber').mutation(api.subscriptions.follow, {
+			publisherId: northwind,
+			source: 'follow_link'
+		});
+		expect((await subscriptions())[0]).toMatchObject({
+			publisherId: northwind,
+			source: 'follow_link'
+		});
+	});
+
 	test('following again while subscribed keeps the first consent', async () => {
 		const { as, subscriptions, northwind } = await seed();
 		const subscriber = as('subscriber');

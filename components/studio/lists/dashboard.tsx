@@ -14,6 +14,7 @@ import { formatCount, type StudioPromotion } from '@/lib/studio';
 import { PromotionActions } from './promotion-actions';
 import { StatusBadge } from './status-badge';
 import { TemplateThumb } from './template-thumb';
+import { GetFollowers } from './get-followers';
 import { useStudioPublisher } from './use-studio-publisher';
 
 type Section = { title: string; hint: string; rows: StudioPromotion[] };
@@ -86,6 +87,9 @@ export function StudioDashboard() {
 				{summary.followers === 1 ? 'follower' : 'followers'}. {summary.publishedThisMonth}{' '}
 				{summary.publishedThisMonth === 1 ? 'promotion' : 'promotions'} published this month.
 			</p>
+			{publisher?.status === 'approved' ? (
+				<GetFollowers name={publisher.name} slug={publisher.slug} />
+			) : null}
 			{drafts.length ? (
 				<Sections
 					sections={[{ title: 'Pick up where you left off', hint: 'Your drafts.', rows: drafts }]}

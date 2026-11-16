@@ -69,6 +69,8 @@ export const consentSource = v.union(
 	v.literal('subscriptions'),
 	/** The Brands directory, which replaced Discover (issue 166). */
 	v.literal('brands'),
+	/** A publisher's shared follow link, `/f/<slug>` (issue 68). */
+	v.literal('follow_link'),
 	v.literal('seed')
 );
 

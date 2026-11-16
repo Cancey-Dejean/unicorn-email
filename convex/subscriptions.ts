@@ -58,7 +58,9 @@ const followSource = v.union(
 	v.literal('onboarding'),
 	v.literal('discover'),
 	v.literal('subscriptions'),
-	v.literal('brands')
+	v.literal('brands'),
+	/** A publisher's shared follow link (issue 68). */
+	v.literal('follow_link')
 );
 
 /**

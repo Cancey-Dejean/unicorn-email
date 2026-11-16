@@ -1,3 +1,4 @@
+import { publisherStatus } from './schema';
 import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { followerCount } from './campaigns';
@@ -25,10 +26,20 @@ export const publicationStatus = v.union(
 	v.literal('removed')
 );
 
-/** The publishers the caller is a member of, by name. Empty for anyone else. */
+/**
+ * The publishers the caller is a member of, by name, with the slug and status their follow link
+ * needs (issue 68). Empty for anyone else.
+ */
 export const publishers = query({
 	args: {},
-	returns: v.array(v.object({ _id: v.id('publishers'), name: v.string() })),
+	returns: v.array(
+		v.object({
+			_id: v.id('publishers'),
+			name: v.string(),
+			slug: v.string(),
+			status: publisherStatus
+		})
+	),
 	handler: async (ctx) => {
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
@@ -41,7 +52,14 @@ export const publishers = query({
 		const rows = await Promise.all(
 			memberships.map(async (m) => {
 				const publisher = await ctx.db.get(m.publisherId);
-				return publisher && { _id: publisher._id, name: publisher.name };
+				return (
+					publisher && {
+						_id: publisher._id,
+						name: publisher.name,
+						slug: publisher.slug,
+						status: publisher.status
+					}
+				);
 			})
 		);
 		return rows.filter((r) => r !== null).sort((a, b) => a.name.localeCompare(b.name));

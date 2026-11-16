@@ -31,7 +31,7 @@ async function seeded() {
 test("a designer sees their own publisher's promotions: the draft and the published one", async () => {
 	const { alderOak, publisherId } = await seeded();
 	expect(await alderOak.query(api.studio.publishers, {})).toEqual([
-		{ _id: publisherId, name: 'Alder & Oak' }
+		{ _id: publisherId, name: 'Alder & Oak', slug: 'alder-oak', status: 'approved' }
 	]);
 
 	const rows = await alderOak.query(api.studio.promotions, { publisherId });
