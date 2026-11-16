@@ -116,20 +116,7 @@ export function AppSidebar({
 	const data = personas[persona];
 	return (
 		<Sidebar collapsible="icon" {...props}>
-			<SidebarHeader>
-				{header ?? (
-					<SidebarMenu>
-						<SidebarMenuItem>
-							<SidebarMenuButton size="lg" tooltip="Unicorn Email">
-								<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-									U
-								</span>
-								<span className="text-base font-semibold">Unicorn Email</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-					</SidebarMenu>
-				)}
-			</SidebarHeader>
+			<SidebarHeader>{header ?? <AppMark />}</SidebarHeader>
 			<SidebarContent>
 				{navMain ? (
 					<NavMain items={navMain} />
@@ -143,5 +130,21 @@ export function AppSidebar({
 			</SidebarContent>
 			<SidebarFooter>{footer ?? <NavUser user={user} />}</SidebarFooter>
 		</Sidebar>
+	);
+}
+
+/** The Unicorn Email mark at the top of the sidebar. */
+export function AppMark() {
+	return (
+		<SidebarMenu>
+			<SidebarMenuItem>
+				<SidebarMenuButton size="lg" tooltip="Unicorn Email">
+					<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+						U
+					</span>
+					<span className="text-base font-semibold">Unicorn Email</span>
+				</SidebarMenuButton>
+			</SidebarMenuItem>
+		</SidebarMenu>
 	);
 }

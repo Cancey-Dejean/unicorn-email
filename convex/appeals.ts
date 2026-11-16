@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
-import { requirePublisherMember } from './lib/auth';
+import { isManager, managerRoles, requirePublisherMember } from './lib/auth';
 import type { Doc, Id } from './_generated/dataModel';
 import { decisionInForce, isDecision, promotionTitle } from './lib/appealDecisions';
 import { maxAppealLength, maxStandingActions } from './lib/appeals';
@@ -32,7 +32,7 @@ const action = v.object({
 	)
 });
 
-/** The publisher's standing. Members only; only an owner can appeal. */
+/** The publisher's standing. Members only; only an owner or admin can appeal. */
 export const standing = query({
 	args: { publisherId: v.id('publishers') },
 	returns: v.object({
@@ -103,7 +103,7 @@ export const standing = query({
 			name: publisher.name,
 			status: publisher.status,
 			statusReason: publisher.status === 'suspended' ? publisher.statusReason : undefined,
-			canAppeal: membership.role === 'owner',
+			canAppeal: isManager(membership.role),
 			actions,
 			more: events.length > listed.length
 		};
@@ -111,14 +111,14 @@ export const standing = query({
 });
 
 /**
- * Appeal a decision, once, while it's still in force. Owners only. The message is what the admin
+ * Appeal a decision, once, while it's still in force. Owners and admins only. The message is what the admin
  * reads; it can't be changed once sent.
  */
 export const appeal = mutation({
 	args: { publisherId: v.id('publishers'), decisionId: v.id('auditEvents'), message: v.string() },
 	returns: v.null(),
 	handler: async (ctx, { publisherId, decisionId, message }) => {
-		const { user } = await requirePublisherMember(ctx, publisherId, ['owner']);
+		const { user } = await requirePublisherMember(ctx, publisherId, managerRoles);
 		const text = message.trim();
 		if (!text || text.length > maxAppealLength) {
 			throw new ConvexError({ code: 'INVALID', field: 'message' });
