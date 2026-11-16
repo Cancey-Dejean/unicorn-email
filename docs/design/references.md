@@ -705,3 +705,31 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Every row ends in a menu** with Label, Mark read, Archive, Favorite and Mute, each showing its key.
   - **Keyboard:** the shortcuts above, a searchable list on ?, and ⌘K for commands (act on the selection or focused promotion, search, save a search, go to any folder, label or view). Bulk actions keep the existing ones and add Label and Mute.
 - **As built (issue 72):** the folders stay real tabs, with views as buttons after them. Unread is a filter in every folder but Unread itself. Add view sits beside the tabs from tablet width up; on phones, Save as view in the filter row does the same. A view's tab is current while the list shows exactly what it keeps, and Remove view then replaces Save as view. Shortcuts pause while the reading pane is open, as it has its own actions.
+
+### 25 — Installable app and offline reading
+
+- **Date:** 2026-11-16
+- **Issue:** #73. All three options share the mock state (design 02's inbox, with the promotions already opened kept on the device, an online switch and changes waiting to sync), the offline-aware inbox table, the reader sheet and the install steps (`designs/25-installable-app/parts/`). Every option keeps each promotion you open on the device, opens only those offline, and holds changes made offline until the connection is back. Install is a button where the browser offers one (Chrome, Edge, Android) and steps for Safari on iPhone and iPad, which has none. Controls at the bottom right switch between each option's screens.
+- **Options:**
+  1. [`designs/25-installable-app/option-1.tsx`](../../designs/25-installable-app/option-1.tsx) — Kept as you read: nothing to manage; Install app in the header opens a short popover; offline, a bar says so, unopened promotions stay listed but greyed, and waiting changes are counted, then confirmed once synced.
+     - Mobbin: [Base — get the mobile app](https://mobbin.com/screens/54a9d37e-f506-441e-a095-3948604f9df1) — install offered small and out of the way, never blocking the page
+     - Mobbin: [Podia — disconnected](https://mobbin.com/screens/9aa533e5-2042-4aaf-9470-097fef5f080c) — a plain bar inside the page saying you're disconnected and what that means
+     - Mobbin: [Docusign — sync pending](https://mobbin.com/screens/42948b73-a83c-40c0-819c-6f96133201dc) — "Sync pending" on the row itself, so you see which change is waiting
+     - Mobbin: [Matter — sync complete](https://mobbin.com/screens/a74513f3-68dd-43b9-91ba-a3285a271b7d) — a short note when syncing finishes, then out of the way
+  2. [`designs/25-installable-app/option-2.tsx`](../../designs/25-installable-app/option-2.tsx) — An On this device folder: a fifth tab listing what's kept, its size and Remove all; install offered once as a card above the list; offline, the other folders wait for the connection.
+     - Mobbin: [Singapore Airlines — downloaded](https://mobbin.com/screens/e62c023c-202c-4d8c-a56a-d0c51398ca65) — Downloaded as a tab beside All, with how much is stored and Delete all on one line
+     - Mobbin: [Headspace — available offline](https://mobbin.com/screens/43d841d6-90be-4f12-8082-874271af24ea) — "Available offline" as its own list, cleared with one button
+     - Mobbin: [Notion — desktop app](https://mobbin.com/screens/09c6a582-6d39-42ff-a9ed-b1a7ee39cc8e) — the app offered once, with what it adds as a short list, and a way to skip
+     - Mobbin: [Docusign — sync pending](https://mobbin.com/screens/42948b73-a83c-40c0-819c-6f96133201dc) — "Sync pending" on the row itself
+  3. [`designs/25-installable-app/option-3.tsx`](../../designs/25-installable-app/option-3.tsx) — A sync status in the header: Up to date or Offline with changes waiting, opening a panel with the connection, what's on this device, each waiting change and when it last synced; offline, the list shows only this device; Get the app opens steps for each browser.
+     - Mobbin: [Crouton — sync status](https://mobbin.com/screens/2ec1d29c-8a03-4e15-9022-bdbc2c9de4dd) — sync status as a short list: account, storage, items in the cloud, items on device
+     - Mobbin: [talabat — add to home screen](https://mobbin.com/screens/2f68839e-8d97-493c-934f-6d0a0686860b) — numbered steps for the iPhone home screen, one action each
+     - Mobbin: [Arc Search — home screen](https://mobbin.com/screens/6f3c045d-a951-49f7-9abd-b6073570e1eb) — one clear reason to install up top, with Maybe later beside the main button
+     - Mobbin: [Qantas — not connected](https://mobbin.com/screens/18f77caf-19d5-4199-98b4-a36f34096d23) — offline said once, plainly, without replacing what you can still use
+- **Pick:** Option 1. Built as: [`designs/25-installable-app/option-1.tsx`](../../designs/25-installable-app/option-1.tsx)
+- **Reason:** Owner's choice on 2026-11-16, with the install popover's tabs fixed to fit ("Chrome or Edge" and "iPhone or iPad"; Android is named in the text under the first).
+- **What this settles:**
+  - **Nothing to manage.** Each promotion you open is kept on that device, with its images, so it opens offline. Promotions you haven't opened aren't downloaded ahead.
+  - **Install app** sits in the inbox header while the app isn't installed. Its popover says what you get (its own window, offline reading of what you've opened, notifications like any app), then installs through the browser where it can, or shows the Share, Add to Home Screen steps on iPhone and iPad.
+  - **Offline**, a bar under the folders says so and that opened promotions still open. Unopened ones stay in the list, greyed, marked Not on this device, and don't open. An open promotion offline says it's the copy on the device and that links open once you're back.
+  - **Changes made offline** (read, unread, favorite, archive) apply on the device straight away, say Waiting to sync on their row, are counted in the bar, and are sent when the connection returns; a short note then says how many synced.

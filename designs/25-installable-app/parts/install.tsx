@@ -70,12 +70,17 @@ export function InstallWays({
 	return (
 		<Tabs defaultValue={platform}>
 			<TabsList className="w-full">
-				<TabsTrigger value="button">Chrome, Edge or Android</TabsTrigger>
-				<TabsTrigger value="iphone">iPhone or iPad</TabsTrigger>
+				<TabsTrigger value="button" className="min-w-0">
+					Chrome or Edge
+				</TabsTrigger>
+				<TabsTrigger value="iphone" className="min-w-0">
+					iPhone or iPad
+				</TabsTrigger>
 			</TabsList>
 			<TabsContent value="button" className="grid gap-3 pt-3">
 				<p className="text-sm text-muted-foreground">
-					Your browser asks once to confirm, and Unicorn Email opens in its own window.
+					On a computer or an Android phone, your browser asks once to confirm, and Unicorn Email
+					opens in its own window.
 				</p>
 				<Button onClick={onInstall} disabled={installed} className="justify-self-start">
 					{installed ? <CheckIcon /> : <MonitorDownIcon />}

@@ -2179,12 +2179,13 @@ export const groups: DesignGroup[] = [
 		scope:
 			'Installing Unicorn Email from the browser (a button where the browser offers one, steps for Safari on iPhone and iPad), keeping promotions you have opened readable offline, showing what is and is not on this device, and changes made offline waiting until the connection is back.',
 		persona: 'subscriber',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 73,
 		options: [
 			{
 				slug: 'option-1',
 				title: 'Kept as you read',
+				chosen: true,
 				summary:
 					'Every promotion you open is kept on this device, with nothing to manage. Install is one header button with a short popover. Offline, a bar says so, unopened promotions stay listed but greyed, and waiting changes are counted, then confirmed when you are back.',
 				mobbin: [
