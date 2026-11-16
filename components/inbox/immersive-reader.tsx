@@ -70,7 +70,9 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId);
+	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId, {
+		fullScreen: true
+	});
 	// Paging follows the folder and publisher filter; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(

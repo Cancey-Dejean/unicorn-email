@@ -1,7 +1,9 @@
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { unfollowWindowMs } from './lib/analytics';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import type { consentSource } from './schema';
@@ -92,7 +94,21 @@ export const unfollow = mutation({
 	handler: async (ctx, { publisherId }) => {
 		const user = await requireUser(ctx);
 		const subscription = await activeSubscription(ctx, user._id, publisherId);
-		if (subscription) await ctx.db.patch(subscription._id, { revokedAt: Date.now() });
+		if (subscription === null) return null;
+		const now = Date.now();
+		await ctx.db.patch(subscription._id, { revokedAt: now });
+		// Counts against the promotions that arrived in the last week (issue 67), once each.
+		const recent = await ctx.db
+			.query('inboxDeliveries')
+			.withIndex('by_subscriber_received', (q) =>
+				q.eq('subscriberId', user._id).gte('receivedAt', now - unfollowWindowMs)
+			)
+			.collect();
+		for (const delivery of recent) {
+			if (delivery.publisherId !== publisherId || delivery.unfollowedAfter) continue;
+			await ctx.db.patch(delivery._id, { unfollowedAfter: true });
+			await bump(ctx, delivery, 'unfollowed', 1);
+		}
 		return null;
 	}
 });

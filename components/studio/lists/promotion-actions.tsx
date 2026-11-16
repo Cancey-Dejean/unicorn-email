@@ -144,6 +144,11 @@ export function PromotionActions({
 						</DropdownMenuItem>
 					) : null}
 					<DropdownMenuItem onClick={() => setPreviewing(true)}>Preview</DropdownMenuItem>
+					{promotion.status === 'published' || promotion.status === 'removed' ? (
+						<DropdownMenuItem render={<Link href={`/studio/report/${promotion._id}`} />}>
+							Report
+						</DropdownMenuItem>
+					) : null}
 					{promotion.status === 'removed' ? null : <DropdownMenuSeparator />}
 					{promotion.status === 'removed' ? null : promotion.visibility === 'public' ? (
 						<DropdownMenuItem disabled={changing} onClick={() => void change('subscribers')}>
