@@ -365,9 +365,13 @@ export function InboxList() {
 				aria-label="Folders and views"
 				className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b px-4"
 			>
+				{/* On a saved view no folder is current, and a folder opens with no search or filters. */}
 				<Tabs
-					value={view.folder}
-					onValueChange={(value) => isFolder(value) && navigate({ ...view, folder: value })}
+					value={saved ? null : view.folder}
+					onValueChange={(value) =>
+						isFolder(value) &&
+						navigate(saved ? { folder: value, q: '' } : { ...view, folder: value })
+					}
 				>
 					<TabsList aria-label="Folders">
 						{folders.map((folder) => (

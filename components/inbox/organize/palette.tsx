@@ -179,7 +179,7 @@ export function Palette({
 								>
 									<BookmarkIcon />
 									{v.name}
-									<span className="ms-auto text-xs text-muted-foreground">View</span>
+									<CommandShortcut className="tracking-normal">View</CommandShortcut>
 								</CommandItem>
 							))}
 							{labels.map((l) => (
@@ -190,7 +190,7 @@ export function Palette({
 								>
 									<LabelDot color={l.color} className="mx-1" />
 									{l.name}
-									<span className="ms-auto text-xs text-muted-foreground">Label</span>
+									<CommandShortcut className="tracking-normal">Label</CommandShortcut>
 								</CommandItem>
 							))}
 						</CommandGroup>
