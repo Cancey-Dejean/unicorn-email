@@ -677,3 +677,30 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Notification settings** above the list holds the two channels: the email digest (daily or weekly, at 8am in the subscriber's time zone, to their sign-in address, skipped when nothing arrived) and browser notifications for this browser, with what to do when the browser blocks them.
   - **Notices only:** the digest lists each promotion's publisher, name and when, linking into the inbox; a browser notification shows the publisher and name. Promotions themselves are never emailed. The digest comes from `digest@unicornemail.com` (React Email, Resend, no tracking) with links to change it or turn it off.
   - **Notifications are separate from following.** Turning them off never unfollows; unfollowing stops them.
+
+### 24 — Inbox organization and power-user tools
+
+- **Date:** 2026-11-16
+- **Issue:** #72. All three options share the mock state (labels, muted publishers, saved searches on top of design 02's inbox), the inbox table with label chips and a Muted mark, the label list, the mute dialog, the command palette and the shortcuts (`designs/24-inbox-organization/parts/`). Every option runs the same keys: J and K move, X selects, E archives, S favorites, U marks read or unread, L labels, M mutes the publisher, / searches, ? lists the shortcuts and ⌘K opens commands. Single keys never fire while typing or with a dialog or menu open. Controls at the bottom right switch between each option's key screens.
+- **Options:**
+  1. [`designs/24-inbox-organization/option-1.tsx`](../../designs/24-inbox-organization/option-1.tsx) — Labels down the left: a column with the folders, labels with counts and a plus, then saved searches; Label and Mute in the bulk toolbar.
+     - Mobbin: [Cloaked — inbox with categories](https://mobbin.com/screens/be1d5c4b-2c3a-4173-b04d-5aa37f46609c) — a second column with the mailboxes, then categories under their own heading with a plus to add one
+     - Mobbin: [Proton — label as](https://mobbin.com/screens/c4463e29-f21c-414f-9bc6-ff781741d52d) — Label as from the bulk toolbar, a list with a filter field and a tick per label
+     - Mobbin: [Zendesk — keyboard shortcuts](https://mobbin.com/screens/f679b815-490f-4349-a70b-36c23bb89a18) — the shortcuts dialog in two columns, grouped by where they work, keys as chips
+  2. [`designs/24-inbox-organization/option-2.tsx`](../../designs/24-inbox-organization/option-2.tsx) — Everything from ⌘K: the inbox as today, with the search field turned into Search or run a command, a key hint line at the foot, and where you are as chips.
+     - Mobbin: [Superhuman Mail — command](https://mobbin.com/screens/1f3fb485-0f95-4826-bca2-74fed2449f6f) — one command box over the inbox listing actions such as Label, each with its key on the right
+     - Mobbin: [ClickUp — search and commands](https://mobbin.com/screens/137326d0-2a37-48a8-8d27-cf85dee3d85e) — search and commands in one box at the top of the page, with a hint along its foot
+     - Mobbin: [Notion Mail — inbox filters](https://mobbin.com/screens/8aec2e56-7abe-4a9f-8117-b4e5392db612) — what the list is showing as removable chips above it
+  3. [`designs/24-inbox-organization/option-3.tsx`](../../designs/24-inbox-organization/option-3.tsx) — Views beside the folders: saved searches as tabs after the folders, Label, Publisher and Unread filters with Save as view, and a menu at the end of each row.
+     - Mobbin: [Notion Mail — views](https://mobbin.com/screens/56b847ba-3585-4b1e-9c84-3bb70cd9797d) — views kept alongside the inbox, with the filters that make each one as chips above the list
+     - Mobbin: [Pipedrive — labels and filters](https://mobbin.com/screens/9f7f7509-c104-4490-9995-46071e539830) — Labels and Filters as two menus above the list, and a small form to name a new one
+     - Mobbin: [Frame.io — keyboard shortcuts](https://mobbin.com/screens/7bf0c9af-dd42-4511-a35e-15e097df461b) — a shortcuts list with a search field at the top
+- **Pick:** Option 3. Built as: [`designs/24-inbox-organization/option-3.tsx`](../../designs/24-inbox-organization/option-3.tsx)
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Saved searches are views.** They sit as tabs after Inbox, Unread, Favorites and Archive. A view keeps a search and its filters (label, publisher, unread); Add view and Save as view name it, and it can be removed.
+  - **Filters above the list** narrow any folder or view: Label, Publisher and Unread, with Clear. Search stays in the header.
+  - **Labels** are the subscriber's own, with a colour each, shown as chips on rows. Labelling is a filterable list with a tick per label and Create for a new name, from the bulk toolbar, a row's menu, L or the palette. Labelling never moves a promotion out of its folder.
+  - **Mute** keeps the follow: new promotions from that publisher go straight to Archive, unread, and nothing already received moves. It asks first, shows as Muted beside the publisher, and is undone from the row menu or Subscriptions. The digest from #71 still lists a muted publisher set to it.
+  - **Every row ends in a menu** with Label, Mark read, Archive, Favorite and Mute, each showing its key.
+  - **Keyboard:** the shortcuts above, a searchable list on ?, and ⌘K for commands (act on the selection or focused promotion, search, save a search, go to any folder, label or view). Bulk actions keep the existing ones and add Label and Mute.
