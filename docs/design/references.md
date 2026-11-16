@@ -651,3 +651,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Starters are Unicorn Email's,** shared by every publisher, and pass the sanitizer and the prepublish checks. Starting from one makes the publisher's own copy.
   - **A past promotion starts a copy:** a new draft with its design; its history, reports and who received it stay with the original.
   - **Snippets are the publisher's** pieces of HTML. In the editor, a Snippets sheet on the right lists them, previewed with the promotion's own CSS, and Insert copies one in at the cursor. HTML selected in the code when the sheet opens can be saved as a new snippet, with a name. Built without a separate Save selection button in the bar: the sheet offers it whenever something is selected.
+
+### 23 — Notifications
+
+- **Date:** 2026-11-16
+- **Issue:** #71. All three options share the mock state (everything off until turned on), the digest and browser settings rows, a per-publisher menu (Digest and browser, Digest only, Browser only, Off), the digest email and the browser notification (`designs/23-notifications/parts/`). Both are notices only: a promotion's name and who sent it, linking to it in the inbox. Turning notifications off never unfollows. Controls at the bottom right switch between the settings, the digest email and the browser notification.
+- **Options:**
+  1. [`designs/23-notifications/option-1.tsx`](../../designs/23-notifications/option-1.tsx) — One Notifications page: the digest and browser notifications as two switches, then every publisher you follow with a menu of which it uses.
+     - Mobbin: [Later — devices and notifications](https://mobbin.com/screens/8b195bbf-955e-4fdc-84a3-a6f9def55c95) — Email and Push as two plain sections of switches on one settings page
+     - Mobbin: [Digg — notification settings](https://mobbin.com/screens/9d65130e-3cdc-4e42-92f0-892ed535606a) — general switches first, then each community with its own None / In app / Push menu
+     - Mobbin: [Vanta — email digests](https://mobbin.com/screens/a72333eb-ec02-4b30-9e23-bfc794ddfbce) — a digest switch that, once on, offers how often to send it
+  2. [`designs/23-notifications/option-2.tsx`](../../designs/23-notifications/option-2.tsx) — A bell on each subscription: each row in Subscriptions gains a bell menu; choosing a channel that's off turns it on, with a short note before the browser asks. Notification settings above the list.
+     - Mobbin: [Campsite — channel notifications](https://mobbin.com/screens/630d697e-38e2-4c5c-9608-68eb1ffb5c98) — a bell beside Joined on each channel row, opening its notification choices
+     - Mobbin: [Slack — channel notifications menu](https://mobbin.com/screens/2b4ce17d-4c08-4230-aea5-9266b7bc5493) — each choice in the menu with a line saying what it means
+     - Mobbin: [hilos — turn on notifications](https://mobbin.com/screens/8e09c2a5-98e3-444f-bcf2-f88ba533ca1f) — saying what notifications are for, and that the browser asks next, before it asks
+  3. [`designs/23-notifications/option-3.tsx`](../../designs/23-notifications/option-3.tsx) — Asked when you follow: two unticked boxes and Not now straight after following; Account gains a Notifications section with a box per channel per publisher.
+     - Mobbin: [Eventbrite — get alerts](https://mobbin.com/screens/7ce4d5f5-4524-4050-914f-ff763e3340fa) — asking about alerts straight after following, over the page you followed from
+     - Mobbin: [AirOps — notification preferences](https://mobbin.com/screens/a33cf381-5620-42a5-8533-afa05089d716) — a table with one row per thing and one column of switches per channel
+     - Mobbin: [Intercom — notification preferences](https://mobbin.com/screens/2f3ff7ad-6480-4b4f-8736-5a7b7547b4ec) — each channel named and explained once at the head of its column
+- **Pick:** Option 2. Built as: [`designs/23-notifications/option-2.tsx`](../../designs/23-notifications/option-2.tsx)
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **No new page.** Each row in Subscriptions gets a bell menu beside its follow switch: Digest and browser, Digest only, Browser only, or Off, each with a line saying what it means. Rows say which is on.
+  - **Everything starts off.** Choosing a publisher's channel turns that channel on. The first time it's the browser, a short dialog says what's coming and that the browser asks next, before it does.
+  - **Notification settings** above the list holds the two channels: the email digest (daily or weekly, at 8am in the subscriber's time zone, to their sign-in address, skipped when nothing arrived) and browser notifications for this browser, with what to do when the browser blocks them.
+  - **Notices only:** the digest lists each promotion's publisher, name and when, linking into the inbox; a browser notification shows the publisher and name. Promotions themselves are never emailed. The digest comes from `digest@unicornemail.com` (React Email, Resend, no tracking) with links to change it or turn it off.
+  - **Notifications are separate from following.** Turning them off never unfollows; unfollowing stops them.

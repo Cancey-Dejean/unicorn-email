@@ -77,6 +77,9 @@ import OnePlaceToStart from './22-template-gallery/option-1';
 import TemplatesPageWithSections from './22-template-gallery/option-2';
 import LibraryWithPreview from './22-template-gallery/option-3';
 import PickerWithSnippetsSheet from './22-template-gallery/chosen';
+import OneNotificationsPage from './23-notifications/option-1';
+import BellOnEachSubscription from './23-notifications/option-2';
+import AskedWhenYouFollow from './23-notifications/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -153,5 +156,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'22-template-gallery/option-1': OnePlaceToStart,
 	'22-template-gallery/option-2': TemplatesPageWithSections,
 	'22-template-gallery/option-3': LibraryWithPreview,
-	'22-template-gallery/chosen': PickerWithSnippetsSheet
+	'22-template-gallery/chosen': PickerWithSnippetsSheet,
+	'23-notifications/option-1': OneNotificationsPage,
+	'23-notifications/option-2': BellOnEachSubscription,
+	'23-notifications/option-3': AskedWhenYouFollow
 };
