@@ -206,7 +206,8 @@ export async function afterDelivery(
 	subscription: Doc<'subscriptions'>,
 	deliveryId: Id<'inboxDeliveries'>
 ) {
-	if (!usesBrowser(subscription.notify)) return;
+	// Muted (issue 72): quiet, so no browser notification. The digest still lists it.
+	if (!usesBrowser(subscription.notify) || subscription.muted) return;
 	const row = await settingsOf(ctx, subscription.subscriberId);
 	if (!row?.browser) return;
 	await ctx.scheduler.runAfter(0, internal.notificationSender.push, { deliveryId });
@@ -230,7 +231,7 @@ export const pushFor = internalQuery({
 		if (delivery === null || delivery.hidden) return null;
 		// Checked again now: they may have unfollowed or turned it off since it was queued.
 		const subscription = await activeSubscription(ctx, delivery.subscriberId, delivery.publisherId);
-		if (!usesBrowser(subscription?.notify)) return null;
+		if (!usesBrowser(subscription?.notify) || subscription?.muted) return null;
 		const row = await settingsOf(ctx, delivery.subscriberId);
 		if (!row?.browser) return null;
 		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;

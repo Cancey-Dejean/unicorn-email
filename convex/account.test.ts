@@ -110,11 +110,36 @@ const refusal = (promise: Promise<unknown>) =>
 
 describe('exportData', () => {
 	test('holds the caller’s profile, follows, inbox state, reports and memberships', async () => {
-		const { as } = await seed();
+		const { as, alderOak, deliveryId } = await seed();
+		const keep = await as('jordan').mutation(api.labels.create, { name: 'Keep' });
+		await as('jordan').mutation(api.labels.apply, {
+			deliveryIds: [deliveryId],
+			labelId: keep,
+			on: true
+		});
+		await as('jordan').mutation(api.views.create, {
+			name: 'Kept oak',
+			folder: 'inbox',
+			q: 'oak',
+			publisherId: alderOak,
+			labelId: keep
+		});
+		await as('jordan').mutation(api.subscriptions.setMuted, { publisherId: alderOak, muted: true });
 		const data = await as('jordan').query(api.account.exportData, {});
 		expect(data.profile).toEqual({ name: 'Jordan Lee', email: 'jordan@example.com' });
 		expect(data.follows).toEqual([
-			{ publisher: 'Alder & Oak', consentedAt: 1000, source: 'brands' }
+			{ publisher: 'Alder & Oak', consentedAt: 1000, source: 'brands', muted: true }
+		]);
+		expect(data.labels).toEqual([{ name: 'Keep', color: 'sky' }]);
+		expect(data.views).toEqual([
+			{
+				name: 'Kept oak',
+				folder: 'inbox',
+				search: 'oak',
+				publisher: 'Alder & Oak',
+				label: 'Keep',
+				unreadOnly: false
+			}
 		]);
 		expect(data.inbox).toEqual([
 			{
@@ -124,7 +149,8 @@ describe('exportData', () => {
 				read: true,
 				favorite: true,
 				archived: false,
-				hidden: false
+				hidden: false,
+				labels: ['Keep']
 			}
 		]);
 		expect(data.reports).toMatchObject([
@@ -144,6 +170,8 @@ describe('exportData', () => {
 		expect(owner.inbox).toEqual([]);
 		expect(owner.follows).toEqual([]);
 		expect(owner.reports).toEqual([]);
+		expect(owner.labels).toEqual([]);
+		expect(owner.views).toEqual([]);
 	});
 
 	test('needs someone signed in', async () => {
@@ -175,6 +203,13 @@ describe('deleteMine', () => {
 				createdAt: 0
 			});
 		});
+		const keep = await as('jordan').mutation(api.labels.create, { name: 'Keep' });
+		await as('jordan').mutation(api.labels.apply, {
+			deliveryIds: [deliveryId],
+			labelId: keep,
+			on: true
+		});
+		await as('jordan').mutation(api.views.create, { name: 'Kept', folder: 'inbox', q: 'oak' });
 		await as('jordan').mutation(api.account.deleteMine, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
@@ -185,9 +220,15 @@ describe('deleteMine', () => {
 			report: await ctx.db.get(reportId),
 			limits: await ctx.db.query('rateLimits').collect(),
 			notifications: await ctx.db.query('notificationSettings').collect(),
-			browsers: await ctx.db.query('pushSubscriptions').collect()
+			browsers: await ctx.db.query('pushSubscriptions').collect(),
+			organized: [
+				...(await ctx.db.query('labels').collect()),
+				...(await ctx.db.query('deliveryLabels').collect()),
+				...(await ctx.db.query('savedViews').collect())
+			]
 		}));
 		expect(data.notifications).toEqual([]);
+		expect(data.organized).toEqual([]);
 		expect(data.browsers).toEqual([]);
 		expect(data.user).toMatchObject({
 			tokenIdentifier: `deleted|${jordan}`,

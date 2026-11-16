@@ -138,6 +138,24 @@ export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('
 export const notifyMode = v.union(v.literal('digest'), v.literal('browser'), v.literal('both'));
 export const digestFrequency = v.union(v.literal('daily'), v.literal('weekly'));
 
+/** A subscriber's label colours (issue 72), named so the app picks the shades. */
+export const labelColor = v.union(
+	v.literal('sky'),
+	v.literal('amber'),
+	v.literal('rose'),
+	v.literal('emerald'),
+	v.literal('violet'),
+	v.literal('stone')
+);
+
+/** The inbox folders, as `inbox.list` takes them. */
+export const inboxFolder = v.union(
+	v.literal('inbox'),
+	v.literal('unread'),
+	v.literal('favorites'),
+	v.literal('archive')
+);
+
 // Clerk establishes identity; these tables establish permissions (PLAN.md, "Roles").
 export default defineSchema({
 	/** One row per Clerk user, created by the Clerk webhook or on the first authenticated call. */
@@ -350,7 +368,12 @@ export default defineSchema({
 		source: consentSource,
 		revokedAt: v.optional(v.number()),
 		/** Notices of this publisher's promotions (issue 71). Following again starts with none. */
-		notify: v.optional(notifyMode)
+		notify: v.optional(notifyMode),
+		/**
+		 * Muted (issue 72): new promotions go straight to Archive, unread, with no browser
+		 * notification. Still following, and still in the digest. Following again starts unmuted.
+		 */
+		muted: v.optional(v.literal(true))
 	})
 		// `revokedAt` last, so `eq('revokedAt', undefined)` finds the active row.
 		.index('by_subscriber_publisher', ['subscriberId', 'publisherId', 'revokedAt'])
@@ -668,6 +691,42 @@ export default defineSchema({
 	 * notifications, both off until they turn them on. Which publishers use them is on each
 	 * subscription. Notices only: a promotion's name and publisher, never the promotion.
 	 */
+	/** A subscriber's own labels for promotions in their inbox (issue 72). */
+	labels: defineTable({
+		userId: v.id('users'),
+		name: v.string(),
+		color: labelColor,
+		createdAt: v.number()
+	}).index('by_user', ['userId', 'name']),
+
+	/**
+	 * Which label is on which delivery. A table rather than a list on the delivery, so a label's
+	 * promotions can be read newest first from `by_label`.
+	 */
+	deliveryLabels: defineTable({
+		subscriberId: v.id('users'),
+		deliveryId: v.id('inboxDeliveries'),
+		labelId: v.id('labels'),
+		/** The delivery's, for ordering a label newest first. */
+		receivedAt: v.number()
+	})
+		.index('by_delivery', ['deliveryId', 'labelId'])
+		.index('by_label', ['labelId', 'receivedAt'])
+		.index('by_subscriber', ['subscriberId']),
+
+	/** A saved search with filters, shown as a tab beside the folders (issue 72). */
+	savedViews: defineTable({
+		userId: v.id('users'),
+		name: v.string(),
+		folder: inboxFolder,
+		/** Search text, trimmed; empty for none. */
+		q: v.string(),
+		publisherId: v.optional(v.id('publishers')),
+		labelId: v.optional(v.id('labels')),
+		unread: v.optional(v.literal(true)),
+		createdAt: v.number()
+	}).index('by_user', ['userId', 'createdAt']),
+
 	notificationSettings: defineTable({
 		userId: v.id('users'),
 		digest: v.boolean(),

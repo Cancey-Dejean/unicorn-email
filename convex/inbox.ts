@@ -11,6 +11,9 @@ import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
+import { ownLabel } from './labels';
+import { inFolder as belongsIn } from './lib/organize';
+import { inboxFolder } from './schema';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
@@ -19,13 +22,15 @@ import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentL
 // artifact ID (PLAN.md, "Authorization rules" 4). A delivery of a promotion taken down (issue 54)
 // is kept but shows nowhere, so a page can hold fewer rows than asked for.
 
-export const folder = v.union(
-	v.literal('inbox'),
-	v.literal('unread'),
-	v.literal('favorites'),
-	v.literal('archive')
-);
+export const folder = inboxFolder;
 type Folder = Infer<typeof folder>;
+
+/** Filters beside the folder (issue 72): a label of the caller's, and unread only. */
+const filters = {
+	publisherId: v.optional(v.id('publishers')),
+	labelId: v.optional(v.id('labels')),
+	unread: v.optional(v.boolean())
+};
 
 /** An empty page, for a caller with nothing to list. */
 const noPage = { page: [], isDone: true, continueCursor: '' };
@@ -44,12 +49,15 @@ const row = v.object({
 	favorite: v.boolean(),
 	archived: v.boolean(),
 	/** A test send from the caller's own publisher (issue 50). */
-	test: v.boolean()
+	test: v.boolean(),
+	/** The caller's labels on it (issue 72). */
+	labelIds: v.array(v.id('labels'))
 });
 
 function toRow(
 	d: Doc<'inboxDeliveries'>,
-	verified: ReadonlySet<Id<'publishers'>>
+	verified: ReadonlySet<Id<'publishers'>>,
+	labelIds: Id<'labels'>[]
 ): Infer<typeof row> {
 	return {
 		_id: d._id,
@@ -62,7 +70,8 @@ function toRow(
 		read: d.read,
 		favorite: d.favorite,
 		archived: d.archived,
-		test: d.test === true
+		test: d.test === true,
+		labelIds
 	};
 }
 
@@ -76,10 +85,50 @@ async function verifiedOf(ctx: QueryCtx, deliveries: Doc<'inboxDeliveries'>[]) {
 	return verified;
 }
 
-/** Rows for deliveries, each with whether its publisher is verified. */
+/** The labels on a delivery. */
+async function labelIdsOf(ctx: QueryCtx, deliveryId: Id<'inboxDeliveries'>) {
+	const rows = await ctx.db
+		.query('deliveryLabels')
+		.withIndex('by_delivery', (q) => q.eq('deliveryId', deliveryId))
+		.collect();
+	return rows.map((r) => r.labelId);
+}
+
+/** Rows for deliveries, each with whether its publisher is verified and its labels. */
 async function toRows(ctx: QueryCtx, deliveries: Doc<'inboxDeliveries'>[]) {
 	const verified = await verifiedOf(ctx, deliveries);
-	return deliveries.map((d) => toRow(d, verified));
+	return await Promise.all(
+		deliveries.map(async (d) => toRow(d, verified, await labelIdsOf(ctx, d._id)))
+	);
+}
+
+type Filters = {
+	folder: Folder;
+	publisherId?: Id<'publishers'>;
+	labelId?: Id<'labels'>;
+	unread?: boolean;
+};
+
+/** Whether a delivery passes the filters, for lists read some other way than its folder index. */
+function passes(d: Doc<'inboxDeliveries'>, { folder, publisherId, unread }: Filters) {
+	return (
+		!d.hidden &&
+		belongsIn(d, folder) &&
+		(publisherId === undefined || d.publisherId === publisherId) &&
+		(!unread || !d.read)
+	);
+}
+
+/** Of these deliveries, the ones with the label. */
+async function withLabel(
+	ctx: QueryCtx,
+	deliveries: Doc<'inboxDeliveries'>[],
+	labelId: Id<'labels'>
+) {
+	const labelled = await Promise.all(
+		deliveries.map(async (d) => (await labelIdsOf(ctx, d._id)).includes(labelId))
+	);
+	return deliveries.filter((_, i) => labelled[i]);
 }
 
 /**
@@ -155,18 +204,34 @@ function inFolder(
 
 /** One page of a folder, newest first, optionally from one publisher only. */
 export const list = query({
-	args: {
-		folder,
-		publisherId: v.optional(v.id('publishers')),
-		paginationOpts: paginationOptsValidator
-	},
+	args: { folder, ...filters, paginationOpts: paginationOptsValidator },
 	returns: paginationResultValidator(row),
-	handler: async (ctx, { folder, publisherId, paginationOpts }) => {
+	handler: async (ctx, { paginationOpts, ...view }) => {
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
 		if (user === null) return noPage;
-		const page = await inFolder(ctx, user._id, folder, publisherId).paginate(paginationOpts);
+		if (view.labelId !== undefined) {
+			// A label's promotions, newest first, kept to the folder and filters: a page can hold
+			// fewer rows than asked for. Someone else's label shows nothing.
+			if ((await ownLabel(ctx, user._id, view.labelId)) === null) return noPage;
+			const page = await ctx.db
+				.query('deliveryLabels')
+				.withIndex('by_label', (q) => q.eq('labelId', view.labelId!))
+				.order('desc')
+				.paginate(paginationOpts);
+			const deliveries = await Promise.all(page.page.map((r) => ctx.db.get(r.deliveryId)));
+			const kept = deliveries.filter(
+				(d): d is Doc<'inboxDeliveries'> =>
+					d !== null && d.subscriberId === user._id && passes(d, view)
+			);
+			return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, kept)) };
+		}
+		let listed = inFolder(ctx, user._id, view.folder, view.publisherId);
+		if (view.unread && view.folder !== 'unread') {
+			listed = listed.filter((q) => q.eq(q.field('read'), false));
+		}
+		const page = await listed.paginate(paginationOpts);
 		return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, page.page)) };
 	}
 });
@@ -213,11 +278,7 @@ export const counts = query({
  * paging carries on from it. Null when the delivery isn't the caller's to read.
  */
 export const neighbors = query({
-	args: {
-		deliveryId: v.string(),
-		folder,
-		publisherId: v.optional(v.id('publishers'))
-	},
+	args: { deliveryId: v.string(), folder, ...filters },
 	returns: v.union(
 		v.null(),
 		v.object({
@@ -227,7 +288,8 @@ export const neighbors = query({
 			nextId: v.union(v.id('inboxDeliveries'), v.null())
 		})
 	),
-	handler: async (ctx, { deliveryId, folder, publisherId }) => {
+	handler: async (ctx, { deliveryId, ...view }) => {
+		const { folder, publisherId } = view;
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
@@ -235,10 +297,15 @@ export const neighbors = query({
 		const current = await ownDelivery(ctx, user._id, deliveryId);
 		if (current === null) return null;
 		if ((await withoutTakenDown(ctx, [current])).length === 0) return null;
-		const items = await withoutTakenDown(
+		let items = await withoutTakenDown(
 			ctx,
 			await inFolder(ctx, user._id, folder, publisherId).collect()
 		);
+		if (view.unread) items = items.filter((d) => !d.read);
+		if (view.labelId !== undefined) {
+			if ((await ownLabel(ctx, user._id, view.labelId)) === null) return null;
+			items = await withLabel(ctx, items, view.labelId);
+		}
 		let index = items.findIndex((d) => d._id === current._id);
 		const missing = index === -1;
 		if (missing) {
@@ -260,11 +327,11 @@ export const search = query({
 	args: {
 		text: v.string(),
 		folder,
-		publisherId: v.optional(v.id('publishers')),
+		...filters,
 		paginationOpts: paginationOptsValidator
 	},
 	returns: paginationResultValidator(row),
-	handler: async (ctx, { text, folder, publisherId, paginationOpts }) => {
+	handler: async (ctx, { text, folder, publisherId, labelId, unread, paginationOpts }) => {
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
@@ -274,12 +341,17 @@ export const search = query({
 			.withSearchIndex('search_title_publisher', (q) => {
 				let s = q.search('searchText', text).eq('subscriberId', user._id).eq('hidden', false);
 				if (publisherId !== undefined) s = s.eq('publisherId', publisherId);
-				if (folder === 'favorites') return s.eq('favorite', true);
-				s = s.eq('archived', folder === 'archive');
-				return folder === 'unread' ? s.eq('read', false) : s;
+				s =
+					folder === 'favorites' ? s.eq('favorite', true) : s.eq('archived', folder === 'archive');
+				return folder === 'unread' || unread ? s.eq('read', false) : s;
 			})
 			.paginate(paginationOpts);
-		return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, page.page)) };
+		let found = page.page;
+		if (labelId !== undefined) {
+			if ((await ownLabel(ctx, user._id, labelId)) === null) return noPage;
+			found = await withLabel(ctx, found, labelId);
+		}
+		return { ...page, page: await toRows(ctx, await withoutTakenDown(ctx, found)) };
 	}
 });
 

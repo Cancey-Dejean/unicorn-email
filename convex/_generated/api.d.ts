@@ -22,6 +22,7 @@ import type * as fanout from "../fanout.js";
 import type * as featureFlags from "../featureFlags.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
+import type * as labels from "../labels.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
 import type * as lib_analytics from "../lib/analytics.js";
 import type * as lib_appealDecisions from "../lib/appealDecisions.js";
@@ -36,6 +37,7 @@ import type * as lib_contentLinkWindow from "../lib/contentLinkWindow.js";
 import type * as lib_contentLinks from "../lib/contentLinks.js";
 import type * as lib_contentOrigin from "../lib/contentOrigin.js";
 import type * as lib_notifications from "../lib/notifications.js";
+import type * as lib_organize from "../lib/organize.js";
 import type * as lib_promotionDocument from "../lib/promotionDocument.js";
 import type * as lib_promotionStats from "../lib/promotionStats.js";
 import type * as lib_publisherApplication from "../lib/publisherApplication.js";
@@ -70,6 +72,7 @@ import type * as teamEmails from "../teamEmails.js";
 import type * as templates from "../templates.js";
 import type * as users from "../users.js";
 import type * as verification from "../verification.js";
+import type * as views from "../views.js";
 
 import type {
   ApiFromModules,
@@ -92,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   featureFlags: typeof featureFlags;
   http: typeof http;
   inbox: typeof inbox;
+  labels: typeof labels;
   "lib/adminReasons": typeof lib_adminReasons;
   "lib/analytics": typeof lib_analytics;
   "lib/appealDecisions": typeof lib_appealDecisions;
@@ -106,6 +110,7 @@ declare const fullApi: ApiFromModules<{
   "lib/contentLinks": typeof lib_contentLinks;
   "lib/contentOrigin": typeof lib_contentOrigin;
   "lib/notifications": typeof lib_notifications;
+  "lib/organize": typeof lib_organize;
   "lib/promotionDocument": typeof lib_promotionDocument;
   "lib/promotionStats": typeof lib_promotionStats;
   "lib/publisherApplication": typeof lib_publisherApplication;
@@ -140,6 +145,7 @@ declare const fullApi: ApiFromModules<{
   templates: typeof templates;
   users: typeof users;
   verification: typeof verification;
+  views: typeof views;
 }>;
 
 /**

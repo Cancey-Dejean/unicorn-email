@@ -67,7 +67,21 @@ export const exportData = query({
 				consentedAt: v.number(),
 				source: v.string(),
 				revokedAt: v.optional(v.number()),
-				notify: v.optional(v.string())
+				notify: v.optional(v.string()),
+				/** Issue 72: muted, so new promotions went straight to Archive. */
+				muted: v.boolean()
+			})
+		),
+		/** Issue 72: their labels and saved views. */
+		labels: v.array(v.object({ name: v.string(), color: v.string() })),
+		views: v.array(
+			v.object({
+				name: v.string(),
+				folder: v.string(),
+				search: v.string(),
+				publisher: v.optional(v.string()),
+				label: v.optional(v.string()),
+				unreadOnly: v.boolean()
 			})
 		),
 		/** Issue 71: the two channels, and how many browsers may show notifications. */
@@ -86,7 +100,8 @@ export const exportData = query({
 				read: v.boolean(),
 				favorite: v.boolean(),
 				archived: v.boolean(),
-				hidden: v.boolean()
+				hidden: v.boolean(),
+				labels: v.array(v.string())
 			})
 		),
 		reports: v.array(
@@ -142,6 +157,26 @@ export const exportData = query({
 		);
 		const nameOf = async (publisherId: Id<'publishers'>) =>
 			(await ctx.db.get(publisherId))?.name ?? 'A publisher';
+		const [labels, views, labelled] = await Promise.all([
+			ctx.db
+				.query('labels')
+				.withIndex('by_user', (q) => q.eq('userId', user._id))
+				.collect(),
+			ctx.db
+				.query('savedViews')
+				.withIndex('by_user', (q) => q.eq('userId', user._id))
+				.collect(),
+			ctx.db
+				.query('deliveryLabels')
+				.withIndex('by_subscriber', (q) => q.eq('subscriberId', user._id))
+				.collect()
+		]);
+		const labelName = new Map(labels.map((l) => [l._id, l.name]));
+		const labelsOn = new Map<Id<'inboxDeliveries'>, string[]>();
+		for (const row of labelled) {
+			const name = labelName.get(row.labelId);
+			if (name) labelsOn.set(row.deliveryId, [...(labelsOn.get(row.deliveryId) ?? []), name]);
+		}
 		return {
 			exportedAt: Date.now(),
 			profile: { name: user.name, email: user.email },
@@ -151,7 +186,19 @@ export const exportData = query({
 					consentedAt: s.consentedAt,
 					source: s.source,
 					revokedAt: s.revokedAt,
-					notify: s.notify
+					notify: s.notify,
+					muted: s.muted === true
+				}))
+			),
+			labels: labels.map((l) => ({ name: l.name, color: l.color })),
+			views: await Promise.all(
+				views.map(async (view) => ({
+					name: view.name,
+					folder: view.folder,
+					search: view.q,
+					publisher: view.publisherId && (await nameOf(view.publisherId)),
+					label: view.labelId && labelName.get(view.labelId),
+					unreadOnly: view.unread === true
 				}))
 			),
 			notifications: {
@@ -168,7 +215,8 @@ export const exportData = query({
 				read: d.read,
 				favorite: d.favorite,
 				archived: d.archived,
-				hidden: d.hidden
+				hidden: d.hidden,
+				labels: labelsOn.get(d._id) ?? []
 			})),
 			reports: await Promise.all(
 				reports.map(async (r) => ({
@@ -206,8 +254,22 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 		)
 		.collect();
 	for (const subscription of active) {
-		await ctx.db.patch(subscription._id, { revokedAt: now, notify: undefined });
+		await ctx.db.patch(subscription._id, { revokedAt: now, notify: undefined, muted: undefined });
 	}
+
+	// Inbox organization (issue 72): labels, what they were on, and saved views.
+	for (const table of ['labels', 'savedViews'] as const) {
+		const rows = await ctx.db
+			.query(table)
+			.withIndex('by_user', (q) => q.eq('userId', user._id))
+			.collect();
+		for (const row of rows) await ctx.db.delete(row._id);
+	}
+	const labelled = await ctx.db
+		.query('deliveryLabels')
+		.withIndex('by_subscriber', (q) => q.eq('subscriberId', user._id))
+		.collect();
+	for (const row of labelled) await ctx.db.delete(row._id);
 
 	// Notifications (issue 71): their settings, the unsubscribe token, and every browser.
 	const settings = await ctx.db
