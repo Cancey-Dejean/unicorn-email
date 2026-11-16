@@ -184,6 +184,9 @@ describe('the report', () => {
 		expect(await errorCode(owner.query(api.analytics.report, { promotionId: draft }))).toBe(
 			'NOT_SENT'
 		);
+		expect(await errorCode(owner.query(api.analytics.report, { promotionId: 'not-an-id' }))).toBe(
+			'NOT_FOUND'
+		);
 	});
 
 	test('usual sums the three sends before, skipping small ones', async () => {

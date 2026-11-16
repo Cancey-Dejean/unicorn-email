@@ -105,7 +105,8 @@ export const sent = query({
  * `countingSince` is set when the promotion went out before opens and the rest were counted.
  */
 export const report = query({
-	args: { promotionId: v.id('promotions') },
+	// A string, as it comes from the URL: one that isn't a promotion ID is simply not found.
+	args: { promotionId: v.string() },
 	returns: v.object({
 		title: v.string(),
 		sentAt: v.number(),
@@ -114,9 +115,10 @@ export const report = query({
 		usual: v.union(totals, v.null()),
 		countingSince: v.optional(v.number())
 	}),
-	handler: async (ctx, { promotionId }) => {
-		const promotion = await ctx.db.get(promotionId);
-		if (promotion === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	handler: async (ctx, args) => {
+		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
+		const promotion = promotionId && (await ctx.db.get(promotionId));
+		if (!promotionId || !promotion) throw new ConvexError({ code: 'NOT_FOUND' });
 		await requirePublisherMember(ctx, promotion.publisherId);
 		const sends = await sendsOf(ctx, promotionId);
 		if (sends.length === 0) throw new ConvexError({ code: 'NOT_SENT' });

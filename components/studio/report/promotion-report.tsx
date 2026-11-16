@@ -21,15 +21,19 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
-import type { Id } from '@/convex/_generated/dataModel';
 import { minimumCohort } from '@/convex/lib/analytics';
 import { useStudioPublisher } from '../lists/use-studio-publisher';
 
 type Report = FunctionReturnType<typeof api.analytics.report>;
 type Totals = Report['totals'];
 
-const formatDay = (time: number) =>
-	new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const formatDay = (time: number, timeZone?: string) =>
+	new Date(time).toLocaleDateString('en-US', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone
+	});
 
 const countText = (n: number | null) =>
 	n === null ? `Fewer than ${minimumCohort}` : n.toLocaleString('en-US');
@@ -45,7 +49,7 @@ export function PromotionReport() {
 	const { promotionId } = useParams<{ promotionId: string }>();
 	return (
 		<NotFoundBoundary>
-			<ReportFor promotionId={promotionId as Id<'promotions'>} />
+			<ReportFor promotionId={promotionId} />
 		</NotFoundBoundary>
 	);
 }
@@ -93,7 +97,7 @@ function Loading() {
 	);
 }
 
-function ReportFor({ promotionId }: { promotionId: Id<'promotions'> }) {
+function ReportFor({ promotionId }: { promotionId: string }) {
 	const report = useQuery(api.analytics.report, { promotionId });
 	const publisher = useStudioPublisher();
 	const sent = useQuery(api.analytics.sent, publisher ? { publisherId: publisher._id } : 'skip');
@@ -137,14 +141,14 @@ function ReportFor({ promotionId }: { promotionId: Id<'promotions'> }) {
 				) : null}
 			</div>
 			<div>
-				<h1 className="text-xl font-semibold">{report.title}</h1>
+				<h2 className="text-xl font-semibold">{report.title}</h2>
 				<p className="text-sm text-muted-foreground">
 					Sent {formatDay(report.sentAt)} · totals since then
 				</p>
 				{report.countingSince ? (
 					<p className="mt-1 text-sm text-muted-foreground">
 						It went out before opens, favorites and unfollows were counted, so those start on{' '}
-						{formatDay(report.countingSince)}.
+						{formatDay(report.countingSince, 'UTC')}.
 					</p>
 				) : null}
 			</div>

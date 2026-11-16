@@ -245,10 +245,10 @@ function Steps({ publisherId }: { publisherId: Id<'publishers'> }) {
 	return (
 		<div className="mx-auto grid max-w-2xl gap-4 p-4 md:p-6">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h1 className="flex items-center gap-1.5 text-xl font-semibold">
+				<h2 className="flex items-center gap-1.5 text-xl font-semibold">
 					{state.name}
 					{step === 'verified' ? <VerifiedMark className="size-5" /> : null}
-				</h1>
+				</h2>
 				<Badge variant="outline" className={cn('gap-1', look.tone)}>
 					<look.icon className={cn(step === 'checking' && 'motion-safe:animate-spin')} />
 					{look.label}
