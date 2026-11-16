@@ -131,6 +131,12 @@ describe('exportData', () => {
 			{ title: 'Oak table', reason: 'Other', note: 'This is about me' }
 		]);
 		expect(data.publishers).toEqual([]);
+		expect(data.notifications).toEqual({
+			digest: false,
+			frequency: 'daily',
+			browser: false,
+			browsers: 0
+		});
 
 		const owner = await as('priya').query(api.account.exportData, {});
 		expect(owner.publishers).toEqual([{ publisher: 'Alder & Oak', role: 'owner' }]);
@@ -151,6 +157,24 @@ describe('exportData', () => {
 describe('deleteMine', () => {
 	test('removes or anonymizes everything about the person', async () => {
 		const { t, as, jordan, subscriptionId, deliveryId, reportId } = await seed();
+		await t.run(async (ctx) => {
+			await ctx.db.patch(subscriptionId, { notify: 'both' });
+			await ctx.db.insert('notificationSettings', {
+				userId: jordan,
+				digest: true,
+				frequency: 'daily',
+				timeZone: 'Europe/London',
+				browser: true,
+				unsubscribeToken: 'token'
+			});
+			await ctx.db.insert('pushSubscriptions', {
+				userId: jordan,
+				endpoint: 'https://push.example.com/1',
+				p256dh: 'key',
+				auth: 'auth',
+				createdAt: 0
+			});
+		});
 		await as('jordan').mutation(api.account.deleteMine, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
@@ -159,8 +183,12 @@ describe('deleteMine', () => {
 			subscription: await ctx.db.get(subscriptionId),
 			delivery: await ctx.db.get(deliveryId),
 			report: await ctx.db.get(reportId),
-			limits: await ctx.db.query('rateLimits').collect()
+			limits: await ctx.db.query('rateLimits').collect(),
+			notifications: await ctx.db.query('notificationSettings').collect(),
+			browsers: await ctx.db.query('pushSubscriptions').collect()
 		}));
+		expect(data.notifications).toEqual([]);
+		expect(data.browsers).toEqual([]);
 		expect(data.user).toMatchObject({
 			tokenIdentifier: `deleted|${jordan}`,
 			clerkId: `deleted|${jordan}`,
@@ -171,6 +199,7 @@ describe('deleteMine', () => {
 		expect(data.user?.imageUrl).toBeUndefined();
 		// The consent record stays, revoked, so nothing more is delivered.
 		expect(data.subscription?.revokedAt).toEqual(expect.any(Number));
+		expect(data.subscription?.notify).toBeUndefined();
 		expect(data.delivery).toBeNull();
 		// The report still counts, without the note.
 		expect(data.report?.reason).toBe('Other');
