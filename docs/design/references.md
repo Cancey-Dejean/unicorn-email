@@ -565,4 +565,11 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
      - Mobbin: [Klaviyo — subscriber growth](https://mobbin.com/screens/3164af62-f2f2-4f32-a3f3-6d59331ce6ba) — followers as a line beside new and lost as bars, each with its total above
      - Mobbin: [Kit — subscribers](https://mobbin.com/screens/35b96220-1685-4827-a7d1-64bc1419bba1) — lifetime totals and recent averages in one strip under the chart
      - Mobbin: [Substack — home](https://mobbin.com/screens/4bf687f1-37ea-4584-98fb-8fca277b37a1) — a home that opens on the audience, with the latest post beside it
-- **Pick:** Waiting for the owner.
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Each sent promotion has a report,** opened from its row in Promotions, with a picker to move between sent promotions.
+  - **Four numbers across the top:** delivered, opened, opened full screen and favorited, each beside the publisher's usual over their last three sends.
+  - **The funnel** from delivered to favorited, with how many dropped off at each step; then **after it arrived**, how many unfollowed within a week.
+  - **Totals only.** No view lists a follower; a count or rate from fewer than 10 people is hidden, and a send to fewer than 10 shows no numbers. Rates under 1% show to one place.
+  - **Opened and opened full screen are recorded from now on,** as the first time each follower opened it and expanded it; earlier sends show those two as not recorded.

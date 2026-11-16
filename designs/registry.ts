@@ -1663,6 +1663,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'A report per promotion',
+				chosen: true,
 				summary:
 					'Each sent promotion has a report: four numbers across the top beside the usual, the funnel with its drop-off, and the unfollows after.',
 				mobbin: [
