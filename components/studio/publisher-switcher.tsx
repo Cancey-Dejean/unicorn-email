@@ -37,7 +37,6 @@ export function PublisherSwitcher() {
 								size="lg"
 								tooltip={current.name}
 								className="aria-expanded:bg-muted"
-								aria-label={`Working as ${current.name}. Switch publisher`}
 							/>
 						}
 					>
@@ -48,6 +47,7 @@ export function PublisherSwitcher() {
 								{roleInfo[current.role].label}
 							</span>
 						</span>
+						<span className="sr-only">Switch publisher</span>
 						<ChevronsUpDownIcon className="ms-auto size-4" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent
