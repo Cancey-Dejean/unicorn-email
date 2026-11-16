@@ -106,6 +106,17 @@ bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": fa
 
 Without both settings, or with the flag off, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
 
+## Team invite emails
+
+Team invites (issue 69) are emailed from `invites@unicornemail.com` through Resend, with the Convex Resend component. The `unicornemail.com` domain is verified in Resend with sending on and open and click tracking off. Each deployment needs an API key, pasted straight in so it never appears on screen, and the app's origin for the link in the email:
+
+```bash
+pbpaste | bunx convex env set --prod RESEND_API_KEY
+bunx convex env set --prod SITE_URL https://unicornemail.com
+```
+
+Development uses the local origin instead (`http://localhost:3000`). Without `RESEND_API_KEY` the emails fail in the component's queue and without `SITE_URL` the action stops with an error; either way the invite is still made, and Copy link on the Team page still works. `RESEND_TEST_MODE=true` limits a deployment to Resend's test addresses (`delivered@resend.dev`). Sent emails are listed in the Convex dashboard under the `resend` component.
+
 ## Review gate
 
 Sends from a publisher who isn't verified are held for an admin to approve or reject (issue 64). New publishers start unverified; an admin verifies them once they're trusted. When the gate first reached a deployment, the publishers already on it were verified once, so they kept publishing as before:
