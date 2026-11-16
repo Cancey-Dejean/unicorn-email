@@ -573,3 +573,28 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **The funnel** from delivered to favorited, with how many dropped off at each step; then **after it arrived**, how many unfollowed within a week.
   - **Totals only.** No view lists a follower; a count or rate from fewer than 10 people is hidden, and a send to fewer than 10 shows no numbers. Rates under 1% show to one place.
   - **Opened and opened full screen are recorded from now on,** as the first time each follower opened it and expanded it; earlier sends show those two as not recorded.
+
+### 20 — Follow links and button
+
+- **Date:** 2026-11-16
+- **Issue:** #68. All three options share a mock follow link (`unicornemail.com/f/<slug>`), the follow button's code, a QR code and the follow step (`designs/20-follow-links/parts/`). The button is a plain link styled inline: no script of ours runs on a publisher's site. A new visitor goes from the link to following in one flow: sign up, come back, confirm. Controls at the bottom right switch between the publisher's view and the visitor's, new or already a reader.
+- **Options:**
+  1. [`designs/20-follow-links/option-1.tsx`](../../designs/20-follow-links/option-1.tsx) — Share dialog: Share in the studio header opens a dialog with the link, Copy and a QR code, and a tab with the button's code. The link opens the brand's public page.
+     - Mobbin: [Delphi — share](https://mobbin.com/screens/4bae6e7f-5782-4fb7-89fe-b6c85f99c44b) — a QR code above the link and Copy, in one small dialog
+     - Mobbin: [Wise — pay link](https://mobbin.com/screens/d4a38eea-c5a2-41ae-82f6-41502265ec29) — Copy link and Download side by side under the code
+     - Mobbin: [Substack — share profile](https://mobbin.com/screens/96f77f32-b1c0-4d4e-882d-592eb08a9d29) — the shared page previewed as a card at the top of the dialog
+  2. [`designs/20-follow-links/option-2.tsx`](../../designs/20-follow-links/option-2.tsx) — A follow page: the link opens a page whose only job is following; a Get followers card on the dashboard holds the link and the code.
+     - Mobbin: [beehiiv — subscribe page](https://mobbin.com/screens/5ae7e5d6-1a93-4ce9-a056-6b490fdc4cd9) — a subscribe page with nothing but the name and one action
+     - Mobbin: [Hashnode — newsletter](https://mobbin.com/screens/c3c82dc3-8d17-48d3-a891-075c556f9c4a) — a line on what you'll get, then recent posts below the action
+     - Mobbin: [The New York Times — newsletter sign-up](https://mobbin.com/screens/b7b695c1-8bc7-46a5-a96b-6fe0f383266d) — how often it arrives, beside the sign-up button
+  3. [`designs/20-follow-links/option-3.tsx`](../../designs/20-follow-links/option-3.tsx) — Button builder: a Grow page to choose the button's look and words, see it on a sample of your website, and copy its code; the link sits above. Both open the follow page.
+     - Mobbin: [Chatbase — chat widget](https://mobbin.com/screens/d552c617-816a-42c2-a930-050e35338e7a) — settings on the left, the widget live on the right, the code with Copy below
+     - Mobbin: [ElevenLabs — widget](https://mobbin.com/screens/3233daf0-a4c9-435e-b09a-81489a89cc94) — a few named variants as a segmented choice, rather than free styling
+     - Mobbin: [Zendesk — web widget](https://mobbin.com/screens/038781ef-06f0-4264-bf53-d8da31d56379) — the preview framed as the customer's own page
+- **Pick:** Option 2.
+- **Reason:** Owner's choice on 2026-11-16.
+- **What this settles:**
+  - **Each approved publisher has a follow link,** `/f/<slug>`, which opens a page whose only job is following: avatar, name, what they publish and how often, one button, and their recent public emails.
+  - **A new visitor** sees Sign up to follow, makes an account, and comes back to the page to confirm; **a reader** confirms at once. Following still asks for consent, as everywhere else. Someone who already follows sees that they do.
+  - **A Get followers card on the studio's dashboard** holds the link with Copy, a way to see the page, and the follow button's code.
+  - **The button is a plain link styled inline,** with no script on the publisher's site.
