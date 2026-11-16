@@ -63,6 +63,9 @@ import Notices from './18-appeals/option-3';
 import NumbersInTheList from './19-analytics/option-1';
 import ReportPerPromotion from './19-analytics/option-2';
 import AudienceOverTime from './19-analytics/option-3';
+import ShareDialog from './20-follow-links/option-1';
+import AFollowPage from './20-follow-links/option-2';
+import ButtonBuilder from './20-follow-links/option-3';
 import ListThenInbox from './12-public-brands/option-1';
 import StorefrontOfEmails from './12-public-brands/option-2';
 import LatestEmailsFirst from './12-public-brands/option-3';
@@ -131,5 +134,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'18-appeals/option-3': Notices,
 	'19-analytics/option-1': NumbersInTheList,
 	'19-analytics/option-2': ReportPerPromotion,
-	'19-analytics/option-3': AudienceOverTime
+	'19-analytics/option-3': AudienceOverTime,
+	'20-follow-links/option-1': ShareDialog,
+	'20-follow-links/option-2': AFollowPage,
+	'20-follow-links/option-3': ButtonBuilder
 };

@@ -1634,7 +1634,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'Delivered, opened, opened full screen, favorited and unfollowed for a publisher’s promotions, as totals only: no view shows a single follower, and any number from fewer than 10 people is hidden.',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 67,
 		options: [
 			{
@@ -1704,6 +1704,86 @@ export const groups: DesignGroup[] = [
 						app: 'Substack',
 						url: 'https://mobbin.com/screens/4bf687f1-37ea-4584-98fb-8fca277b37a1',
 						taken: 'A home that opens on the audience, with the latest post beside it.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '20-follow-links',
+		title: 'Follow links and button',
+		scope:
+			'A publisher shares one link and can put a follow button on their own website; a new visitor goes from the link to following in one flow, signing up on the way. The button is a plain link, with no script on their site. Each option switches between the publisher’s view and the visitor’s.',
+		persona: 'designer',
+		status: 'draft',
+		issue: 68,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Share dialog',
+				summary:
+					'Share in the studio header opens a dialog with the link, Copy and a QR code, and a tab with the button’s code. The link opens the brand’s public page.',
+				mobbin: [
+					{
+						app: 'Delphi',
+						url: 'https://mobbin.com/screens/4bae6e7f-5782-4fb7-89fe-b6c85f99c44b',
+						taken: 'A QR code above the link and Copy, in one small dialog.'
+					},
+					{
+						app: 'Wise',
+						url: 'https://mobbin.com/screens/d4a38eea-c5a2-41ae-82f6-41502265ec29',
+						taken: 'Copy link and Download side by side under the code.'
+					},
+					{
+						app: 'Substack',
+						url: 'https://mobbin.com/screens/96f77f32-b1c0-4d4e-882d-592eb08a9d29',
+						taken: 'The shared page previewed as a card at the top of the dialog.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A follow page',
+				summary:
+					'The link opens a page whose only job is following: who the brand is, one button, recent emails. A Get followers card on the dashboard holds the link and the code.',
+				mobbin: [
+					{
+						app: 'beehiiv',
+						url: 'https://mobbin.com/screens/5ae7e5d6-1a93-4ce9-a056-6b490fdc4cd9',
+						taken: 'A subscribe page with nothing but the name and one action.'
+					},
+					{
+						app: 'Hashnode',
+						url: 'https://mobbin.com/screens/c3c82dc3-8d17-48d3-a891-075c556f9c4a',
+						taken: 'A line on what you’ll get, then recent posts below the action.'
+					},
+					{
+						app: 'The New York Times',
+						url: 'https://mobbin.com/screens/b7b695c1-8bc7-46a5-a96b-6fe0f383266d',
+						taken: 'How often it arrives, said beside the sign-up button.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Button builder',
+				summary:
+					'A Grow page: choose the button’s look and words, see it on a sample of your website, copy its code; the link sits above. Both open the follow page.',
+				mobbin: [
+					{
+						app: 'Chatbase',
+						url: 'https://mobbin.com/screens/d552c617-816a-42c2-a930-050e35338e7a',
+						taken: 'Settings on the left, the widget live on the right, the code with Copy below.'
+					},
+					{
+						app: 'ElevenLabs',
+						url: 'https://mobbin.com/screens/3233daf0-a4c9-435e-b09a-81489a89cc94',
+						taken: 'A few named variants as a segmented choice, rather than free styling.'
+					},
+					{
+						app: 'Zendesk',
+						url: 'https://mobbin.com/screens/038781ef-06f0-4264-bf53-d8da31d56379',
+						taken: 'The preview framed as the customer’s own page.'
 					}
 				]
 			}
