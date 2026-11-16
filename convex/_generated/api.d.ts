@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as admin from "../admin.js";
+import type * as analytics from "../analytics.js";
 import type * as appeals from "../appeals.js";
 import type * as assets from "../assets.js";
 import type * as brands from "../brands.js";
@@ -22,6 +23,7 @@ import type * as featureFlags from "../featureFlags.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
+import type * as lib_analytics from "../lib/analytics.js";
 import type * as lib_appealDecisions from "../lib/appealDecisions.js";
 import type * as lib_appeals from "../lib/appeals.js";
 import type * as lib_assets from "../lib/assets.js";
@@ -34,6 +36,7 @@ import type * as lib_contentLinkWindow from "../lib/contentLinkWindow.js";
 import type * as lib_contentLinks from "../lib/contentLinks.js";
 import type * as lib_contentOrigin from "../lib/contentOrigin.js";
 import type * as lib_promotionDocument from "../lib/promotionDocument.js";
+import type * as lib_promotionStats from "../lib/promotionStats.js";
 import type * as lib_publisherApplication from "../lib/publisherApplication.js";
 import type * as lib_rateLimits from "../lib/rateLimits.js";
 import type * as lib_redact from "../lib/redact.js";
@@ -69,6 +72,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   admin: typeof admin;
+  analytics: typeof analytics;
   appeals: typeof appeals;
   assets: typeof assets;
   brands: typeof brands;
@@ -81,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   inbox: typeof inbox;
   "lib/adminReasons": typeof lib_adminReasons;
+  "lib/analytics": typeof lib_analytics;
   "lib/appealDecisions": typeof lib_appealDecisions;
   "lib/appeals": typeof lib_appeals;
   "lib/assets": typeof lib_assets;
@@ -93,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   "lib/contentLinks": typeof lib_contentLinks;
   "lib/contentOrigin": typeof lib_contentOrigin;
   "lib/promotionDocument": typeof lib_promotionDocument;
+  "lib/promotionStats": typeof lib_promotionStats;
   "lib/publisherApplication": typeof lib_publisherApplication;
   "lib/rateLimits": typeof lib_rateLimits;
   "lib/redact": typeof lib_redact;

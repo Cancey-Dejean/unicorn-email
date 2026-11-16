@@ -33,7 +33,10 @@ export type ReaderAction = {
  *
  * Opening a promotion marks it read, once per visit, so Mark unread sticks.
  */
-export function useDelivery(deliveryId: string) {
+export function useDelivery(
+	deliveryId: string,
+	{ fullScreen = false }: { fullScreen?: boolean } = {}
+) {
 	const result = useQuery(api.inbox.get, { deliveryId });
 	const removed = result != null && 'removed' in result;
 	const reader = removed ? null : result;
@@ -45,7 +48,9 @@ export function useDelivery(deliveryId: string) {
 		reader ? { deliveryId, window: linkWindow } : 'skip'
 	);
 	const update = useMutation(api.inbox.update);
+	const opened = useMutation(api.inbox.opened);
 	const marked = useRef<string | null>(null);
+	const counted = useRef<string | null>(null);
 	const [reporting, setReporting] = useState(false);
 
 	useEffect(() => {
@@ -55,6 +60,17 @@ export function useDelivery(deliveryId: string) {
 			console.error('Could not mark the promotion read', error);
 		});
 	}, [reader, deliveryId, update]);
+
+	// The first open, and the first full-screen open, count toward the publisher's totals
+	// (issue 67). The server records each once, so opening again changes nothing.
+	useEffect(() => {
+		const key = `${deliveryId}:${fullScreen}`;
+		if (!reader || counted.current === key) return;
+		counted.current = key;
+		opened({ deliveryId: reader.delivery._id, fullScreen }).catch((error: unknown) => {
+			console.error('Could not record the open', error);
+		});
+	}, [reader, deliveryId, fullScreen, opened]);
 
 	const delivery = reader?.delivery;
 	const set = (change: { favorite?: boolean; archived?: boolean; read?: boolean }) => {

@@ -8,6 +8,7 @@ import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
@@ -423,7 +424,37 @@ export const update = mutation({
 		);
 		for (const delivery of deliveries as Doc<'inboxDeliveries'>[]) {
 			await ctx.db.patch(delivery._id, patch);
+			// The publisher's favorites total (issue 67) follows each change, up or down.
+			if (change.favorite !== undefined && change.favorite !== delivery.favorite) {
+				await bump(ctx, delivery, 'favorited', change.favorite ? 1 : -1);
+			}
 		}
+		return null;
+	}
+});
+
+/**
+ * The caller opened a delivery in the reader, or full screen (issue 67). The first of each is
+ * recorded once, for the publisher's totals; marking read from the list isn't an open.
+ */
+export const opened = mutation({
+	args: { deliveryId: v.id('inboxDeliveries'), fullScreen: v.optional(v.boolean()) },
+	returns: v.null(),
+	handler: async (ctx, { deliveryId, fullScreen }) => {
+		const user = await requireUser(ctx);
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const now = Date.now();
+		const patch: Partial<Doc<'inboxDeliveries'>> = {};
+		if (delivery.openedAt === undefined) {
+			patch.openedAt = now;
+			await bump(ctx, delivery, 'opened', 1);
+		}
+		if (fullScreen && delivery.expandedAt === undefined) {
+			patch.expandedAt = now;
+			await bump(ctx, delivery, 'expanded', 1);
+		}
+		if (Object.keys(patch).length) await ctx.db.patch(delivery._id, patch);
 		return null;
 	}
 });

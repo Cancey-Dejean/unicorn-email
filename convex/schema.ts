@@ -235,6 +235,20 @@ export default defineSchema({
 		.index('by_publisher', ['publisherId'])
 		.index('by_status', ['status']),
 
+	/**
+	 * Running totals for a promotion's report (issue 67), kept as things happen so a report never
+	 * reads every delivery. Counts people, not deliveries: each delivery counts once per total.
+	 * Delivered comes from its campaigns.
+	 */
+	promotionStats: defineTable({
+		promotionId: v.id('promotions'),
+		publisherId: v.id('publishers'),
+		opened: v.number(),
+		expanded: v.number(),
+		favorited: v.number(),
+		unfollowed: v.number()
+	}).index('by_promotion', ['promotionId']),
+
 	auditEvents: defineTable({
 		actorId: v.id('users'),
 		action: auditAction,
@@ -528,7 +542,15 @@ export default defineSchema({
 		/** Hidden by the subscriber: in no folder, but the record stays. */
 		hidden: v.boolean(),
 		/** A test send to the member who made it. */
-		test: v.optional(v.literal(true))
+		test: v.optional(v.literal(true)),
+		/**
+		 * When the subscriber first opened it, and first opened it full screen (issue 67). Set once,
+		 * for the publisher's totals; never shown to the publisher one by one.
+		 */
+		openedAt: v.optional(v.number()),
+		expandedAt: v.optional(v.number()),
+		/** The subscriber unfollowed within a week of it arriving, counted once. */
+		unfollowedAfter: v.optional(v.literal(true))
 	})
 		.index('by_subscriber_received', ['subscriberId', 'receivedAt'])
 		// One delivery per campaign and subscriber: see `deliveries.deliver`.

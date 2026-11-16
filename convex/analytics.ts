@@ -1,0 +1,159 @@
+import { ConvexError, v } from 'convex/values';
+import type { Doc, Id } from './_generated/dataModel';
+import { query, type QueryCtx } from './_generated/server';
+import { analyticsSince, minimumCohort, shownCount } from './lib/analytics';
+import { requirePublisherMember } from './lib/auth';
+
+// A promotion's report (issue 67, design 19 option 2, "A report per promotion"): delivered,
+// opened, opened full screen, favorited and unfollowed within a week, as totals only. No query
+// here names or links to a subscriber, and a count from fewer than `minimumCohort` people comes
+// back as null, so the numbers can't point to someone. A send to fewer than that shows nothing.
+
+const totals = v.object({
+	delivered: v.union(v.number(), v.null()),
+	opened: v.union(v.number(), v.null()),
+	expanded: v.union(v.number(), v.null()),
+	favorited: v.union(v.number(), v.null()),
+	unfollowed: v.union(v.number(), v.null())
+});
+
+type Raw = {
+	delivered: number;
+	opened: number;
+	expanded: number;
+	favorited: number;
+	unfollowed: number;
+};
+
+/** The promotion's campaigns that went out to followers. */
+async function sendsOf(ctx: QueryCtx, promotionId: Id<'promotions'>) {
+	return (
+		await ctx.db
+			.query('campaigns')
+			.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
+			.collect()
+	).filter((c) => c.delivered > 0);
+}
+
+async function rawTotals(ctx: QueryCtx, promotionId: Id<'promotions'>, sends: Doc<'campaigns'>[]) {
+	const stats = await ctx.db
+		.query('promotionStats')
+		.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
+		.unique();
+	return {
+		delivered: sends.reduce((n, c) => n + c.delivered, 0),
+		opened: stats?.opened ?? 0,
+		expanded: stats?.expanded ?? 0,
+		favorited: stats?.favorited ?? 0,
+		unfollowed: stats?.unfollowed ?? 0
+	};
+}
+
+/** Each count, or null when it's from too few people; all null for a send to too few. */
+function shown(raw: Raw) {
+	if (raw.delivered < minimumCohort) {
+		return { delivered: null, opened: null, expanded: null, favorited: null, unfollowed: null };
+	}
+	return {
+		delivered: raw.delivered,
+		opened: shownCount(raw.opened),
+		expanded: shownCount(raw.expanded),
+		favorited: shownCount(raw.favorited),
+		unfollowed: shownCount(raw.unfollowed)
+	};
+}
+
+const firstSent = (sends: Doc<'campaigns'>[]) => Math.min(...sends.map((c) => c.startedAt));
+
+async function titleOf(ctx: QueryCtx, promotion: Doc<'promotions'>) {
+	const revision = promotion.currentRevisionId
+		? await ctx.db.get(promotion.currentRevisionId)
+		: null;
+	return revision?.title ?? promotion.title;
+}
+
+/** The publisher's promotions that went out to followers, newest first, for the report's picker. */
+export const sent = query({
+	args: { publisherId: v.id('publishers') },
+	returns: v.array(
+		v.object({ promotionId: v.id('promotions'), title: v.string(), sentAt: v.number() })
+	),
+	handler: async (ctx, { publisherId }) => {
+		await requirePublisherMember(ctx, publisherId);
+		const campaigns = (
+			await ctx.db
+				.query('campaigns')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		).filter((c) => c.delivered > 0);
+		const first = new Map<Id<'promotions'>, number>();
+		for (const c of campaigns) {
+			first.set(c.promotionId, Math.min(first.get(c.promotionId) ?? Infinity, c.startedAt));
+		}
+		const rows = await Promise.all(
+			[...first].map(async ([promotionId, sentAt]) => {
+				const promotion = await ctx.db.get(promotionId);
+				return promotion && { promotionId, title: await titleOf(ctx, promotion), sentAt };
+			})
+		);
+		return rows.filter((r) => r !== null).sort((a, b) => b.sentAt - a.sentAt);
+	}
+});
+
+/**
+ * A promotion's report, and the publisher's usual over its three previous sends. Members only.
+ * `countingSince` is set when the promotion went out before opens and the rest were counted.
+ */
+export const report = query({
+	// A string, as it comes from the URL: one that isn't a promotion ID is simply not found.
+	args: { promotionId: v.string() },
+	returns: v.object({
+		title: v.string(),
+		sentAt: v.number(),
+		totals,
+		/** Summed over up to three earlier sends to enough people, for "usually". */
+		usual: v.union(totals, v.null()),
+		countingSince: v.optional(v.number())
+	}),
+	handler: async (ctx, args) => {
+		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
+		const promotion = promotionId && (await ctx.db.get(promotionId));
+		if (!promotionId || !promotion) throw new ConvexError({ code: 'NOT_FOUND' });
+		await requirePublisherMember(ctx, promotion.publisherId);
+		const sends = await sendsOf(ctx, promotionId);
+		if (sends.length === 0) throw new ConvexError({ code: 'NOT_SENT' });
+		const sentAt = firstSent(sends);
+
+		// The three sends before this one, each to enough people.
+		const earlier = (
+			await ctx.db
+				.query('campaigns')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', promotion.publisherId))
+				.collect()
+		).filter((c) => c.delivered > 0 && c.promotionId !== promotionId && c.startedAt < sentAt);
+		const earlierPromotions = [
+			...new Set(earlier.sort((a, b) => b.startedAt - a.startedAt).map((c) => c.promotionId))
+		];
+		const sum: Raw = { delivered: 0, opened: 0, expanded: 0, favorited: 0, unfollowed: 0 };
+		let counted = 0;
+		for (const id of earlierPromotions) {
+			if (counted === 3) break;
+			const raw = await rawTotals(
+				ctx,
+				id,
+				earlier.filter((c) => c.promotionId === id)
+			);
+			if (raw.delivered < minimumCohort) continue;
+			for (const key of Object.keys(sum) as (keyof Raw)[]) sum[key] += raw[key];
+			counted++;
+		}
+
+		return {
+			title: await titleOf(ctx, promotion),
+			sentAt,
+			totals: shown(await rawTotals(ctx, promotionId, sends)),
+			usual: counted ? shown(sum) : null,
+			countingSince: sentAt < analyticsSince ? analyticsSince : undefined
+		};
+	}
+});
