@@ -117,6 +117,21 @@ bunx convex env set --prod SITE_URL https://unicornemail.com
 
 Development uses the local origin instead (`http://localhost:3000`). Without `RESEND_API_KEY` the emails fail in the component's queue and without `SITE_URL` the action stops with an error; either way the invite is still made, and Copy link on the Team page still works. `RESEND_TEST_MODE=true` limits a deployment to Resend's test addresses (`delivered@resend.dev`). Sent emails are listed in the Convex dashboard under the `resend` component.
 
+## Notifications
+
+Notifications (issue 71) are opt-in notices that a promotion arrived. The digest is emailed from `digest@unicornemail.com` through the same Resend setup as team invites, so it needs `RESEND_API_KEY` and `SITE_URL` too. A cron runs every hour on the hour and sends each subscriber's digest at 8am in their own time zone (weekly ones on Monday), skipping anyone with nothing new. Each digest has a one-click unsubscribe link to this deployment's `/digest/unsubscribe` route, which only turns the digest off.
+
+Browser notifications use Web Push with a VAPID key pair per deployment. Generate a pair and set both halves without showing them:
+
+```bash
+keys=$(bun -e "import {generateVAPIDKeys} from 'web-push'; console.log(JSON.stringify(generateVAPIDKeys()))")
+printf %s "$keys" | jq -r .publicKey | tr -d '\n' | bunx convex env set --prod VAPID_PUBLIC_KEY
+printf %s "$keys" | jq -r .privateKey | tr -d '\n' | bunx convex env set --prod VAPID_PRIVATE_KEY
+unset keys
+```
+
+The app reads the public key from Convex (`notifications.pushPublicKey`), so Vercel needs nothing. Without the keys, browser notifications can't be turned on and nothing is pushed; the digest still works. Changing the keys stops every browser already subscribed, which then needs turning on again. Development's keys were set on 16 November 2026.
+
 ## Review gate
 
 Sends from a publisher who isn't verified are held for an admin to approve or reject (issue 64). New publishers start unverified; an admin verifies them once they're trusted. When the gate first reached a deployment, the publishers already on it were verified once, so they kept publishing as before:

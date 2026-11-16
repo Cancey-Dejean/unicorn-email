@@ -66,9 +66,18 @@ export const exportData = query({
 				publisher: v.string(),
 				consentedAt: v.number(),
 				source: v.string(),
-				revokedAt: v.optional(v.number())
+				revokedAt: v.optional(v.number()),
+				notify: v.optional(v.string())
 			})
 		),
+		/** Issue 71: the two channels, and how many browsers may show notifications. */
+		notifications: v.object({
+			digest: v.boolean(),
+			frequency: v.string(),
+			timeZone: v.optional(v.string()),
+			browser: v.boolean(),
+			browsers: v.number()
+		}),
 		inbox: v.array(
 			v.object({
 				publisher: v.string(),
@@ -102,25 +111,35 @@ export const exportData = query({
 	}),
 	handler: async (ctx) => {
 		const user = await requireUser(ctx);
-		const [subscriptions, deliveries, reports, memberships] = await Promise.all([
-			ctx.db
-				.query('subscriptions')
-				.withIndex('by_subscriber_publisher', (q) => q.eq('subscriberId', user._id))
-				.collect(),
-			ctx.db
-				.query('inboxDeliveries')
-				.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', user._id))
-				.order('desc')
-				.collect(),
-			ctx.db
-				.query('promotionReports')
-				.withIndex('by_reporter', (q) => q.eq('reporterId', user._id))
-				.collect(),
-			ctx.db
-				.query('publisherMemberships')
-				.withIndex('by_user', (q) => q.eq('userId', user._id))
-				.collect()
-		]);
+		const [subscriptions, deliveries, reports, memberships, settings, browsers] = await Promise.all(
+			[
+				ctx.db
+					.query('subscriptions')
+					.withIndex('by_subscriber_publisher', (q) => q.eq('subscriberId', user._id))
+					.collect(),
+				ctx.db
+					.query('inboxDeliveries')
+					.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', user._id))
+					.order('desc')
+					.collect(),
+				ctx.db
+					.query('promotionReports')
+					.withIndex('by_reporter', (q) => q.eq('reporterId', user._id))
+					.collect(),
+				ctx.db
+					.query('publisherMemberships')
+					.withIndex('by_user', (q) => q.eq('userId', user._id))
+					.collect(),
+				ctx.db
+					.query('notificationSettings')
+					.withIndex('by_user', (q) => q.eq('userId', user._id))
+					.unique(),
+				ctx.db
+					.query('pushSubscriptions')
+					.withIndex('by_user', (q) => q.eq('userId', user._id))
+					.collect()
+			]
+		);
 		const nameOf = async (publisherId: Id<'publishers'>) =>
 			(await ctx.db.get(publisherId))?.name ?? 'A publisher';
 		return {
@@ -131,9 +150,17 @@ export const exportData = query({
 					publisher: await nameOf(s.publisherId),
 					consentedAt: s.consentedAt,
 					source: s.source,
-					revokedAt: s.revokedAt
+					revokedAt: s.revokedAt,
+					notify: s.notify
 				}))
 			),
+			notifications: {
+				digest: settings?.digest ?? false,
+				frequency: settings?.frequency ?? 'daily',
+				timeZone: settings?.timeZone,
+				browser: settings?.browser ?? false,
+				browsers: browsers.length
+			},
 			inbox: deliveries.map((d) => ({
 				publisher: d.publisherName,
 				title: d.title,
@@ -178,7 +205,21 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 			q.eq('subscriberId', user._id).eq('revokedAt', undefined)
 		)
 		.collect();
-	for (const subscription of active) await ctx.db.patch(subscription._id, { revokedAt: now });
+	for (const subscription of active) {
+		await ctx.db.patch(subscription._id, { revokedAt: now, notify: undefined });
+	}
+
+	// Notifications (issue 71): their settings, the unsubscribe token, and every browser.
+	const settings = await ctx.db
+		.query('notificationSettings')
+		.withIndex('by_user', (q) => q.eq('userId', user._id))
+		.collect();
+	for (const row of settings) await ctx.db.delete(row._id);
+	const browsers = await ctx.db
+		.query('pushSubscriptions')
+		.withIndex('by_user', (q) => q.eq('userId', user._id))
+		.collect();
+	for (const browser of browsers) await ctx.db.delete(browser._id);
 
 	const reports = await ctx.db
 		.query('promotionReports')

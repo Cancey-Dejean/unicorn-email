@@ -9,4 +9,12 @@ crons.interval('resume stalled fan-outs', { minutes: 5 }, internal.fanout.resume
 // Uploads never registered as assets, which no publisher's quota counts (issue 56).
 crons.interval('remove orphan uploads', { hours: 24 }, internal.assets.removeOrphanFiles, {});
 
+// Notification digests (issue 71): each subscriber's at 8am where they are.
+crons.hourly(
+	'queue notification digests',
+	{ minuteUTC: 0 },
+	internal.notifications.queueDigests,
+	{}
+);
+
 export default crons;

@@ -1,6 +1,7 @@
 import { ConvexError } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
+import { afterDelivery } from './notifications';
 import { activeSubscription } from './subscriptions';
 
 /**
@@ -26,13 +27,14 @@ export async function deliver(
 
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
-	if ((await activeSubscription(ctx, subscriberId, campaign.publisherId)) === null) return null;
+	const subscription = await activeSubscription(ctx, subscriberId, campaign.publisherId);
+	if (subscription === null) return null;
 
 	const revision = await ctx.db.get(campaign.revisionId);
 	const publisher = await ctx.db.get(campaign.publisherId);
 	if (revision === null || publisher === null) throw new ConvexError({ code: 'NOT_FOUND' });
 
-	return await ctx.db.insert('inboxDeliveries', {
+	const deliveryId = await ctx.db.insert('inboxDeliveries', {
 		subscriberId,
 		publisherId: campaign.publisherId,
 		campaignId,
@@ -48,4 +50,7 @@ export async function deliver(
 		archived: false,
 		hidden: false
 	});
+	// A browser notification, if they chose one for this publisher (issue 71).
+	await afterDelivery(ctx, subscription, deliveryId);
+	return deliveryId;
 }

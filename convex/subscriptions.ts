@@ -6,7 +6,7 @@ import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
-import type { consentSource } from './schema';
+import { notifyMode, type consentSource } from './schema';
 
 /** The subscriber's unrevoked subscription to the publisher, or null when they don't follow it. */
 export async function activeSubscription(
@@ -251,7 +251,9 @@ export const overview = query({
 		v.object({
 			publisher: publisherCard,
 			following: v.boolean(),
-			lastReceivedAt: v.optional(v.number())
+			lastReceivedAt: v.optional(v.number()),
+			/** What it may notify them by (issue 71); absent when nothing or not followed. */
+			notify: v.optional(notifyMode)
 		})
 	),
 	handler: async (ctx) => {
@@ -259,7 +261,14 @@ export const overview = query({
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
 		if (user === null) return [];
-		const followed = await followedIds(ctx, user._id);
+		const follows = await ctx.db
+			.query('subscriptions')
+			.withIndex('by_subscriber_revoked', (q) =>
+				q.eq('subscriberId', user._id).eq('revokedAt', undefined)
+			)
+			.collect();
+		const followed = new Set(follows.map((s) => s.publisherId));
+		const notify = new Map(follows.map((s) => [s.publisherId, s.notify]));
 		const lastReceived = new Map<Id<'publishers'>, number>();
 		const deliveries = await ctx.db
 			.query('inboxDeliveries')
@@ -278,7 +287,8 @@ export const overview = query({
 			.map((p) => ({
 				publisher: toCard(p),
 				following: followed.has(p._id),
-				lastReceivedAt: lastReceived.get(p._id)
+				lastReceivedAt: lastReceived.get(p._id),
+				notify: notify.get(p._id)
 			}));
 	}
 });

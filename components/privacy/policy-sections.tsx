@@ -20,6 +20,11 @@ const holdings = [
 		'Consent'
 	],
 	[
+		'If you turn on notifications: which publishers notify you and how, how often the digest comes, your time zone, and each browser you allowed',
+		'To send the notices you asked for, and only those',
+		'Consent'
+	],
+	[
 		'Your inbox: what you received, and what you read, favorited, archived or hid',
 		'To run your inbox',
 		'Providing the service'
@@ -145,6 +150,15 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 						<strong className="font-medium text-foreground">Vercel</strong> for hosting the app.
 					</li>
 					<li>
+						<strong className="font-medium text-foreground">Resend</strong> for the emails we send:
+						team invites, and the notification digest if you turn it on. Open and click tracking are
+						off.
+					</li>
+					<li>
+						Your browser’s push service, such as Google’s for Chrome or Apple’s for Safari, if you
+						turn on browser notifications: it carries each notice, encrypted, to your browser.
+					</li>
+					<li>
 						<strong className="font-medium text-foreground">Sentry</strong> for error reports: what
 						went wrong, the address of the page and the type of browser, without your name, email
 						address or IP address.
@@ -172,8 +186,11 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 		body: (
 			<p>
 				Promotions are delivered only inside the app. Nothing a publisher sends goes to your email
-				address. Your email address is used for your account, such as signing in. We don’t email the
-				outcome of a publisher application; it shows in your account.
+				address. Your email address is used for your account, such as signing in, for team invites,
+				and for the notification digest if you turn it on. The digest only lists what arrived, each
+				promotion’s name and publisher; every digest has a link to turn it off, and turning it off
+				never unfollows anyone. We don’t email the outcome of a publisher application; it shows in
+				your account.
 			</p>
 		)
 	},

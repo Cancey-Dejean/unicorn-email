@@ -131,6 +131,13 @@ export const promotionStatus = v.union(v.literal('active'), v.literal('removed')
  */
 export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('public'));
 
+/**
+ * What a followed publisher may notify the subscriber by (issue 71). Absent on a subscription
+ * means nothing: notifications are opt-in, and separate from following.
+ */
+export const notifyMode = v.union(v.literal('digest'), v.literal('browser'), v.literal('both'));
+export const digestFrequency = v.union(v.literal('daily'), v.literal('weekly'));
+
 // Clerk establishes identity; these tables establish permissions (PLAN.md, "Roles").
 export default defineSchema({
 	/** One row per Clerk user, created by the Clerk webhook or on the first authenticated call. */
@@ -341,7 +348,9 @@ export default defineSchema({
 		publisherId: v.id('publishers'),
 		consentedAt: v.number(),
 		source: consentSource,
-		revokedAt: v.optional(v.number())
+		revokedAt: v.optional(v.number()),
+		/** Notices of this publisher's promotions (issue 71). Following again starts with none. */
+		notify: v.optional(notifyMode)
 	})
 		// `revokedAt` last, so `eq('revokedAt', undefined)` finds the active row.
 		.index('by_subscriber_publisher', ['subscriberId', 'publisherId', 'revokedAt'])
@@ -653,6 +662,38 @@ export default defineSchema({
 			searchField: 'searchText',
 			filterFields: ['subscriberId', 'publisherId', 'hidden', 'archived', 'read', 'favorite']
 		}),
+
+	/**
+	 * A subscriber's notification channels (issue 71): the email digest and browser
+	 * notifications, both off until they turn them on. Which publishers use them is on each
+	 * subscription. Notices only: a promotion's name and publisher, never the promotion.
+	 */
+	notificationSettings: defineTable({
+		userId: v.id('users'),
+		digest: v.boolean(),
+		frequency: digestFrequency,
+		/** IANA time zone from their browser, so the digest comes at 8am where they are. */
+		timeZone: v.string(),
+		browser: v.boolean(),
+		/** When the last digest was due; the next lists what arrived after. */
+		digestSentAt: v.optional(v.number()),
+		/** For each digest's one-click unsubscribe link, which works signed out. */
+		unsubscribeToken: v.string()
+	})
+		.index('by_user', ['userId'])
+		.index('by_digest', ['digest'])
+		.index('by_unsubscribe_token', ['unsubscribeToken']),
+
+	/** A browser that allowed notifications (Web Push), for `notificationSettings.browser`. */
+	pushSubscriptions: defineTable({
+		userId: v.id('users'),
+		endpoint: v.string(),
+		p256dh: v.string(),
+		auth: v.string(),
+		createdAt: v.number()
+	})
+		.index('by_user', ['userId'])
+		.index('by_endpoint', ['endpoint']),
 
 	featureFlags: defineTable({
 		name: featureFlagName,
