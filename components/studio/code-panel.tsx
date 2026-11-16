@@ -53,6 +53,8 @@ export type CodeControls = {
 	insertHtml: (text: string, select?: { from: number; to: number }) => void;
 	/** Shows a file and selects a range in it, for the checks' Go to. */
 	reveal: (language: Language, from: number, to: number) => void;
+	/** The HTML selected in the code, or "" when nothing is (Snippets, issue 70). */
+	selectedHtml: () => string;
 };
 
 export function CodePanel({
@@ -93,6 +95,12 @@ export function CodePanel({
 							: { anchor: from + text.length }
 					};
 				}),
+			selectedHtml: () => {
+				const view = htmlView.current;
+				if (!view) return '';
+				const { from, to } = view.state.selection.main;
+				return view.state.sliceDoc(from, to);
+			},
 			reveal: (language, from, to) =>
 				select(language, (view) => {
 					const length = view.state.doc.length;

@@ -31,8 +31,7 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { maxNameLength } from '@/convex/lib/templateLimits';
 import { formatReceived } from '@/lib/inbox';
 import { rateLimitRefusal } from '@/lib/rate-limits';
-import { editorHref, type GalleryTemplate } from '@/lib/studio';
-import { NewPromotionDialog } from './new-promotion';
+import { editorHref, newPromotionHref, type GalleryTemplate } from '@/lib/studio';
 import { TemplateThumb } from './template-thumb';
 import { useStudioPublisher } from './use-studio-publisher';
 
@@ -102,7 +101,7 @@ function NewTemplateDialog({
 	);
 }
 
-function TemplateCard({ template, onUse }: { template: GalleryTemplate; onUse: () => void }) {
+function TemplateCard({ template }: { template: GalleryTemplate }) {
 	const router = useRouter();
 	const duplicate = useMutation(api.templates.duplicate);
 	return (
@@ -144,7 +143,9 @@ function TemplateCard({ template, onUse }: { template: GalleryTemplate; onUse: (
 						>
 							Duplicate
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={onUse}>Use in a promotion</DropdownMenuItem>
+						<DropdownMenuItem render={<Link href={newPromotionHref(template._id)} />}>
+							Use in a promotion
+						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
 			</div>
@@ -159,7 +160,6 @@ export function TemplateGallery() {
 		publisher ? { publisherId: publisher._id } : 'skip'
 	);
 	const [creating, setCreating] = useState(false);
-	const [using, setUsing] = useState<Id<'templates'> | null>(null);
 
 	if (!publisher || gallery === undefined) {
 		return (
@@ -182,11 +182,7 @@ export function TemplateGallery() {
 			{gallery.length ? (
 				<ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 					{gallery.map((template) => (
-						<TemplateCard
-							key={template._id}
-							template={template}
-							onUse={() => setUsing(template._id)}
-						/>
+						<TemplateCard key={template._id} template={template} />
 					))}
 				</ul>
 			) : (
@@ -205,12 +201,6 @@ export function TemplateGallery() {
 				publisherId={publisher._id}
 				open={creating}
 				onOpenChange={setCreating}
-			/>
-			<NewPromotionDialog
-				key={`promotion-${using}`}
-				open={using !== null}
-				onOpenChange={(open) => !open && setUsing(null)}
-				startFrom={using ?? undefined}
 			/>
 		</div>
 	);

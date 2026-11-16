@@ -428,6 +428,19 @@ export default defineSchema({
 	 * A snapshot of a template's working copy, for its history. Inserted once and never patched
 	 * or deleted: restoring an old one makes a new one.
 	 */
+	/**
+	 * A publisher's snippet (issue 70, design 22): a named piece of HTML to insert in any of
+	 * their promotions. Inserting copies it, so editing or deleting one never changes a promotion.
+	 * Untrusted, like templates: sanitized wherever it is shown.
+	 */
+	snippets: defineTable({
+		publisherId: v.id('publishers'),
+		name: v.string(),
+		html: v.string(),
+		createdBy: v.id('users'),
+		updatedAt: v.number()
+	}).index('by_publisher', ['publisherId']),
+
 	templateRevisions: defineTable({
 		templateId: v.id('templates'),
 		/** Copied from the template, so tenant checks need no extra read. */

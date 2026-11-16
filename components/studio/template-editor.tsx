@@ -31,6 +31,7 @@ import { CodePanel, type CodeControls } from './code-panel';
 import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { ImagesSheet } from './images-sheet';
+import { SnippetsSheet } from './snippets-sheet';
 import { PublishStatusLine } from './publish-flow';
 import { PublishPanel } from './publish-panel';
 import { NameMenu } from './name-menu';
@@ -236,7 +237,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 					) : null}
 				</div>
 
-				{/* Right: images, and is it safe */}
+				{/* Right: images, snippets, and is it safe */}
 				<div className="flex items-center justify-end gap-3 max-sm:gap-1.5">
 					<ImagesSheet
 						publisherId={editor.template.publisherId}
@@ -244,6 +245,16 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 							if (controls.current) controls.current.insertHtml(text, select);
 							// With only the preview showing, the image goes at the top of the HTML.
 							else if (editor.draft) editor.setHtml(`${text}\n${editor.draft.html}`);
+						}}
+					/>
+					<SnippetsSheet
+						publisherId={editor.template.publisherId}
+						css={editor.draft?.css ?? ''}
+						selectedHtml={() => controls.current?.selectedHtml() ?? ''}
+						onInsert={(html) => {
+							if (controls.current) controls.current.insertHtml(html);
+							// With only the preview showing, the snippet goes at the end of the HTML.
+							else if (editor.draft) editor.setHtml(`${editor.draft.html}\n${html}`);
 						}}
 					/>
 					<SaveStatus status={editor.status} />

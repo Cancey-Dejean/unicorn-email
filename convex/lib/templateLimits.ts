@@ -3,7 +3,11 @@
 
 /** Longest `html` or `css` a template may hold, in characters, well inside a Convex document. */
 export const maxSourceLength = 200_000;
-/** Longest template or promotion name. */
+/** Longest snippet, in characters of HTML (issue 70). */
+export const maxSnippetLength = 50_000;
+/** The most snippets a publisher keeps. */
+export const maxSnippets = 200;
+/** Longest template, promotion or snippet name. */
 export const maxNameLength = 120;
 /** Longest note on a saved revision. */
 export const maxNoteLength = 200;

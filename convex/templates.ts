@@ -3,6 +3,7 @@ import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePublisherMember } from './lib/auth';
+import { starterById } from './lib/starters';
 import { spendRate } from './lib/rateLimits';
 import { maxNameLength, maxNoteLength, maxSourceLength } from './lib/templateLimits';
 
@@ -320,39 +321,165 @@ export const duplicate = mutation({
 	}
 });
 
+/** A new promotion for `publisherId` with its own draft, holding `source`. */
+async function startDraft(
+	ctx: MutationCtx,
+	{
+		publisherId,
+		title,
+		source,
+		note,
+		startedFrom,
+		userId
+	}: {
+		publisherId: Id<'publishers'>;
+		title: string;
+		source: { html: string; css: string };
+		note: string;
+		startedFrom?: Id<'templates'>;
+		userId: Id<'users'>;
+	}
+) {
+	const name = checkText(title, maxNameLength);
+	await spendRate(ctx, 'createTemplate', userId);
+	const promotionId = await ctx.db.insert('promotions', {
+		publisherId,
+		title: name,
+		createdBy: userId,
+		status: 'active'
+	});
+	const draftId = await insertTemplate(
+		ctx,
+		{ publisherId, name, html: source.html, css: source.css, promotionId, startedFrom },
+		note,
+		userId
+	);
+	return { promotionId, templateId: draftId };
+}
+
+const started = v.object({ promotionId: v.id('promotions'), templateId: v.id('templates') });
+
 /**
  * Starts a promotion from a gallery template: a new promotion with its own draft, copied from
  * the template's working copy. Later edits to either never reach the other.
  */
 export const startPromotion = mutation({
 	args: { templateId: v.id('templates'), title: v.string() },
-	returns: v.object({ promotionId: v.id('promotions'), templateId: v.id('templates') }),
+	returns: started,
 	handler: async (ctx, { templateId, title }) => {
 		const template = await getTemplate(ctx, templateId);
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
 		if (template.promotionId !== undefined) throw new ConvexError({ code: 'NOT_A_TEMPLATE' });
-		const name = checkText(title, maxNameLength);
-		await spendRate(ctx, 'createTemplate', user._id);
-		const promotionId = await ctx.db.insert('promotions', {
+		return await startDraft(ctx, {
 			publisherId: template.publisherId,
-			title: name,
-			createdBy: user._id,
-			status: 'active'
+			title,
+			source: template,
+			note: `Started from “${template.name}”`,
+			startedFrom: template._id,
+			userId: user._id
 		});
-		const draftId = await insertTemplate(
-			ctx,
-			{
-				publisherId: template.publisherId,
-				name,
-				html: template.html,
-				css: template.css,
-				promotionId,
-				startedFrom: template._id
-			},
-			`Started from “${template.name}”`,
-			user._id
+	}
+});
+
+/**
+ * Starts a promotion from anything the New promotion page offers (issue 70, design 22): nothing,
+ * one of Unicorn Email's starters, one of the publisher's templates, or one of their promotions.
+ * Each is copied, so later edits to either side never reach the other.
+ */
+export const start = mutation({
+	args: {
+		publisherId: v.id('publishers'),
+		title: v.string(),
+		from: v.union(
+			v.object({ kind: v.literal('blank') }),
+			v.object({ kind: v.literal('starter'), starterId: v.string() }),
+			v.object({ kind: v.literal('template'), templateId: v.id('templates') }),
+			v.object({ kind: v.literal('promotion'), promotionId: v.id('promotions') })
+		)
+	},
+	returns: started,
+	handler: async (ctx, { publisherId, title, from }) => {
+		const { user } = await requirePublisherMember(ctx, publisherId);
+		const begin = (
+			source: { html: string; css: string },
+			note: string,
+			startedFrom?: Id<'templates'>
+		) => startDraft(ctx, { publisherId, title, source, note, startedFrom, userId: user._id });
+		if (from.kind === 'blank') return await begin({ html: '', css: '' }, 'Started blank');
+		if (from.kind === 'starter') {
+			const starter = starterById(from.starterId);
+			if (!starter) throw new ConvexError({ code: 'NOT_FOUND' });
+			return await begin(starter, `Started from the “${starter.name}” starter`);
+		}
+		if (from.kind === 'template') {
+			const template = await ctx.db.get(from.templateId);
+			// Another publisher's template, or a promotion's draft, is not one to start from.
+			if (!template || template.publisherId !== publisherId || template.promotionId !== undefined) {
+				throw new ConvexError({ code: 'NOT_FOUND' });
+			}
+			return await begin(template, `Started from “${template.name}”`, template._id);
+		}
+		const promotion = await ctx.db.get(from.promotionId);
+		const draft =
+			promotion?.publisherId === publisherId
+				? await ctx.db
+						.query('templates')
+						.withIndex('by_publisher_promotion', (q) =>
+							q.eq('publisherId', publisherId).eq('promotionId', promotion._id)
+						)
+						.first()
+				: null;
+		if (!promotion || !draft) throw new ConvexError({ code: 'NOT_FOUND' });
+		return await begin(draft, `Started from the promotion “${promotion.title}”`);
+	}
+});
+
+/**
+ * The publisher's promotions that have been published, newest first, with their drafts' HTML
+ * and CSS for previews, to start a new promotion from (issue 70).
+ */
+export const pastPromotions = query({
+	args: { publisherId: v.id('publishers') },
+	returns: v.array(
+		v.object({
+			_id: v.id('promotions'),
+			title: v.string(),
+			publishedAt: v.number(),
+			html: v.string(),
+			css: v.string()
+		})
+	),
+	handler: async (ctx, { publisherId }) => {
+		await requirePublisherMember(ctx, publisherId);
+		const promotions = (
+			await ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		).filter((p) => p.currentRevisionId !== undefined && p.status !== 'removed');
+		const rows = await Promise.all(
+			promotions.map(async (p) => {
+				const [revision, draft] = await Promise.all([
+					ctx.db.get(p.currentRevisionId!),
+					ctx.db
+						.query('templates')
+						.withIndex('by_publisher_promotion', (q) =>
+							q.eq('publisherId', publisherId).eq('promotionId', p._id)
+						)
+						.first()
+				]);
+				return (
+					draft && {
+						_id: p._id,
+						title: p.title,
+						publishedAt: revision?._creationTime ?? p._creationTime,
+						html: draft.html,
+						css: draft.css
+					}
+				);
+			})
 		);
-		return { promotionId, templateId: draftId };
+		return rows.filter((r) => r !== null).sort((a, b) => b.publishedAt - a.publishedAt);
 	}
 });
 

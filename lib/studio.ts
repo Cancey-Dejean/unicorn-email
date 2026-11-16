@@ -8,6 +8,10 @@ export const editorHref = (templateId: string) => `/studio/templates/${templateI
 /** The studio dashboard, where the editor's Back goes. */
 export const studioHref = '/studio';
 
+/** New promotion (issue 70), optionally opening on one of the publisher's templates. */
+export const newPromotionHref = (templateId?: string) =>
+	templateId ? `/studio/new?${new URLSearchParams({ template: templateId })}` : '/studio/new';
+
 /** The studio's pages, in the order the header shows them. */
 export const studioSurfaces = [
 	{ title: 'Dashboard', href: '/studio' },
