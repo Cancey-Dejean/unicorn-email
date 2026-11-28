@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { api } from '@/convex/_generated/api';
+import { keepPromotion } from '@/lib/offline/store';
 
 /** `pressed` is set only for a toggle (Favorite), for `aria-pressed` and its filled star. */
 export type ReaderAction = {
@@ -60,6 +61,16 @@ export function useDelivery(
 			console.error('Could not mark the promotion read', error);
 		});
 	}, [reader, deliveryId, update]);
+
+	// Kept on this device, read, so it opens offline too (issue 73).
+	const kept = useRef<string | null>(null);
+	useEffect(() => {
+		if (!reader || kept.current === deliveryId) return;
+		kept.current = deliveryId;
+		keepPromotion({ ...reader.delivery, read: true }, reader.html, reader.css).catch(
+			(error: unknown) => console.error('Could not keep the promotion offline', error)
+		);
+	}, [reader, deliveryId]);
 
 	// The first open, and the first full-screen open, count toward the publisher's totals
 	// (issue 67). The server records each once, so opening again changes nothing.

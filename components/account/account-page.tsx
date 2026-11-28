@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { PrivacyLink } from '@/components/privacy/privacy-link';
 import { Separator } from '@/components/ui/separator';
 import { api } from '@/convex/_generated/api';
+import { forgetThisDevice } from '@/lib/offline/store';
 
 const confirmWord = 'DELETE';
 
@@ -170,6 +171,8 @@ function DeleteDialog({
 		try {
 			await deleteMine({});
 			await user?.delete();
+			// Nothing of the inbox stays on this device either (issue 73).
+			await forgetThisDevice();
 			// A full load, so nothing still on screen asks Convex for the account that's gone.
 			window.location.assign('/account-deleted');
 		} catch (error) {

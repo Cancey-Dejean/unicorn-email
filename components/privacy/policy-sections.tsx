@@ -174,10 +174,19 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 		id: 'cookies',
 		title: 'Cookies',
 		body: (
-			<p>
-				We use the cookies Clerk needs to keep you signed in. We don’t use advertising or analytics
-				cookies, and Sentry sets none.
-			</p>
+			<>
+				<p>
+					We use the cookies Clerk needs to keep you signed in. We don’t use advertising or
+					analytics cookies, and Sentry sets none.
+				</p>
+				<p>
+					So you can read offline, each device you use keeps a copy of your inbox list and of the
+					promotions you open there, the last 200 of them, along with changes you make while offline
+					until they’re sent. That copy stays in your browser and only this site can read it. It’s
+					wiped when you sign out or delete your account, or when someone else signs in on that
+					device, and promotions you can no longer read are dropped from it once you’re back online.
+				</p>
+			</>
 		)
 	},
 	{

@@ -361,3 +361,32 @@ describe('mute', () => {
 		expect(northwind?.muted).toBe(false);
 	});
 });
+
+describe('what a device may keep offline (issue 73)', () => {
+	test('stillHere keeps the caller’s own, readable deliveries only', async () => {
+		const seeded = await seed();
+		const { t, as, northwind, alderOak, other } = seeded;
+		const kept = await arrive(seeded, northwind, 'Kept');
+		const hidden = await arrive(seeded, northwind, 'Hidden');
+		const takenDown = await arrive(seeded, alderOak, 'Taken down');
+		const theirs = await arrive(seeded, northwind, 'Theirs', other);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(hidden, { hidden: true });
+			const delivery = await ctx.db.get(takenDown);
+			await ctx.db.patch(delivery!.promotionId, { status: 'removed' });
+		});
+
+		const here = await as('subscriber').query(api.inbox.stillHere, {
+			deliveryIds: [kept, hidden, takenDown, theirs, 'not-an-id', kept]
+		});
+		expect(here).toEqual([kept]);
+	});
+
+	test('stillHere refuses an unbounded list', async () => {
+		const { as } = await seed();
+		const many = Array.from({ length: 701 }, (_, i) => `id-${i}`);
+		expect(
+			await errorCode(as('subscriber').query(api.inbox.stillHere, { deliveryIds: many }))
+		).toBe('TOO_MANY');
+	});
+});
