@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import { joinPath, normalizeEmail, roleInfo } from '@/convex/lib/team';
 import { authHref } from '@/lib/auth-links';
+import { forgetThisDevice } from '@/lib/offline/store';
 
 const errors: Record<string, string> = {
 	WRONG_ACCOUNT: 'This invite is for another address.',
@@ -154,7 +155,9 @@ export function JoinPage({ token }: { token: string }) {
 				</p>
 				<Button
 					variant="outline"
-					onClick={() => void signOut({ redirectUrl: authHref('sign-in', here) })}
+					onClick={() =>
+						void forgetThisDevice().then(() => signOut({ redirectUrl: authHref('sign-in', here) }))
+					}
 				>
 					Sign in as {email}
 				</Button>

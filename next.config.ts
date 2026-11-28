@@ -10,6 +10,16 @@ const convexSite =
 
 const nextConfig: NextConfig = {
 	cacheComponents: true,
+	// The app worker (issue 73) is checked for updates on every visit, never served stale.
+	headers: async () => [
+		{
+			source: '/sw.js',
+			headers: [
+				{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+				{ key: 'Content-Type', value: 'application/javascript; charset=utf-8' }
+			]
+		}
+	],
 	images: { remotePatterns: convexSite ? [new URL(`${convexSite}/assets/**`)] : [] },
 	partialPrefetching: true,
 	// Brands replaced Discover (issue 165).

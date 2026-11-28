@@ -24,6 +24,7 @@ import {
 	StarIcon,
 	TagIcon,
 	Volume2Icon,
+	RefreshCwIcon,
 	VolumeXIcon,
 	XIcon
 } from 'lucide-react';
@@ -78,6 +79,9 @@ import { cn } from '@/lib/utils';
 import { EmptyInbox } from './empty-inbox';
 import { readPosition, writePosition } from './list-position';
 import { LabelChip, LabelDot, LabelList, type Label } from './organize/labels';
+import { keepRows } from '@/lib/offline/store';
+import { InstallApp } from './install-app';
+import { useSynced } from './offline/sync';
 import { MuteDialog, type Muting } from './organize/mute-dialog';
 import { Palette, type PalettePage } from './organize/palette';
 import {
@@ -153,6 +157,17 @@ export function InboxList() {
 	const { results, status, loadMore } = view.q ? searched : listed;
 	const unreadOnly = view.folder === 'unread' || view.unread;
 	const rows = useStickyOpenRow(results, unreadOnly && !view.q ? openId : null);
+	const [synced, dismissSynced] = useSynced();
+	// The latest copy of each row shown is kept on this device for the offline inbox (issue 73).
+	const keepShown = useEffectEvent(() => {
+		keepRows(results).catch((error: unknown) =>
+			console.error('Could not keep rows offline', error)
+		);
+	});
+	const shownRows = results
+		.map((r) => `${r._id}:${+r.read}${+r.favorite}${+r.archived}:${r.title}`)
+		.join(',');
+	useEffect(() => keepShown(), [shownRows]);
 
 	const area = useRef<HTMLDivElement>(null);
 	const loaded = status !== 'LoadingFirstPage';
@@ -359,6 +374,7 @@ export function InboxList() {
 		<>
 			<SiteHeader title="Inbox">
 				<SearchField value={view.q} onChange={(q) => navigate({ ...view, q }, true)} />
+				<InstallApp />
 			</SiteHeader>
 
 			<nav
@@ -401,6 +417,18 @@ export function InboxList() {
 					Add view
 				</SaveView>
 			</nav>
+
+			{synced ? (
+				<output className="flex shrink-0 items-center gap-3 border-b bg-emerald-50 px-4 py-2 text-sm text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50">
+					<RefreshCwIcon className="size-4 shrink-0" aria-hidden="true" />
+					<span className="flex-1">
+						Back online. {synced} {synced === 1 ? 'change' : 'changes'} synced.
+					</span>
+					<Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={dismissSynced}>
+						<XIcon />
+					</Button>
+				</output>
+			) : null}
 
 			<div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
 				{checked.length ? (

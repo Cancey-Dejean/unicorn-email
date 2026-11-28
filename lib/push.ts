@@ -1,7 +1,7 @@
 'use client';
 
 // This browser's side of browser notifications (issue 71): the service worker in
-// `public/push-sw.js`, the browser's own permission, and its Web Push subscription, which the
+// `public/sw.js`, the browser's own permission, and its Web Push subscription, which the
 // server keeps in `pushSubscriptions` to send to.
 
 export type BrowserPermission = 'unsupported' | 'default' | 'granted' | 'denied';
@@ -18,7 +18,7 @@ export function browserPermission(): BrowserPermission {
 	return Notification.permission;
 }
 
-const workerPath = '/push-sw.js';
+const workerPath = '/sw.js';
 
 function keyBytes(base64Url: string) {
 	const base64 = (base64Url + '='.repeat((4 - (base64Url.length % 4)) % 4))

@@ -397,6 +397,33 @@ export const get = query({
 	}
 });
 
+/** How many kept promotions a device can check at once (`stillHere`). */
+export const maxStillHere = 700;
+
+/**
+ * Which of these deliveries the caller can still read (issue 73): their own, not hidden, and not
+ * taken down. A device keeps promotions to read offline and drops the rest when it's back online,
+ * so nothing removed stays readable there.
+ */
+export const stillHere = query({
+	args: { deliveryIds: v.array(v.string()) },
+	returns: v.array(v.id('inboxDeliveries')),
+	handler: async (ctx, { deliveryIds }) => {
+		await requireIdentity(ctx);
+		if (deliveryIds.length > maxStillHere) {
+			throw new ConvexError({ code: 'TOO_MANY', message: 'Too many promotions to check.' });
+		}
+		const user = await getUser(ctx);
+		if (user === null) return [];
+		const found: Doc<'inboxDeliveries'>[] = [];
+		for (const id of new Set(deliveryIds)) {
+			const delivery = await ownDelivery(ctx, user._id, id);
+			if (delivery) found.push(delivery);
+		}
+		return (await withoutTakenDown(ctx, found)).map((d) => d._id);
+	}
+});
+
 /**
  * A signed link to the delivery's promotion on the content origin (issue 61), for `window`, the
  * hour on the caller's device (see `linkExpiry`). Null when the delivery isn't the caller's to

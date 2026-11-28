@@ -2,6 +2,7 @@
 
 import { useClerk, useUser } from '@clerk/nextjs';
 import { NavUser } from '@/components/nav-user';
+import { forgetThisDevice } from '@/lib/offline/store';
 
 /** The sidebar's user menu for the signed-in Clerk user, with a working "Log out". */
 export function AppUser() {
@@ -12,7 +13,8 @@ export function AppUser() {
 		<NavUser
 			user={{ name: user?.fullName || email, email, avatar: user?.imageUrl ?? '' }}
 			accountHref="/account"
-			onLogOut={() => void signOut({ redirectUrl: '/' })}
+			// This device's offline copy of the inbox (issue 73) goes first.
+			onLogOut={() => void forgetThisDevice().then(() => signOut({ redirectUrl: '/' }))}
 		/>
 	);
 }
