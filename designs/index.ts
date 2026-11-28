@@ -83,6 +83,9 @@ import AskedWhenYouFollow from './23-notifications/option-3';
 import LabelsDownTheLeft from './24-inbox-organization/option-1';
 import EverythingFromCommandK from './24-inbox-organization/option-2';
 import ViewsBesideTheFolders from './24-inbox-organization/option-3';
+import KeptAsYouRead from './25-installable-app/option-1';
+import OnThisDeviceFolder from './25-installable-app/option-2';
+import SyncStatusInTheHeader from './25-installable-app/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -165,5 +168,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'23-notifications/option-3': AskedWhenYouFollow,
 	'24-inbox-organization/option-1': LabelsDownTheLeft,
 	'24-inbox-organization/option-2': EverythingFromCommandK,
-	'24-inbox-organization/option-3': ViewsBesideTheFolders
+	'24-inbox-organization/option-3': ViewsBesideTheFolders,
+	'25-installable-app/option-1': KeptAsYouRead,
+	'25-installable-app/option-2': OnThisDeviceFolder,
+	'25-installable-app/option-3': SyncStatusInTheHeader
 };

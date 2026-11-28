@@ -80,7 +80,10 @@ export const builtDesigns = [
 	'23-notifications/option-3',
 	'24-inbox-organization/option-1',
 	'24-inbox-organization/option-2',
-	'24-inbox-organization/option-3'
+	'24-inbox-organization/option-3',
+	'25-installable-app/option-1',
+	'25-installable-app/option-2',
+	'25-installable-app/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

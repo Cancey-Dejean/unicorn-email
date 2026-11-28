@@ -2172,5 +2172,103 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '25-installable-app',
+		title: 'Installable app and offline reading',
+		scope:
+			'Installing Unicorn Email from the browser (a button where the browser offers one, steps for Safari on iPhone and iPad), keeping promotions you have opened readable offline, showing what is and is not on this device, and changes made offline waiting until the connection is back.',
+		persona: 'subscriber',
+		status: 'reviewed',
+		issue: 73,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Kept as you read',
+				chosen: true,
+				summary:
+					'Every promotion you open is kept on this device, with nothing to manage. Install is one header button with a short popover. Offline, a bar says so, unopened promotions stay listed but greyed, and waiting changes are counted, then confirmed when you are back.',
+				mobbin: [
+					{
+						app: 'Base',
+						url: 'https://mobbin.com/screens/54a9d37e-f506-441e-a095-3948604f9df1',
+						taken: 'Install offered small and out of the way, never blocking the page.'
+					},
+					{
+						app: 'Podia',
+						url: 'https://mobbin.com/screens/9aa533e5-2042-4aaf-9470-097fef5f080c',
+						taken: 'A plain bar inside the page saying you are disconnected and what that means.'
+					},
+					{
+						app: 'Docusign',
+						url: 'https://mobbin.com/screens/42948b73-a83c-40c0-819c-6f96133201dc',
+						taken: 'Sync pending on the row itself, so you see which change is waiting.'
+					},
+					{
+						app: 'Matter',
+						url: 'https://mobbin.com/screens/a74513f3-68dd-43b9-91ba-a3285a271b7d',
+						taken: 'A short note when syncing finishes, then out of the way.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'An On this device folder',
+				summary:
+					'A fifth tab lists every promotion you have opened, the room they take and Remove all. Install is offered once as a card above the list. Offline, the inbox opens on this device and the other folders wait for the connection.',
+				mobbin: [
+					{
+						app: 'Singapore Airlines',
+						url: 'https://mobbin.com/screens/e62c023c-202c-4d8c-a56a-d0c51398ca65',
+						taken:
+							'Downloaded as a tab beside All, with how much is stored and Delete all on one line.'
+					},
+					{
+						app: 'Headspace',
+						url: 'https://mobbin.com/screens/43d841d6-90be-4f12-8082-874271af24ea',
+						taken: 'Available offline as its own list, cleared with one button.'
+					},
+					{
+						app: 'Notion',
+						url: 'https://mobbin.com/screens/09c6a582-6d39-42ff-a9ed-b1a7ee39cc8e',
+						taken: 'The app offered once, with what it adds as a short list, and a way to skip.'
+					},
+					{
+						app: 'Docusign',
+						url: 'https://mobbin.com/screens/42948b73-a83c-40c0-819c-6f96133201dc',
+						taken: 'Sync pending on the row itself, so you see which change is waiting.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'A sync status in the header',
+				summary:
+					'A header status says Up to date or Offline with changes waiting, and opens a panel: connection, what is on this device, each waiting change, last synced. Offline, the list shows only this device. Get the app opens steps for each browser, iPhone included.',
+				mobbin: [
+					{
+						app: 'Crouton',
+						url: 'https://mobbin.com/screens/2ec1d29c-8a03-4e15-9022-bdbc2c9de4dd',
+						taken:
+							'Sync status as a short list: account, storage, items in the cloud, items on device.'
+					},
+					{
+						app: 'talabat',
+						url: 'https://mobbin.com/screens/2f68839e-8d97-493c-934f-6d0a0686860b',
+						taken: 'Numbered steps for adding to the iPhone home screen, one action each.'
+					},
+					{
+						app: 'Arc Search',
+						url: 'https://mobbin.com/screens/6f3c045d-a951-49f7-9abd-b6073570e1eb',
+						taken: 'One clear reason to install up top, with Maybe later beside the main button.'
+					},
+					{
+						app: 'Qantas',
+						url: 'https://mobbin.com/screens/18f77caf-19d5-4199-98b4-a36f34096d23',
+						taken: 'Offline said once, plainly, without replacing what you can still use.'
+					}
+				]
+			}
+		]
 	}
 ];
