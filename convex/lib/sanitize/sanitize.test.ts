@@ -155,11 +155,13 @@ describe('embedded documents, forms and foreign content', () => {
 	});
 });
 
+// Since parse5 8.1, attribute values are serialized with `<` and `>` escaped too, as the HTML
+// standard now asks, so markup inside an attribute stays inert even outside a parser.
 describe('markup that tries to escape the parse', () => {
 	test.each([
 		[
 			'<p title="</p><script>alert(1)</script>">x</p>',
-			'<p title="</p><script>alert(1)</script>">x</p>'
+			'<p title="&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>'
 		],
 		['<p>a</p></div></body></html><script>alert(1)</script>', '<p>a</p>'],
 		['<textarea><img src=x onerror=alert(1)></textarea>', ''],
@@ -182,7 +184,8 @@ describe('markup that tries to escape the parse', () => {
 
 	test('an attribute value can’t become markup', () => {
 		const out = html('<p title="&quot;><script>alert(1)</script>">x</p>');
-		expect(out).toBe('<p title="&quot;><script>alert(1)</script>">x</p>');
+		expect(out).toBe('<p title="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">x</p>');
+		expect(html(out)).toBe(out);
 		expect(clean(out).removed).toEqual([]);
 	});
 });
