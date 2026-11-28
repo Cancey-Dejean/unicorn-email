@@ -22,7 +22,17 @@ export default defineConfig({
 	reporter: process.env.CI ? 'github' : 'list',
 	use: {
 		baseURL: `http://localhost:${port}`,
-		trace: 'retain-on-failure'
+		trace: 'retain-on-failure',
+		// The app's service worker (public/sw.js, issue 73) puts pages under its control, and
+		// Playwright's request routing doesn't reliably see requests from those pages. Clerk's
+		// testing token and some tests rely on routing, and none of these tests cover offline.
+		serviceWorkers: 'block',
+		// Clerk's bot protection probes client.protect.clerk.com on unusual ports from the browser,
+		// and those requests never finish, so pages never go network-idle. The tests sign in with
+		// Clerk testing tokens, which skip bot protection, so the probe is made to fail at once.
+		launchOptions: {
+			args: ['--host-resolver-rules=MAP *.client.protect.clerk.com ~NOTFOUND']
+		}
 	},
 	projects: [
 		{ name: 'signed-out', testMatch: 'signed-out.spec.ts', use: devices['Desktop Chrome'] },
