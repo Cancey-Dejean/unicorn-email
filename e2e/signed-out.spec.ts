@@ -8,7 +8,7 @@ test('the home page offers sign-in and sign-up', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Sign up' })).toHaveAttribute('href', '/sign-up');
 });
 
-for (const path of ['/inbox', '/subscriptions', '/studio', '/admin']) {
+for (const path of ['/inbox', '/subscriptions', '/studio', '/admin', '/moderation', '/users']) {
 	test(`${path} sends a signed-out visitor to sign in and back`, async ({ page }) => {
 		await page.goto(path);
 		await expect(page).toHaveURL(
