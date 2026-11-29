@@ -20,7 +20,9 @@ An interactive promotion is a revision with three parts, stored together and imm
 2. **A props manifest**: a JSON list of the components placed, each with its registry name, version and props. Each mounts in a slot in the HTML: an empty `<unicorn-slot>` element, which the sanitizer allows (with no attributes) only in interactive revisions. Slots are matched to manifest entries by order, so the runtime reads nothing from the markup but where the slots are.
 3. **A static fallback**: an ordinary sanitized artifact, required before publishing. Readers see it when JavaScript is off, when the tier is off, or when a component is withdrawn.
 
-`storeArtifact` validates the manifest as it sanitizes the HTML: every component and version must be in the registry and not withdrawn, every prop must pass that component's schema, and the slot count must match. It stays the only code that writes artifacts.
+`storeInteractiveArtifact`, beside `storeArtifact` in `convex/promotions.ts`, validates the manifest as it sanitizes the HTML: every component and version must be in the registry and not withdrawn, every prop must pass that component's schema, and the slot count must match. The two stay the only code that writes artifacts. A slot keeps no attributes and no content: the sanitizer strips both and reports them, and it keeps slots only for an interactive artifact, unwrapping them in a static one.
+
+A revision keeps the two artifacts apart (issue 76). `artifactId` is always a static artifact, and for an interactive revision it is the fallback, so every view that doesn't show the interactive frame (the content origin, `srcdoc`, the studio's history, moderation's quick view) shows the fallback without knowing about the tier. The interactive artifact, with its manifest, is `interactiveArtifactId`, and only the interactive frame shows it. `publishRevision` refuses an interactive artifact as `artifactId` and a static one as `interactiveArtifactId`.
 
 ### The component registry
 
@@ -36,6 +38,8 @@ A component is code Unicorn Email writes or adopts. The registry is a typed file
 | `libraries`       | Third-party packages it uses, by exact version and integrity hash           |
 | `review`          | Who reviewed this version, when, and a link to the review                   |
 | `withdrawn`       | Set to stop the component rendering anywhere (fallback instead)             |
+
+Prop schemas (`convex/lib/interactive/props.ts`) are plain data: text, rich text, number, boolean, enum, link (absolute `https:`), image (as the sanitizer allows in `src`), list and object. Every text and list has a maximum, every number a range, and none may exceed the ceilings in `propLimits`; CI fails on a registry entry that breaks this (`registryProblems`, run by the registry build). Props that name a field the schema doesn't are refused rather than dropped, so the designer is told. A manifest holds at most 20 components and 100,000 bytes.
 
 Rules for what may be in it:
 
