@@ -66,7 +66,11 @@ const scrollLeft = (frame: Frame) =>
 	frame.evaluate(
 		() => document.querySelector('unicorn-slot')!.shadowRoot!.querySelector('.row')!.scrollLeft
 	);
-/** Where the first card after the first one starts, which is how far one arrow press moves. */
+/**
+ * Where the first card after the first one starts, which is how far one arrow press moves. In
+ * whole pixels, as `offsetLeft` is, while Firefox reports `scrollLeft` to a fraction of one, so
+ * positions are compared to within a pixel.
+ */
 const step = (frame: Frame) =>
 	frame.evaluate(() => {
 		const cards = document.querySelector('unicorn-slot')!.shadowRoot!.querySelectorAll('li');
@@ -108,7 +112,7 @@ test('the arrows move one card, say where the reader is, and report browsed once
 	const previous = inSlot(frame, '[part="previous"]');
 	const one = await step(frame);
 	await next.click();
-	await expect.poll(() => scrollLeft(frame)).toBe(one);
+	await expect.poll(async () => Math.abs((await scrollLeft(frame)) - one)).toBeLessThan(1);
 	await expect(inSlot(frame, '[aria-live="polite"]')).toHaveText(`2 of 5: ${titles[1]}`);
 	await expect(previous).toBeEnabled();
 	// To the end of the row: the last card counts as current there, and next stops.
@@ -165,7 +169,7 @@ test('with reduced motion the arrows jump instead of gliding', async ({ page }) 
 		(root.querySelector('[part="next"]') as HTMLButtonElement).click();
 		return root.querySelector('.row')!.scrollLeft;
 	});
-	expect(after).toBe(one);
+	expect(Math.abs(after - one)).toBeLessThan(1);
 });
 
 test('square images, and two cards and a bit on a wide pane', async ({ page }) => {
