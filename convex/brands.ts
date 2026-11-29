@@ -4,6 +4,7 @@ import { query, type QueryCtx } from './_generated/server';
 import { activeSubscription, approvedAndUnfollowed } from './subscriptions';
 import { getUser } from './lib/auth';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
+import { signedInteractiveLink } from './lib/interactiveLinks';
 
 // Public brand pages (issue 163). Anyone may call these, signed in or not, so each is marked
 // `// auth: public`. They show only approved publishers and, of those, only promotions that are
@@ -214,5 +215,26 @@ export const contentLink = query({
 			artifactId: revision.artifactId,
 			expires
 		});
+	}
+});
+
+/**
+ * A signed link to one public email's interactive version on the frames server (ADR-004,
+ * issue 76), by the same rules as `contentLink`. Null when there's none to show
+ * (`signedInteractiveLink` says when); the page then shows the static version.
+ */
+export const interactiveLink = query({
+	args: { slug: v.string(), promotionId: v.string(), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { slug, promotionId, window }) => {
+		// auth: public — public emails only, as `promotion`.
+		const expires = linkExpiry(window, Date.now());
+		const publisher = await approvedBySlug(ctx, slug);
+		const id = ctx.db.normalizeId('promotions', promotionId);
+		const promotion = expires !== null && publisher && id && (await ctx.db.get(id));
+		if (!publisher || !promotion || promotion.publisherId !== publisher._id) return null;
+		const revision = await publicRevision(ctx, promotion);
+		if (!revision || expires === null) return null;
+		return signedInteractiveLink(ctx, { promotionId: promotion._id, revision, expires });
 	}
 });

@@ -1,10 +1,10 @@
 'use client';
 
 // One public email in the brand page's reading pane: its title and date, Copy link, and the
-// promotion itself in PromotionFrame, exactly as followers see it in their inbox.
+// promotion itself in PromotionView, exactly as followers see it in their inbox.
 import { CheckIcon, LinkIcon } from 'lucide-react';
 import { useState } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { PromotionView } from '@/components/promotion-view';
 import { Button } from '@/components/ui/button';
 import { emailPath, formatSent } from '@/lib/brands';
 
@@ -13,7 +13,8 @@ export function PublicEmail({
 	email,
 	html,
 	css,
-	src
+	src,
+	interactive
 }: {
 	brand: { name: string; slug: string };
 	email: { _id: string; title: string; publishedAt: number };
@@ -21,6 +22,8 @@ export function PublicEmail({
 	css: string;
 	/** A signed content-origin link (issue 62), or null to render in place. */
 	src: string | null;
+	/** A signed link to its interactive version (issue 76), or null to show the static one. */
+	interactive: { url: string } | null;
 }) {
 	return (
 		<article className="flex min-h-0 flex-1 flex-col" aria-label={email.title}>
@@ -37,10 +40,12 @@ export function PublicEmail({
 			</header>
 			<div className="min-h-0 flex-1 bg-muted p-4">
 				<div className="h-full overflow-hidden rounded-lg border shadow-xs">
-					<PromotionFrame
+					{/* No engagement is counted here: it is counted per delivery, and this is no one's. */}
+					<PromotionView
 						key={email._id}
 						promotion={{ html, css }}
-						src={src}
+						frame={{ src }}
+						interactive={interactive}
 						title={`Email from ${brand.name}: ${email.title}`}
 					/>
 				</div>

@@ -23,9 +23,11 @@ async function Newest({ params }: Pick<PageProps<'/brands/[slug]'>, 'params'>) {
 	const newest = page?.emails[0];
 	if (!newest) return null;
 	const args = { slug, promotionId: newest._id };
-	const [found, link] = await Promise.all([
+	const linkWindow = linkWindowNow();
+	const [found, link, interactive] = await Promise.all([
 		fetchQuery(api.brands.promotion, args),
-		fetchQuery(api.brands.contentLink, { ...args, window: linkWindowNow() })
+		fetchQuery(api.brands.contentLink, { ...args, window: linkWindow }),
+		fetchQuery(api.brands.interactiveLink, { ...args, window: linkWindow })
 	]);
-	return found && <PublicEmail {...found} src={link?.url ?? null} />;
+	return found && <PublicEmail {...found} src={link?.url ?? null} interactive={interactive} />;
 }

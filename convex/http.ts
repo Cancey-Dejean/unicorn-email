@@ -4,6 +4,7 @@ import { httpAction } from './_generated/server';
 import { profileFromClerk, verifyClerkWebhook } from './lib/clerk';
 import { contentPathPrefix, interactivePathPrefix, verifyContentLink } from './lib/contentLinks';
 import { contentResponseHeaders } from './lib/contentOrigin';
+import { manifestIsLive } from './lib/interactiveLinks';
 import { unsubscribePath } from './lib/notifications';
 import { buildPromotionDocument } from './lib/promotionDocument';
 
@@ -127,7 +128,8 @@ http.route({
  * frames server on the third origin, which builds the document and serves it to the reader's
  * frame. The reader's link is passed through, so the frames server holds no secret: this checks
  * it, signed for the interactive purpose, so a content-origin link isn't accepted here. With the
- * `interactivePromotions` flag off, nothing is served.
+ * `interactivePromotions` flag off, nothing is served; a promotion taken down, or one using a
+ * component version withdrawn from the registry, answers 410.
  */
 http.route({
 	pathPrefix: interactivePathPrefix,
@@ -166,6 +168,11 @@ http.route({
 		}
 		if ('removed' in content) {
 			return new Response('This promotion was removed', { status: 410, headers: noStore });
+		}
+		// The kill switch for one component: a version withdrawn from the registry since this link
+		// was issued is never served again, and the reader's next link is the static version.
+		if (content.manifest === undefined || !manifestIsLive(content.manifest)) {
+			return new Response('This promotion was withdrawn', { status: 410, headers: noStore });
 		}
 		return Response.json(
 			{ html: content.html, css: content.css, manifest: content.manifest },

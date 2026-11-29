@@ -87,6 +87,8 @@ sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox
 
 `PromotionFrame` gets an interactive mode with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"` and a `src` on the third origin. Never `allow-same-origin`, and never `srcdoc` with scripts. A test fails if the string changes, as it does for the static sandbox.
 
+How it is built (issue 76): `InteractivePromotionFrame` is that frame, separate from `PromotionFrame` so the static frame's sandbox is never touched. `PromotionView` chooses between them wherever a published promotion is shown (the reading pane, the immersive reader, brand pages and the admin promotion sheet; moderation's quick view stays static, as the threat model has it): the interactive frame when the `interactiveLink` query gives a link, and the static fallback in `PromotionFrame` otherwise, or once the frame has navigated itself away. The interactive frame is as tall as its content and scrolls in its container. `inbox.interactiveLink`, `brands.interactiveLink` and `admin.interactiveLink` make the same checks as the `contentLink` query beside each, and `signedInteractiveLink` (`convex/lib/interactiveLinks.ts`) issues the link to `FRAMES_ORIGIN`. Studio previews stay static until #77.
+
 ### The bridge
 
 The frame and the app talk only through `postMessage`, with a schema checked on both sides and three message types:
@@ -115,6 +117,8 @@ How it is built (issue 76):
 
 - The `interactivePromotions` row in `featureFlags`, off by default. Off means every interactive promotion renders its static fallback in the static frame, for every open reader, without a deploy.
 - `withdrawn` on a registry entry does the same for one component version.
+
+How they work (issue 76): neither is checked only once. `signedInteractiveLink` issues no link while the flag is off, while any component in the manifest is withdrawn or missing from the registry, or for a revision with no interactive version, and the reader gets the static fallback. The link queries are live, so a reader with the promotion open switches to the fallback as soon as the flag changes, or as soon as the deploy that withdraws a component lands. A link already handed out stops working at the same moment: the `/interactive/` route answers `404` with the flag off and `410` for a withdrawn component, as it does for a promotion taken down, so a frame that reloads gets nothing. Withdrawing a version is a registry change and so a deploy; the flag needs none.
 
 ### Order of work
 

@@ -15,6 +15,7 @@ import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { maxAppealReplyLength } from './lib/appeals';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
+import { signedInteractiveLink } from './lib/interactiveLinks';
 import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
 import { sessionTokenClaims } from './lib/clerkSessions';
 import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
@@ -762,6 +763,26 @@ export const contentLink = query({
 		const revision = await ctx.db.get(promotion.currentRevisionId);
 		if (revision === null) return null;
 		return signedContentLink(ctx, { promotionId, artifactId: revision.artifactId, expires });
+	}
+});
+
+/**
+ * A signed link to the promotion's current revision's interactive version on the frames server
+ * (ADR-004, issue 76), by the same rules as `contentLink`. Null when there's none to show
+ * (`signedInteractiveLink` says when); the sheet then shows the static version.
+ */
+export const interactiveLink = query({
+	args: { promotionId: v.id('promotions'), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { promotionId, window }) => {
+		await requireSuperAdmin(ctx);
+		const expires = linkExpiry(window, Date.now());
+		const promotion = await ctx.db.get(promotionId);
+		if (expires === null || promotion === null || promotion.status === 'removed') return null;
+		if (promotion.currentRevisionId === undefined) return null;
+		const revision = await ctx.db.get(promotion.currentRevisionId);
+		if (revision === null) return null;
+		return signedInteractiveLink(ctx, { promotionId, revision, expires });
 	}
 });
 
