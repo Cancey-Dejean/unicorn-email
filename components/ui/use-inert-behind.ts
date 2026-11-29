@@ -39,10 +39,56 @@ function inertBehind(popup: HTMLElement) {
 	};
 }
 
+const tabbable =
+	'a[href], button, input, select, textarea, summary, iframe, [contenteditable=""], [contenteditable="true"], [tabindex]';
+
+/** The popup's controls in Tab order, leaving out Base UI's focus guards and anything hidden. */
+function tabStops(popup: HTMLElement): HTMLElement[] {
+	const stops = [...popup.querySelectorAll<HTMLElement>(tabbable)].filter(
+		(element) =>
+			element.tabIndex >= 0 &&
+			!element.hasAttribute('disabled') &&
+			!element.hasAttribute('data-base-ui-focus-guard') &&
+			!element.closest('[inert]') &&
+			element.getClientRects().length > 0
+	);
+	// Positive tabindex goes first, as the browser orders it; the rest keep document order.
+	return [
+		...stops.filter((s) => s.tabIndex > 0).toSorted((a, b) => a.tabIndex - b.tabIndex),
+		...stops.filter((s) => s.tabIndex === 0)
+	];
+}
+
 /**
- * A ref for a Base UI popup that keeps the page behind it inert while it is open. It follows the
- * popup's `data-open` attribute, so the page comes back as soon as closing starts and focus can
- * return to the button that opened it.
+ * Wraps Tab from the popup's last control to its first, and Shift+Tab the other way, so focus
+ * never reaches Base UI's focus guards (issue 188). The guards hand focus back a frame later, and a
+ * quick second Tab in between landed on the page's body, with nothing visibly focused.
+ */
+function loopTab(popup: HTMLElement) {
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey) return;
+		if (event.metaKey) return;
+		const stops = tabStops(popup);
+		if (stops.length === 0) return;
+		const first = stops[0];
+		const last = stops[stops.length - 1];
+		const active = document.activeElement;
+		const inside = active instanceof HTMLElement && popup.contains(active) && active !== popup;
+		let target: HTMLElement | undefined;
+		if (event.shiftKey && (!inside || active === first)) target = last;
+		else if (!event.shiftKey && (!inside || active === last)) target = first;
+		if (!target) return;
+		event.preventDefault();
+		target.focus();
+	};
+	popup.addEventListener('keydown', onKeyDown);
+	return () => popup.removeEventListener('keydown', onKeyDown);
+}
+
+/**
+ * A ref for a Base UI popup that keeps the page behind it inert while it is open, and keeps Tab
+ * looping inside it. It follows the popup's `data-open` attribute, so the page comes back as soon
+ * as closing starts and focus can return to the button that opened it.
  */
 export function useInertBehind(enabled = true) {
 	const [popup, setPopup] = React.useState<HTMLElement | null>(null);
@@ -51,7 +97,14 @@ export function useInertBehind(enabled = true) {
 		let release: (() => void) | undefined;
 		const sync = () => {
 			const open = popup.hasAttribute('data-open');
-			if (open && !release) release = inertBehind(popup);
+			if (open && !release) {
+				const restore = inertBehind(popup);
+				const unloop = loopTab(popup);
+				release = () => {
+					unloop();
+					restore();
+				};
+			}
 			if (!open && release) {
 				release();
 				release = undefined;
