@@ -24,6 +24,14 @@ An interactive promotion is a revision with three parts, stored together and imm
 
 A revision keeps the two artifacts apart (issue 76). `artifactId` is always a static artifact, and for an interactive revision it is the fallback, so every view that doesn't show the interactive frame (the content origin, `srcdoc`, the studio's history, moderation's quick view) shows the fallback without knowing about the tier. The interactive artifact, with its manifest, is `interactiveArtifactId`, and only the interactive frame shows it. `publishRevision` refuses an interactive artifact as `artifactId` and a static one as `interactiveArtifactId`.
 
+### The runtime
+
+The frames server puts the stored manifest first in the document's `<head>`, as a `<script type="application/json">` with every `<` escaped. That element is data, so the CSP doesn't apply to it and it never runs. The runtime (`lib/interactive/runtime/`) reads exactly that element and where the `<body>`'s `<unicorn-slot>` elements are. It checks the manifest again with the same code `storeInteractiveArtifact` uses: there must be exactly one manifest, in `<head>`; every component must be in the registry, not withdrawn and shipped in the bundle; every prop must pass its schema; and there must be one component per slot. If any check fails it mounts nothing and marks the document `data-unicorn-runtime="refused"`. Otherwise each component mounts into its slot's own shadow root with frozen props, and a component that throws leaves only its own slot empty.
+
+The shadow roots are `open`. Opening them weakens nothing, because no script but ours runs in the frame, and a lookup in the document never finds what is inside a shadow root, open or closed. It lets the browser tests see the components. The designer's CSS doesn't reach inside a component either, so it can't restyle one. Studio design (#77) needs to know that.
+
+The runtime is tested in Chromium, Firefox and WebKit (`vp run test:interactive`, `e2e/interactive/`). The tests run the real frames document with its CSP and sandbox inside a parent page, with every request answered by the test, and build a test runtime from the same code with fixture components (`lib/interactive/registry.fixture.ts`, `runtime/fixtures.ts`). That test runtime is never shipped.
+
 ### The component registry
 
 A component is code Unicorn Email writes or adopts. The registry is a typed file in the repo (`lib/interactive/registry.ts`, written in #76) with one entry per component version:

@@ -2,7 +2,8 @@
 // interactive promotion may use is an entry here, one per version, written and reviewed by us.
 // Designers choose entries and give them props; they never write code.
 //
-// It is empty until the first components (issue 76). The build (`scripts/build-interactive.ts`)
+// It is empty until the first components (issue 76); each needs its code in
+// `runtime/components.ts` too. The build (`scripts/build-interactive.ts`)
 // compiles the runtime with what is listed here, and CI checks every library against the lockfile.
 //
 // This file holds only data, no component code, because Convex imports it too: `storeArtifact`

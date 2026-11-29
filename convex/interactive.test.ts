@@ -1,12 +1,18 @@
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 import { contentLinkWindowMs, interactivePathPrefix, signContentLink } from './lib/contentLinks';
-import { publishRevision, storeArtifact } from './promotions';
+import { publishRevision, storeArtifact, storeInteractiveArtifact } from './promotions';
 import schema from './schema';
 import { modules } from './test.setup';
 
 // The interactive content route (ADR-004, issue 75): a promotion's sanitized content as JSON,
 // for the frames server on the third origin, on a link signed for the interactive purpose.
+
+vi.mock('../lib/interactive/registry', async () => ({
+	registry: (await import('../lib/interactive/registry.fixture')).fixtureRegistry
+}));
+
+const manifest = [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }];
 
 const secret = 'test-content-signing-secret';
 const now = Date.UTC(2026, 10, 29, 12, 30);
@@ -42,20 +48,27 @@ async function seed({ flag = true } = {}) {
 			createdBy: designer,
 			status: 'active'
 		});
-		const artifactId = await storeArtifact(ctx, {
+		const staticArtifactId = await storeArtifact(ctx, {
 			publisherId,
-			html: '<h1 onclick="x()">Oak table</h1>',
+			html: '<h1>Oak table</h1>',
 			css: 'h1{margin:0}'
+		});
+		const artifactId = await storeInteractiveArtifact(ctx, {
+			publisherId,
+			html: '<h1 onclick="x()">Oak table</h1><unicorn-slot></unicorn-slot>',
+			css: 'h1{margin:0}',
+			manifest
 		});
 		await publishRevision(ctx, {
 			promotionId,
-			artifactId,
+			artifactId: staticArtifactId,
+			interactiveArtifactId: artifactId,
 			title: 'Oak table',
 			preheader: '',
 			publishedBy: designer
 		});
 		if (flag) await ctx.db.insert('featureFlags', { name: 'interactivePromotions', enabled: true });
-		return { promotionId, artifactId };
+		return { promotionId, artifactId, staticArtifactId };
 	});
 	return { t, ...ids };
 }
@@ -84,7 +97,17 @@ describe('interactive content route', () => {
 		);
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
 		const body = await response.json();
-		expect(body).toEqual({ html: '<h1>Oak table</h1>', css: expect.stringContaining('margin') });
+		expect(body).toEqual({
+			html: '<h1>Oak table</h1><unicorn-slot></unicorn-slot>',
+			css: expect.stringContaining('margin'),
+			manifest
+		});
+	});
+
+	test('a static artifact is not served here, even on a valid link', async () => {
+		const { t, promotionId, staticArtifactId } = await seed();
+		const response = await t.fetch(await link({ promotionId, artifactId: staticArtifactId }));
+		expect(response.status).toBe(404);
 	});
 
 	test('with the flag off, nothing is served', async () => {

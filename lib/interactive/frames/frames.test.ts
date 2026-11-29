@@ -60,17 +60,34 @@ describe('the interactive frame', () => {
 
 	test('the runtime is inlined byte for byte, so its hash is the recorded one', () => {
 		const document = buildInteractiveDocument(
-			{ html: '<h1>Hi</h1>', css: 'h1{margin:0}' },
+			{ html: '<h1>Hi</h1>', css: 'h1{margin:0}', manifest: [] },
 			runtime
 		);
 		const inline = document.match(/<script>([\s\S]*)<\/script>/)![1];
 		expect(inline).toBe(runtime);
-		expect(document.match(/<script/g)).toHaveLength(1);
+		// The runtime, and the manifest, which is data and never runs.
+		expect(document.match(/<script/g)).toHaveLength(2);
+	});
+
+	test('the manifest is first in <head>, and no string in it can end its element', () => {
+		const manifest = [
+			{
+				name: 'countdown',
+				version: '1.0.0',
+				props: { label: '</script><script>alert(1)</script><!--' }
+			}
+		];
+		const document = buildInteractiveDocument({ html: '<h1>Hi</h1>', css: '', manifest }, runtime);
+		const head = document.slice(document.indexOf('<head>'), document.indexOf('</head>'));
+		const block = head.match(/<script type="application\/json">([\s\S]*?)<\/script>/)!;
+		expect(block[1]).not.toContain('<');
+		expect(JSON.parse(block[1])).toEqual(manifest);
+		expect(head.indexOf(block[0])).toBeLessThan(head.indexOf('<style>'));
 	});
 
 	test('CSS can’t close its <style>, and a runtime that could close its <script> is refused', () => {
 		const document = buildInteractiveDocument(
-			{ html: '', css: 'a{}</style><script>x</script>' },
+			{ html: '', css: 'a{}</style><script>x</script>', manifest: [] },
 			runtime
 		);
 		expect(document).not.toContain('</style><script>');
@@ -82,7 +99,7 @@ describe('the interactive frame', () => {
 describe('the frames server', () => {
 	test('it passes the link to Convex and serves the document with the headers', async () => {
 		const fetchContent = upstream(
-			Response.json({ html: '<h1>Oak table</h1>', css: 'h1{margin:0}' })
+			Response.json({ html: '<h1>Oak table</h1>', css: 'h1{margin:0}', manifest: [] })
 		);
 		const response = await handleFrameRequest(new Request(frameUrl()), config, fetchContent, now);
 		expect(response.status).toBe(200);
@@ -117,7 +134,13 @@ describe('the frames server', () => {
 	});
 
 	test('content that isn’t the expected JSON is refused', async () => {
-		for (const body of ['not json', JSON.stringify({ html: 1, css: '' }), 'null']) {
+		for (const body of [
+			'not json',
+			JSON.stringify({ html: 1, css: '', manifest: [] }),
+			JSON.stringify({ html: '', css: '' }),
+			JSON.stringify({ html: '', css: '', manifest: {} }),
+			'null'
+		]) {
 			const response = await handleFrameRequest(
 				new Request(frameUrl()),
 				config,
@@ -160,7 +183,7 @@ describe('the frames server', () => {
 		const response = await handleFrameRequest(
 			new Request(frameUrl(), { method: 'HEAD' }),
 			config,
-			upstream(Response.json({ html: '<p>x</p>', css: '' })),
+			upstream(Response.json({ html: '<p>x</p>', css: '', manifest: [] })),
 			now
 		);
 		expect(response.status).toBe(200);
