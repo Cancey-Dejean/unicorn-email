@@ -89,6 +89,9 @@ import SyncStatusInTheHeader from './25-installable-app/option-3';
 import TilesForEachUnit from './26-countdown/option-1';
 import BandAcrossTheTop from './26-countdown/option-2';
 import DeadlineWithABar from './26-countdown/option-3';
+import OneSlideAtATime from './27-carousel/option-1';
+import ARowOfCards from './27-carousel/option-2';
+import BigImageWithThumbnails from './27-carousel/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -177,5 +180,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'25-installable-app/option-3': SyncStatusInTheHeader,
 	'26-countdown/option-1': TilesForEachUnit,
 	'26-countdown/option-2': BandAcrossTheTop,
-	'26-countdown/option-3': DeadlineWithABar
+	'26-countdown/option-3': DeadlineWithABar,
+	'27-carousel/option-1': OneSlideAtATime,
+	'27-carousel/option-2': ARowOfCards,
+	'27-carousel/option-3': BigImageWithThumbnails
 };
