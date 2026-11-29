@@ -1,6 +1,6 @@
 # ADR-004: Interactive promotions from approved components
 
-- **Status:** Proposed, 2026-11-28 (issue #74). Becomes Accepted once the product owner has reviewed it and the [threat model](../security/threat-model-interactive-promotions.md).
+- **Status:** Accepted, 2026-11-28, after the product owner reviewed it and the [threat model](../security/threat-model-interactive-promotions.md) (issue #74).
 - **Context:** Phase 11 in [PLAN.md](../PLAN.md#phase-11--interactive-component-promotions); epics #74, #75, #76 and #77; builds on [ADR-002](002-content-trust-boundary.md)
 
 ## Context
