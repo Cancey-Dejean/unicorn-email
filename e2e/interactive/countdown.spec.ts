@@ -27,7 +27,12 @@ async function open(
 	manifest: unknown[],
 	{ html = slot, css = '', runtime }: { html?: string; css?: string; runtime?: string } = {}
 ) {
-	await page.clock.install({ time: start });
+	// Paused, so time moves only when a test runs the clock; left running, a slow browser loses
+	// real seconds between checks. Paused a millisecond past the start, as the countdown ticks a
+	// millisecond past each second, so `runFor(n seconds)` lands on the nth tick. Installed a
+	// second early, since `pauseAt` only goes forward.
+	await page.clock.install({ time: start.getTime() - second });
+	await page.clock.pauseAt(start.getTime() + 1);
 	const { frame, unexpected } = await openPromotion(
 		page,
 		{ html, css, manifest },
