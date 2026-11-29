@@ -138,5 +138,48 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-11-29',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/279'
 		}
+	},
+	{
+		// Design 28, option 2 (docs/design/references.md). Code: runtime/accordion.ts.
+		name: 'accordion',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the cards, naming the list for everyone, e.g. "Before you order". */
+				label: { type: 'text', maxLength: 60, minLength: 1 },
+				items: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 12,
+					items: {
+						type: 'object',
+						fields: {
+							/** The question or heading, the button that opens the answer. */
+							title: { type: 'text', maxLength: 100, minLength: 1 },
+							/** The answer: sanitized markup, so bold, lists and links but never script. */
+							body: { type: 'richText', maxLength: 2_000 }
+						}
+					}
+				},
+				/** Whether the first answer starts open. Off by default. */
+				openFirst: { type: 'boolean' },
+				/** Whether several answers can be open at once (the default) or one at a time. */
+				allowMultiple: { type: 'boolean' }
+			},
+			optional: ['label', 'openFirst', 'allowMultiple']
+		},
+		engagement: ['expanded'],
+		fallback:
+			'Nothing: the slot stays empty. Put the questions and answers in the static version, all open.',
+		motion:
+			'The chevron turns and the open card’s tint fades in; with reduced motion both change at once. Answers appear in place, nothing slides, and nothing moves by itself.',
+		libraries: [],
+		// TODO(owner): replace with who reviewed this code, when, and the pull request, before merge.
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-11-29',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
 	}
 ];
