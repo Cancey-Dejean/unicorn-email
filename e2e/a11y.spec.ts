@@ -174,8 +174,10 @@ test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with red
 		.toBe('1');
 
 	// Base UI's focus guards hand focus back a frame after Tab reaches them, so a held-down Tab
-	// used to reach the page behind in between (#188). The page is inert now, so record every
-	// element that takes focus, however briefly, while Tab is pressed as fast as it can be.
+	// used to reach the page behind in between, or the page's body, with nothing visibly focused
+	// (#188). The page is inert and Tab loops inside the dialog now, so record every element that
+	// takes focus, however briefly, and focus dropping to the body, while Tab and Shift+Tab are
+	// pressed as fast as they can be.
 	await page.evaluate(() => {
 		const reached: string[] = [];
 		(window as unknown as { reachedBehind: string[] }).reachedBehind = reached;
@@ -183,9 +185,14 @@ test('a dialog keeps keyboard focus, gives it back, and doesn’t slide with red
 			const target = event.target as HTMLElement;
 			if (!target.closest('[data-base-ui-portal]'))
 				reached.push(`${target.tagName} ${target.textContent?.slice(0, 40)}`);
+			else if (target.hasAttribute('data-base-ui-focus-guard')) reached.push('focus guard');
+		});
+		document.addEventListener('focusout', (event) => {
+			if (event.relatedTarget === null) reached.push('the page body');
 		});
 	});
 	for (let i = 0; i < 30; i++) await page.keyboard.press('Tab');
+	for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+Tab');
 	await expect(dialog).toBeVisible();
 	expect(
 		await page.evaluate(() => (window as unknown as { reachedBehind: string[] }).reachedBehind)
