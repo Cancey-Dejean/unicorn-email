@@ -133,9 +133,8 @@ export const registry: readonly RegistryEntry[] = [
 		motion:
 			'The arrows glide the row to the next card; with reduced motion it jumps. Swiping is the reader’s own scrolling. Nothing moves by itself.',
 		libraries: [],
-		// TODO(owner): replace with who reviewed this code, when, and the pull request, before merge.
 		review: {
-			by: 'PENDING: owner review',
+			by: 'Cancey Dejean',
 			on: '2026-11-29',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/279'
 		}
