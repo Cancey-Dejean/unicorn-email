@@ -283,6 +283,70 @@ describe('CSS', () => {
 	});
 });
 
+describe('interactive slots (ADR-004)', () => {
+	function interactive(source: string) {
+		const result = sanitizePromotion({ html: source, css: '' }, { slots: true });
+		if (!result.ok) throw new Error(result.reason);
+		return result;
+	}
+
+	test('a static promotion unwraps a slot like any element not in the policy', () => {
+		const result = clean('<p>A</p><unicorn-slot>B</unicorn-slot>');
+		expect(result.html).toBe('<p>A</p>B');
+		expect(result.slots).toBe(0);
+	});
+
+	test('an interactive promotion keeps empty slots, in order, and counts them', () => {
+		const result = interactive(
+			'<h1>Sale</h1><unicorn-slot></unicorn-slot><div><unicorn-slot></unicorn-slot></div>'
+		);
+		expect(result.html).toBe(
+			'<h1>Sale</h1><unicorn-slot></unicorn-slot><div><unicorn-slot></unicorn-slot></div>'
+		);
+		expect(result.slots).toBe(2);
+		expect(result.removed).toEqual([]);
+	});
+
+	test('a slot loses every attribute, so the runtime can read nothing from it', () => {
+		const result = interactive(
+			'<unicorn-slot id="config" class="x" data-props=\'{"a":1}\' onclick="x()" style="color:red"></unicorn-slot>'
+		);
+		expect(result.html).toBe('<unicorn-slot></unicorn-slot>');
+		expect(removedWhat(result.removed)).toEqual([
+			'id on <unicorn-slot>',
+			'class on <unicorn-slot>',
+			'data-props on <unicorn-slot>',
+			'onclick on <unicorn-slot>',
+			'style on <unicorn-slot>'
+		]);
+	});
+
+	test('a slot is emptied, including a self-closed one that swallowed what follows', () => {
+		const result = interactive(
+			'<unicorn-slot><template x-data="{}"><p>Hi</p></template></unicorn-slot><unicorn-slot/><p>After</p>'
+		);
+		expect(result.html).toBe('<unicorn-slot></unicorn-slot><unicorn-slot></unicorn-slot>');
+		expect(result.slots).toBe(2);
+		expect(removedWhat(result.removed)).toEqual([
+			'the content of <unicorn-slot>',
+			'the content of <unicorn-slot>'
+		]);
+	});
+
+	test('a slot inside content that is removed is not counted', () => {
+		const result = interactive(
+			'<script><unicorn-slot></unicorn-slot></script><svg><unicorn-slot></unicorn-slot></svg><unicorn-slot></unicorn-slot>'
+		);
+		expect(result.html).toBe('<unicorn-slot></unicorn-slot>');
+		expect(result.slots).toBe(1);
+	});
+
+	test('a slot stays empty through any number of passes', () => {
+		const once = interactive('<p><unicorn-slot>x</unicorn-slot></p>').html;
+		expect(interactive(once).html).toBe(once);
+	});
+});
+
 describe('size', () => {
 	test('oversized HTML or CSS is refused before parsing', () => {
 		const result = sanitizePromotion({ html: 'x'.repeat(maxSourceLength + 1), css: '' });

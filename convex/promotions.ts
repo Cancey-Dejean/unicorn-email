@@ -1,8 +1,11 @@
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalQuery, mutation, type MutationCtx, type QueryCtx } from './_generated/server';
+import { registry } from '../lib/interactive/registry';
 import { requirePublisherMember } from './lib/auth';
+import { validateManifest, type ManifestEntry } from './lib/interactive/manifest';
 import { sanitizePromotion } from './lib/sanitize';
+import { sanitizeFragment } from './lib/sanitize/html';
 import { sha256 } from './lib/sha256';
 import { promotionVisibility } from './schema';
 
@@ -94,9 +97,65 @@ export async function storeArtifact(
 }
 
 /**
+ * Sanitizes an interactive promotion's HTML and CSS, checks its manifest against the registry
+ * (ADR-004), and stores them together as one artifact, or returns the publisher's existing one
+ * with the same content. The HTML keeps its empty `<unicorn-slot>` elements, and the manifest
+ * must have one component for each: listed in the registry, not withdrawn, with props that pass
+ * its schema. Rich-text props are stored sanitized. `INVALID_MANIFEST` lists every problem.
+ *
+ * Like `storeArtifact`, it sanitizes whatever it is given, and the two are the only code that
+ * writes `renderArtifacts`.
+ */
+export async function storeInteractiveArtifact(
+	ctx: MutationCtx,
+	{
+		publisherId,
+		manifest,
+		...source
+	}: { publisherId: Id<'publishers'>; html: string; css: string; manifest: unknown }
+): Promise<Id<'renderArtifacts'>> {
+	const sanitized = sanitizePromotion(source, { slots: true });
+	if (!sanitized.ok) {
+		throw new ConvexError({ code: 'TOO_LARGE', message: sanitized.reason });
+	}
+	const checked = validateManifest(manifest, {
+		registry,
+		slots: sanitized.slots,
+		sanitizeRichText: (html) => sanitizeFragment(html).html
+	});
+	if (!checked.ok) {
+		throw new ConvexError({ code: 'INVALID_MANIFEST', problems: checked.problems });
+	}
+	const { html, css } = sanitized;
+	const components: ManifestEntry[] = checked.manifest;
+	const contentHash = await sha256(JSON.stringify(['interactive', html, css, components]));
+	const existing = await ctx.db
+		.query('renderArtifacts')
+		.withIndex('by_publisher_hash', (q) =>
+			q.eq('publisherId', publisherId).eq('contentHash', contentHash)
+		)
+		.first();
+	if (existing) return existing._id;
+	const encoder = new TextEncoder();
+	return await ctx.db.insert('renderArtifacts', {
+		publisherId,
+		html,
+		css,
+		manifest: components,
+		contentHash,
+		byteSize:
+			encoder.encode(html).byteLength +
+			encoder.encode(css).byteLength +
+			encoder.encode(JSON.stringify(components)).byteLength
+	});
+}
+
+/**
  * Publishes a new immutable revision of a promotion, numbered one past the latest, and, unless
  * `current` is false, makes it the promotion's current revision. Earlier revisions are never
- * changed. The artifact must belong to the promotion's publisher.
+ * changed. The artifact must belong to the promotion's publisher and be static. An interactive
+ * revision (ADR-004) also names its interactive artifact, and then `artifactId` is its static
+ * fallback, which is required.
  */
 export async function publishRevision(
 	ctx: MutationCtx,
@@ -106,10 +165,13 @@ export async function publishRevision(
 		title,
 		preheader,
 		publishedBy,
+		interactiveArtifactId,
 		current = true
 	}: {
 		promotionId: Id<'promotions'>;
 		artifactId: Id<'renderArtifacts'>;
+		/** An interactive revision's artifact, from `storeInteractiveArtifact`. */
+		interactiveArtifactId?: Id<'renderArtifacts'>;
 		title: string;
 		preheader: string;
 		publishedBy: Id<'users'>;
@@ -123,6 +185,20 @@ export async function publishRevision(
 	if (artifact === null || artifact.publisherId !== promotion.publisherId) {
 		throw new ConvexError({ code: 'NOT_FOUND' });
 	}
+	// The static artifact is what every view but the interactive frame shows, so it must be one
+	// that needs no script.
+	if (artifact.manifest !== undefined) {
+		throw new ConvexError({ code: 'INVALID', field: 'artifactId' });
+	}
+	if (interactiveArtifactId !== undefined) {
+		const interactive = await ctx.db.get(interactiveArtifactId);
+		if (interactive === null || interactive.publisherId !== promotion.publisherId) {
+			throw new ConvexError({ code: 'NOT_FOUND' });
+		}
+		if (interactive.manifest === undefined) {
+			throw new ConvexError({ code: 'INVALID', field: 'interactiveArtifactId' });
+		}
+	}
 	const latest = await ctx.db
 		.query('publicationRevisions')
 		.withIndex('by_promotion_number', (q) => q.eq('promotionId', promotionId))
@@ -135,6 +211,7 @@ export async function publishRevision(
 		title,
 		preheader,
 		artifactId,
+		...(interactiveArtifactId === undefined ? {} : { interactiveArtifactId }),
 		publishedBy,
 		publishedAt: Date.now()
 	});

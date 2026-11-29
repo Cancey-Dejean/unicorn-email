@@ -6,7 +6,7 @@
 //
 // CI runs `--check` with no secrets and no network. It fails if the bundle's hash isn't the one
 // recorded, if a registry library's version or integrity in bun.lock differs from its entry, or if
-// the bundle contains code the registry rules forbid. Changing a component means running the
+// the bundle contains code the registry rules forbid, or if a registry entry breaks its rules. Changing a component means running the
 // build locally and committing the new record with it, so the hash change is reviewed.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build, type Rolldown } from 'vite';
@@ -15,6 +15,7 @@ import {
 	forbiddenCode,
 	libraryProblems,
 	lockedPackages,
+	registryProblems,
 	type BundleRecord
 } from '../lib/interactive/build-checks';
 import { registry } from '../lib/interactive/registry';
@@ -47,6 +48,7 @@ const code = await bundle();
 const built = bundleRecord(code);
 
 for (const name of forbiddenCode(code)) problems.push(`The bundle contains ${name}`);
+problems.push(...registryProblems(registry));
 problems.push(
 	...libraryProblems(
 		registry,

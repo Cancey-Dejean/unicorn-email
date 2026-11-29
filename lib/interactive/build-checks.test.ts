@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vite-plus/test';
-import { bundleRecord, forbiddenCode, libraryProblems, lockedPackages } from './build-checks';
-import type { RegistryEntry } from './registry';
+import {
+	bundleRecord,
+	forbiddenCode,
+	libraryProblems,
+	lockedPackages,
+	registryProblems
+} from './build-checks';
+import { registry, type RegistryEntry } from './registry';
 
 describe('bundleRecord', () => {
 	test('records the hex hash and the CSP source for the exact text', () => {
@@ -72,6 +78,7 @@ function entry(library: { name: string; version: string; integrity: string }): R
 	return {
 		name: 'carousel',
 		version: '1.0.0',
+		props: { type: 'object', fields: {} },
 		engagement: [],
 		fallback: '',
 		motion: '',
@@ -136,5 +143,41 @@ describe('libraryProblems', () => {
 				packages
 			)
 		).toEqual(['carousel@1.0.0 uses embla, and bun.lock has a second copy at other/embla']);
+	});
+});
+
+describe('registryProblems', () => {
+	const ok = entry({ name: 'embla', version: '8.6.0', integrity: 'sha512-AAA=' });
+
+	test('the real registry follows its rules', () => {
+		expect(registryProblems(registry)).toEqual([]);
+	});
+
+	test('a well-formed entry passes', () => {
+		expect(registryProblems([{ ...ok, engagement: ['slide-viewed'] }])).toEqual([]);
+	});
+
+	test.each([
+		[{ name: 'Carousel' }, 'Carousel@1.0.0: the name must be lowercase-kebab'],
+		[{ version: '^1.0.0' }, 'carousel@^1.0.0: the version must be x.y.z'],
+		[
+			{ engagement: ['Slide viewed'] },
+			'carousel@1.0.0: “Slide viewed” isn’t an allowed event name'
+		],
+		[{ engagement: ['a', 'a'] }, 'carousel@1.0.0: the event a is listed twice'],
+		[
+			{ props: { type: 'object', fields: { title: { type: 'text', maxLength: 1e9 } } } },
+			'carousel@1.0.0: props.title: maxLength must be a whole number from 0 to 2000'
+		],
+		[
+			{ review: { by: '', on: 'today', link: '' } },
+			'carousel@1.0.0: the review needs who, when (YYYY-MM-DD) and a link'
+		]
+	] as const)('%o is refused', (change, problem) => {
+		expect(registryProblems([{ ...ok, ...change } as RegistryEntry])).toEqual([problem]);
+	});
+
+	test('the same version may not be listed twice', () => {
+		expect(registryProblems([ok, ok])).toEqual(['carousel@1.0.0 is listed twice']);
 	});
 });

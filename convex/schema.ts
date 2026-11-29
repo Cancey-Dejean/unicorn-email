@@ -504,7 +504,16 @@ export default defineSchema({
 		number: v.number(),
 		title: v.string(),
 		preheader: v.string(),
+		/**
+		 * The static artifact. For an interactive revision (ADR-004) this is its static fallback,
+		 * which every view shows unless the interactive tier is on and its components are live.
+		 */
 		artifactId: v.id('renderArtifacts'),
+		/**
+		 * An interactive revision's artifact: HTML with `<unicorn-slot>` elements, and a manifest.
+		 * Shown only in the interactive frame, on the third origin.
+		 */
+		interactiveArtifactId: v.optional(v.id('renderArtifacts')),
 		publishedBy: v.id('users'),
 		publishedAt: v.number(),
 		/**
@@ -524,9 +533,20 @@ export default defineSchema({
 		html: v.string(),
 		/** Sanitized, compiled CSS (`PromotionSource.css`). */
 		css: v.string(),
-		/** SHA-256 of `html` and `css`, hex, so a publisher's identical artifacts can be shared. */
+		/**
+		 * For an interactive artifact only (ADR-004): the components placed, in slot order, each
+		 * with its registry name, version and props, checked by `storeInteractiveArtifact`. Props
+		 * are `v.any()` because each component's schema, in the registry, is what checks them.
+		 */
+		manifest: v.optional(
+			v.array(v.object({ name: v.string(), version: v.string(), props: v.any() }))
+		),
+		/**
+		 * SHA-256 of `html` and `css` (and the manifest, for an interactive artifact), hex, so a
+		 * publisher's identical artifacts can be shared.
+		 */
 		contentHash: v.string(),
-		/** UTF-8 bytes of `html` plus `css`. */
+		/** UTF-8 bytes of `html` plus `css`, plus the manifest's JSON for an interactive artifact. */
 		byteSize: v.number()
 	}).index('by_publisher_hash', ['publisherId', 'contentHash']),
 

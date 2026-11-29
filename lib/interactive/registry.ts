@@ -4,6 +4,10 @@
 //
 // It is empty until the first components (issue 76). The build (`scripts/build-interactive.ts`)
 // compiles the runtime with what is listed here, and CI checks every library against the lockfile.
+//
+// This file holds only data, no component code, because Convex imports it too: `storeArtifact`
+// checks each promotion's manifest against it (`convex/lib/interactive/manifest.ts`).
+import type { ObjectSchema } from '../../convex/lib/interactive/props';
 
 /** A third-party package a component uses, pinned at the version that was reviewed. */
 export type RegistryLibrary = {
@@ -29,6 +33,11 @@ export type RegistryEntry = {
 	name: string;
 	/** Semantic version, e.g. `1.2.0`. */
 	version: string;
+	/**
+	 * The component's props, every one bounded (threat model T8). A manifest's props must pass it,
+	 * and they are all the component ever reads.
+	 */
+	props: ObjectSchema;
 	/** The fixed list of event names the component may report, e.g. `slide-viewed`. */
 	engagement: readonly string[];
 	/** How the component looks with no script, for the designer's guidance. */

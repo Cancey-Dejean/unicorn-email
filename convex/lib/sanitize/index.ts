@@ -8,12 +8,21 @@ import type { Removal } from './removal';
 
 export type { Removal } from './removal';
 
+export { slotTag } from './html';
+
 export type SanitizeResult =
-	| { ok: true; html: string; css: string; removed: Removal[] }
+	| { ok: true; html: string; css: string; removed: Removal[]; slots: number }
 	| { ok: false; reason: string };
 
-/** Sanitizes a promotion's HTML and CSS against the policy in `./policy`. */
-export function sanitizePromotion({ html, css }: { html: string; css: string }): SanitizeResult {
+/**
+ * Sanitizes a promotion's HTML and CSS against the policy in `./policy`. With `slots`, for an
+ * interactive revision (ADR-004), empty `<unicorn-slot>` elements are kept, and `slots` in the
+ * result counts them; otherwise they are unwrapped like any other element not in the policy.
+ */
+export function sanitizePromotion(
+	{ html, css }: { html: string; css: string },
+	{ slots = false }: { slots?: boolean } = {}
+): SanitizeResult {
 	// Refused before parsing, so oversized input costs nothing.
 	for (const [name, source] of [
 		['HTML', html],
@@ -26,7 +35,7 @@ export function sanitizePromotion({ html, css }: { html: string; css: string }):
 			};
 		}
 	}
-	const markup = sanitizeFragment(html);
+	const markup = sanitizeFragment(html, { slots });
 	const styles = sanitizeStylesheet(css);
 	const encoder = new TextEncoder();
 	const bytes = encoder.encode(markup.html).byteLength + encoder.encode(styles.css).byteLength;
@@ -40,6 +49,7 @@ export function sanitizePromotion({ html, css }: { html: string; css: string }):
 		ok: true,
 		html: markup.html,
 		css: styles.css,
-		removed: [...markup.removed, ...styles.removed]
+		removed: [...markup.removed, ...styles.removed],
+		slots: markup.slots
 	};
 }

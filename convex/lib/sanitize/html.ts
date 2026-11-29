@@ -17,18 +17,32 @@ type Element = DefaultTreeAdapterMap['element'];
 const htmlNamespace = 'http://www.w3.org/1999/xhtml';
 
 /**
+ * Where an interactive promotion's component mounts (ADR-004). Allowed only when sanitizing an
+ * interactive revision, and only empty and with no attributes, so the runtime reads nothing from
+ * it but its position.
+ */
+export const slotTag = 'unicorn-slot';
+
+type Slots = { allowed: boolean; count: number };
+
+/**
  * Sanitizes a promotion's body markup. It is parsed as the browser parses it (parse5 follows
  * the HTML standard), filtered against the policy as a tree, and written out again, so what is
- * stored is exactly what was checked.
+ * stored is exactly what was checked. With `slots`, for an interactive revision, empty
+ * `<unicorn-slot>` elements are kept and counted.
  */
-export function sanitizeFragment(html: string): { html: string; removed: Removal[] } {
+export function sanitizeFragment(
+	html: string,
+	{ slots = false }: { slots?: boolean } = {}
+): { html: string; removed: Removal[]; slots: number } {
 	const removed: Removal[] = [];
 	const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
-	cleanChildren(fragment, removed);
-	return { html: serialize(fragment), removed };
+	const found: Slots = { allowed: slots, count: 0 };
+	cleanChildren(fragment, removed, found);
+	return { html: serialize(fragment), removed, slots: found.count };
 }
 
-function cleanChildren(parent: ParentNode, removed: Removal[]) {
+function cleanChildren(parent: ParentNode, removed: Removal[], slots: Slots) {
 	const kept: ChildNode[] = [];
 	for (const node of parent.childNodes) {
 		if (node.nodeName === '#text') {
@@ -61,7 +75,13 @@ function cleanChildren(parent: ParentNode, removed: Removal[]) {
 			});
 			continue;
 		}
-		cleanChildren(node, removed);
+		if (name === slotTag && slots.allowed) {
+			keepSlot(node, startTag, whole, removed);
+			slots.count++;
+			kept.push(node);
+			continue;
+		}
+		cleanChildren(node, removed, slots);
 		if (!allowedTags.has(name)) {
 			removed.push({
 				where: 'html',
@@ -81,6 +101,34 @@ function cleanChildren(parent: ParentNode, removed: Removal[]) {
 		kept.push(node);
 	}
 	parent.childNodes = kept;
+}
+
+/**
+ * Empties a slot and strips its attributes. A component's configuration comes only from its
+ * props (threat model T2), so nothing written on or in a slot may reach it.
+ */
+function keepSlot(slot: Element, startTag: Place, whole: Place, removed: Removal[]) {
+	for (const { name } of slot.attrs) {
+		const at = slot.sourceCodeLocation?.attrs?.[name];
+		removed.push({
+			where: 'html',
+			kind: 'markup',
+			...(at ? { line: at.startLine, from: at.startOffset, to: at.endOffset } : startTag),
+			what: `${name} on <${slotTag}>`,
+			reason: 'a slot takes no attributes; set the component’s props instead'
+		});
+	}
+	slot.attrs = [];
+	if (slot.childNodes.length > 0) {
+		removed.push({
+			where: 'html',
+			kind: 'markup',
+			...whole,
+			what: `the content of <${slotTag}>`,
+			reason: `a slot must be empty, written <${slotTag}></${slotTag}>; the component fills it`
+		});
+		slot.childNodes = [];
+	}
 }
 
 function cleanAttributes(element: Element, tagPlace: Place, removed: Removal[]) {

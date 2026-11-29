@@ -62,7 +62,7 @@ Out of scope: a malicious admin, a compromised Convex or Vercel account, and the
  Content origin (*.convex.site): static promotions and images, unchanged
 ```
 
-1. **Designer input → stored artifact.** HTML and CSS go through the existing sanitizer. Props are validated against each component's schema in the mutation that stores the artifact, exactly as `storeArtifact` does for HTML.
+1. **Designer input → stored artifact.** HTML and CSS go through the existing sanitizer. Props are validated against each component's schema in the mutation that stores the artifact (`storeInteractiveArtifact`), which sanitizes the HTML exactly as `storeArtifact` does.
 2. **Stored artifact → frame.** Served by the third origin on a signed, expiring link, with the same checks as the content origin.
 3. **Frame ↔ app.** The bridge. The only way anything crosses.
 4. **Registry source → registry bundle.** Our CI, with pinned and reviewed dependencies.

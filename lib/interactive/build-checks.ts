@@ -2,6 +2,7 @@
 // built in CI"; threat model T9). Pure functions, used by `scripts/build-interactive.ts` and tested
 // in `build-checks.test.ts`.
 import { createHash } from 'node:crypto';
+import { schemaProblems } from '../../convex/lib/interactive/props';
 import type { RegistryEntry } from './registry';
 
 /** What `lib/interactive/bundle.json` records about the built bundle. */
@@ -99,6 +100,37 @@ export function libraryProblems(
 					problems.push(`${where}, and bun.lock has a second copy at ${key}`);
 			}
 		}
+	}
+	return problems;
+}
+
+const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const componentName = /^[a-z][a-z0-9-]{0,39}$/;
+const eventName = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * Every way the registry's entries break its rules (ADR-004, "The component registry"): a name
+ * or version that isn't plain, the same version listed twice, an engagement event that isn't a
+ * fixed lowercase name, a prop without bounds (threat model T8), or a review with a field missing.
+ */
+export function registryProblems(registry: readonly RegistryEntry[]): string[] {
+	const problems: string[] = [];
+	const seen = new Set<string>();
+	for (const entry of registry) {
+		const id = `${entry.name}@${entry.version}`;
+		if (!componentName.test(entry.name)) problems.push(`${id}: the name must be lowercase-kebab`);
+		if (!semver.test(entry.version)) problems.push(`${id}: the version must be x.y.z`);
+		if (seen.has(id)) problems.push(`${id} is listed twice`);
+		seen.add(id);
+		const events = new Set<string>();
+		for (const event of entry.engagement) {
+			if (!eventName.test(event)) problems.push(`${id}: “${event}” isn’t an allowed event name`);
+			if (events.has(event)) problems.push(`${id}: the event ${event} is listed twice`);
+			events.add(event);
+		}
+		problems.push(...schemaProblems(entry.props).map((problem) => `${id}: ${problem}`));
+		if (!entry.review.by || !/^\d{4}-\d{2}-\d{2}$/.test(entry.review.on) || !entry.review.link)
+			problems.push(`${id}: the review needs who, when (YYYY-MM-DD) and a link`);
 	}
 	return problems;
 }
