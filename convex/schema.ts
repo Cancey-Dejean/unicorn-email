@@ -13,7 +13,11 @@ export const publisherStatus = v.union(
  * `contentOrigin` (issue 62): readers' frames load published promotions from the content origin
  * instead of rendering them in place.
  */
-export const featureFlagName = v.literal('contentOrigin');
+export const featureFlagName = v.union(
+	v.literal('contentOrigin'),
+	// Interactive promotions (ADR-004), off by default. Off, the third origin serves nothing.
+	v.literal('interactivePromotions')
+);
 
 /** A member's role (issue 69). `publisher_admin` runs the team; see `managerRoles`. */
 export const membershipRole = v.union(

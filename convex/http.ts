@@ -2,7 +2,7 @@ import { httpRouter } from 'convex/server';
 import { internal } from './_generated/api';
 import { httpAction } from './_generated/server';
 import { profileFromClerk, verifyClerkWebhook } from './lib/clerk';
-import { contentPathPrefix, verifyContentLink } from './lib/contentLinks';
+import { contentPathPrefix, interactivePathPrefix, verifyContentLink } from './lib/contentLinks';
 import { contentResponseHeaders } from './lib/contentOrigin';
 import { unsubscribePath } from './lib/notifications';
 import { buildPromotionDocument } from './lib/promotionDocument';
@@ -117,6 +117,63 @@ http.route({
 				now
 			})
 		});
+	})
+});
+
+/**
+ * Interactive promotions (ADR-004, issue 75): a promotion's sanitized content as JSON, at
+ * `<site URL>/interactive/<artifact ID>?p=<promotion ID>&e=<expires>&s=<signature>`, for the
+ * frames server on the third origin, which builds the document and serves it to the reader's
+ * frame. The reader's link is passed through, so the frames server holds no secret: this checks
+ * it, signed for the interactive purpose, so a content-origin link isn't accepted here. With the
+ * `interactivePromotions` flag off, nothing is served.
+ */
+http.route({
+	pathPrefix: interactivePathPrefix,
+	method: 'GET',
+	handler: httpAction(async (ctx, request) => {
+		// auth: signed link — the signature, made by queries that checked access, is what's checked.
+		const noStore = { 'Cache-Control': 'no-store' };
+		const secret = process.env.CONTENT_SIGNING_SECRET;
+		if (
+			!secret ||
+			!(await ctx.runQuery(internal.featureFlags.enabled, { name: 'interactivePromotions' }))
+		) {
+			return new Response('Not found', { status: 404, headers: noStore });
+		}
+		const url = new URL(request.url);
+		const claims = {
+			artifactId: url.pathname.slice(interactivePathPrefix.length),
+			promotionId: url.searchParams.get('p') ?? '',
+			expires: Number(url.searchParams.get('e'))
+		};
+		const now = Date.now();
+		const signature = url.searchParams.get('s') ?? '';
+		if (!(await verifyContentLink(secret, claims, signature, now, 'interactive'))) {
+			return new Response('This link has expired or is not valid', {
+				status: 403,
+				headers: noStore
+			});
+		}
+		const content = await ctx.runQuery(internal.promotions.servableContent, {
+			promotionId: claims.promotionId,
+			artifactId: claims.artifactId
+		});
+		if (content === null || 'removed' in content) {
+			return new Response(content === null ? 'Not found' : 'This promotion was removed', {
+				status: content === null ? 404 : 410,
+				headers: noStore
+			});
+		}
+		return Response.json(
+			{ html: content.html, css: content.css },
+			{
+				headers: {
+					'Cache-Control': `private, max-age=${Math.max(0, Math.floor((claims.expires - now) / 1000))}`,
+					'X-Content-Type-Options': 'nosniff'
+				}
+			}
+		);
 	})
 });
 

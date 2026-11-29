@@ -66,12 +66,51 @@ jobs:
       # A network namespace with nothing in it but loopback. The curl proves it's offline.
       - name: Build and check the bundle, offline
         run: |
-          sudo unshare --net -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" bash -c '
+          sudo unshare --net -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" "FRAMES_CONVEX_SITE=$FRAMES_CONVEX_SITE" "FRAMES_FRAME_ANCESTORS=$FRAMES_FRAME_ANCESTORS" bash -c '
             if curl -sS --max-time 5 https://registry.npmjs.org/ > /dev/null 2>&1; then
               echo "::error::The network is reachable"; exit 1
             fi
             bun scripts/build-interactive.ts --check
+            bun scripts/build-frames.ts
           '
+        # The frames server (issue 75) for production. Neither value is secret.
+        env:
+          FRAMES_CONVEX_SITE: https://quick-guanaco-269.convex.site
+          FRAMES_FRAME_ANCESTORS: https://unicornemail.com
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frames-output
+          path: dist/frames/output/
+          retention-days: 7
+
+  # Uploads the frames server built above, unchanged, to the unicorn-email-frames Vercel project,
+  # on pushes to main only. This job has the Vercel token and nothing else; it builds nothing.
+  deploy-frames:
+    name: Deploy the frames server
+    needs: [check, interactive]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_bCV8QL0sSawy0d5IYJ7lT61E
+      VERCEL_PROJECT_ID: prj_PCEj5nwbAArnhU8LObJ3mT4t9IXK
+    steps:
+      - name: No token
+        if: env.VERCEL_TOKEN == ''
+        run: echo '::notice::Skipped. Add VERCEL_TOKEN as a repository secret to deploy the frames server.'
+
+      - if: env.VERCEL_TOKEN != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frames-output
+          path: .vercel/output
+
+      - name: Deploy
+        if: env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@68.0.0 deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"
 
   e2e:
     name: Playwright smoke
