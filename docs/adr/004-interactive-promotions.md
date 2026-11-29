@@ -1,0 +1,106 @@
+# ADR-004: Interactive promotions from approved components
+
+- **Status:** Proposed, 2026-11-28 (issue #74). Becomes Accepted once the product owner has reviewed it and the [threat model](../security/threat-model-interactive-promotions.md).
+- **Context:** Phase 11 in [PLAN.md](../PLAN.md#phase-11--interactive-component-promotions); epics #74, #75, #76 and #77; builds on [ADR-002](002-content-trust-boundary.md)
+
+## Context
+
+Promotions today are static HTML and CSS, rendered in a frame that can't run code (ADR-002). Phase 11 adds interaction: carousels, countdowns, tabs, quizzes. That means scripts in the frame, which ADR-002 rules out until promotions are served from somewhere other than the app's page.
+
+The plan left open what a designer may ship. On 2026-11-28 the owner chose **approved components only**: designers place components from a registry Unicorn Email reviews, and configure them with props. They never write JavaScript.
+
+## Decision
+
+### What a promotion is
+
+An interactive promotion is a revision with three parts, stored together and immutable like any revision:
+
+1. **HTML and CSS**, written by the designer and sanitized by the existing sanitizer, unchanged.
+2. **A props manifest**: a JSON list of the components placed, each with its registry name, version and props. Each mounts in a slot in the HTML: an empty `<unicorn-slot>` element, which the sanitizer allows (with no attributes) only in interactive revisions. Slots are matched to manifest entries by order, so the runtime reads nothing from the markup but where the slots are.
+3. **A static fallback**: an ordinary sanitized artifact, required before publishing. Readers see it when JavaScript is off, when the tier is off, or when a component is withdrawn.
+
+`storeArtifact` validates the manifest as it sanitizes the HTML: every component and version must be in the registry and not withdrawn, every prop must pass that component's schema, and the slot count must match. It stays the only code that writes artifacts.
+
+### The component registry
+
+A component is code Unicorn Email writes or adopts. The registry is a typed file in the repo (`lib/interactive/registry.ts`, written in #76) with one entry per component version:
+
+| Field             | What it holds                                                               |
+| ----------------- | --------------------------------------------------------------------------- |
+| `name`, `version` | Stable identifier, e.g. `carousel@1.2.0`. A manifest pins both              |
+| `props`           | A schema with bounds on every list, string and number (threat model T8)     |
+| `engagement`      | The fixed list of event names the component may report, e.g. `slide-viewed` |
+| `fallback`        | How the component looks with no script, for the designer's guidance         |
+| `motion`          | What changes under `prefers-reduced-motion`                                 |
+| `libraries`       | Third-party packages it uses, by exact version and integrity hash           |
+| `review`          | Who reviewed this version, when, and a link to the review                   |
+| `withdrawn`       | Set to stop the component rendering anywhere (fallback instead)             |
+
+Rules for what may be in it:
+
+- A component reads its configuration only from its props, never from markup. No component or library may read attributes or templates from the DOM (threat model T2).
+- Text props are rendered as text. Rich text is its own prop type and goes through the sanitizer.
+- No `eval`, `new Function`, string timers or computed `import()`. A lint step in the registry build enforces it.
+- No libraries with a template language or markup-driven mode.
+- No network, no storage, no forms, no password fields.
+- Each library is pinned exactly, reviewed at that version, and updated only by a new review. Dependabot updates for registry libraries are ignored and handled by hand.
+
+### One bundle, built in CI
+
+The registry is compiled into one runtime bundle, in CI, from the lockfile, with no secrets in the job. Its SHA-256 is recorded, and the third origin serves only a bundle with that hash; the frame's CSP allows only that script by hash.
+
+There is no per-promotion build. Designer input is data the runtime reads, so no designer content ever reaches a compiler. This narrows epic #75: instead of an isolated build pipeline for designer code, it covers the registry's CI build and the third origin.
+
+### The third origin
+
+Interactive promotions are served from an origin that is neither the app's (`unicornemail.com`) nor the content origin's (`*.convex.site`), on a **separately registered domain**. A subdomain of the app's domain would receive Clerk's cookie, as ADR-002 explains. Sharing the content origin would put scripted documents on the same origin as static ones and uploaded images.
+
+Which domain and which host is decided in #75. It serves documents the way the content origin does (ADR-002, "What it serves"): signed, expiring links issued with the same checks as `inbox.contentLink` and `brands.contentLink`; a takedown answers `410`; `frame-ancestors` limited to the app; and a CSP header that repeats the sandbox. Its CSP:
+
+```text
+default-src 'none'; script-src 'sha256-<registry bundle>'; style-src 'unsafe-inline';
+img-src <site URL>/assets/ data:; font-src data:; connect-src 'none'; form-action 'none';
+base-uri 'none'; frame-ancestors <app origins>;
+sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox
+```
+
+### The frame
+
+`PromotionFrame` gets an interactive mode with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"` and a `src` on the third origin. Never `allow-same-origin`, and never `srcdoc` with scripts. A test fails if the string changes, as it does for the static sandbox.
+
+### The bridge
+
+The frame and the app talk only through `postMessage`, with a schema checked on both sides and three message types:
+
+| Type         | From  | Payload                                 | What the app does                                      |
+| ------------ | ----- | --------------------------------------- | ------------------------------------------------------ |
+| `height`     | frame | integer pixels                          | Sets the frame height, clamped and rate-limited        |
+| `navigate`   | frame | absolute `https:` URL                   | Opens it in a new tab with `noopener` and `noreferrer` |
+| `engagement` | frame | an event name from the component's list | Records a count for that delivery, on the server       |
+
+The app sends the frame only what is the same for every reader: theme, reduced-motion preference and width.
+
+A sandboxed frame without `allow-same-origin` reports its origin as `"null"`, so the app identifies a message by `event.source`, which must be the `contentWindow` of a frame it rendered. Anything else, any unknown type, extra field or out-of-range value is dropped without a reply.
+
+Engagement is stored and reported like promotion reports: per-delivery idempotent counts, shown to publishers only as aggregates at or above `minimumCohort`.
+
+### Kill switches
+
+- The `interactivePromotions` row in `featureFlags`, off by default. Off means every interactive promotion renders its static fallback in the static frame, for every open reader, without a deploy.
+- `withdrawn` on a registry entry does the same for one component version.
+
+### Order of work
+
+1. Owner review of this ADR and the threat model (#74).
+2. #63, the external security review of the static boundary, done before the tier is on for anyone.
+3. #75: the third origin and the registry's CI build.
+4. #76: the runtime, the bridge, the first components, the malicious component tests and the kill switch.
+5. #77: studio design (the design gate applies), interactive preview, fallbacks, then the penetration test and supply-chain review as release gates.
+
+## Consequences
+
+- Designers get interaction only as far as the registry goes. A new kind of interaction is a new component, written and reviewed by us.
+- Every component is our code and our responsibility, including the libraries it uses.
+- Every interactive promotion needs a static fallback, so designers do a little more work, and readers without JavaScript still get the promotion.
+- The third origin is a new domain to buy, configure and monitor.
+- Changing the sandbox, the CSP, the bridge's message types or the registry rules is a change to this decision and needs an update here and in the threat model.
