@@ -1,5 +1,5 @@
 import { v, type Infer } from 'convex/values';
-import { internalMutation, type QueryCtx } from './_generated/server';
+import { internalMutation, internalQuery, type QueryCtx } from './_generated/server';
 import { featureFlagName } from './schema';
 
 export type FeatureFlagName = Infer<typeof featureFlagName>;
@@ -30,4 +30,11 @@ export const set = internalMutation({
 		else await ctx.db.insert('featureFlags', { name, enabled });
 		return null;
 	}
+});
+
+/** Whether a flag is on, for HTTP actions, which can't read the database themselves. */
+export const enabled = internalQuery({
+	args: { name: featureFlagName },
+	returns: v.boolean(),
+	handler: (ctx, { name }) => isEnabled(ctx, name)
 });

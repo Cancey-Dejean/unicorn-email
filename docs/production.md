@@ -106,6 +106,18 @@ bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": fa
 
 Without both settings, or with the flag off, no links are issued and promotions render in place, as before. Changing the secret invalidates every link already handed out; readers get new ones on their next view. A change to `CONTENT_FRAME_ANCESTORS` reaches a reader's browser only once their cached copy expires, within two hours.
 
+## Frames server
+
+The third origin for interactive promotions (issue 75, [ADR-004](adr/004-interactive-promotions.md#the-third-origin)) is the `unicorn-email-frames` Vercel project, at `https://unicorn-email-frames.vercel.app` until a registered domain (#270). It isn't connected to Git. CI builds it with no secrets and no network (`scripts/build-frames.ts`), framed only by `https://unicornemail.com` and reading from `quick-guanaco-269`, and the **Deploy the frames server** job uploads it on every push to `main`. That job needs a `VERCEL_TOKEN` repository secret, a token scoped to the canceydejeans-projects team; without it the job is skipped.
+
+It holds no secret. It passes each reader's signed link to the Convex site's `/interactive/` route, which checks the link and returns the content. Until the `interactivePromotions` flag is on, that route answers `404` for everything, so the frames server serves nothing:
+
+```bash
+bunx convex run --prod featureFlags:set '{"name": "interactivePromotions", "enabled": false}'
+```
+
+The flag stays off until #63's review and #76's components are done (ADR-004, "Order of work").
+
 ## Team invite emails
 
 Team invites (issue 69) are emailed from `invites@unicornemail.com` through Resend, with the Convex Resend component. The `unicornemail.com` domain is verified in Resend with sending on and open and click tracking off. Each deployment needs an API key, pasted straight in so it never appears on screen, and the app's origin for the link in the email:

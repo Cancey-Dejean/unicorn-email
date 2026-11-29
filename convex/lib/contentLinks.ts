@@ -36,8 +36,14 @@ export function linkExpiry(window: number, now: number): number | null {
 	return (window + windowsValid) * contentLinkWindowMs;
 }
 
-const message = ({ promotionId, artifactId, expires }: ContentLinkClaims) =>
-	`content-link:v1|${promotionId}|${artifactId}|${expires}`;
+/**
+ * What a link is for. The purpose is part of what is signed, so a link to the static content
+ * origin can't be used on the interactive one (ADR-004), or the other way round.
+ */
+export type LinkPurpose = 'content' | 'interactive';
+
+const message = (purpose: LinkPurpose, { promotionId, artifactId, expires }: ContentLinkClaims) =>
+	`${purpose}-link:v1|${promotionId}|${artifactId}|${expires}`;
 
 function hmacKey(secret: string, use: 'sign' | 'verify') {
 	return crypto.subtle.importKey(
@@ -60,9 +66,15 @@ function fromHex(hex: string): Uint8Array<ArrayBuffer> | null {
 }
 
 /** HMAC-SHA-256 of the claims with `secret`, as lowercase hex. */
-export async function signContentLink(secret: string, claims: ContentLinkClaims) {
+export async function signContentLink(
+	secret: string,
+	claims: ContentLinkClaims,
+	purpose: LinkPurpose = 'content'
+) {
 	const key = await hmacKey(secret, 'sign');
-	return toHex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message(claims))));
+	return toHex(
+		await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message(purpose, claims)))
+	);
 }
 
 /**
@@ -73,7 +85,8 @@ export async function verifyContentLink(
 	secret: string,
 	claims: ContentLinkClaims,
 	signature: string,
-	now: number
+	now: number,
+	purpose: LinkPurpose = 'content'
 ) {
 	if (!Number.isSafeInteger(claims.expires) || claims.expires <= now) return false;
 	if (claims.expires > now + windowsValid * contentLinkWindowMs + clockSkewMs) return false;
@@ -81,11 +94,22 @@ export async function verifyContentLink(
 	if (bytes === null) return false;
 	const key = await hmacKey(secret, 'verify');
 	// `verify` compares in constant time.
-	return crypto.subtle.verify('HMAC', key, bytes, new TextEncoder().encode(message(claims)));
+	return crypto.subtle.verify(
+		'HMAC',
+		key,
+		bytes,
+		new TextEncoder().encode(message(purpose, claims))
+	);
 }
 
 /** The path the content origin serves a promotion's document at. */
 export const contentPathPrefix = '/content/';
+
+/**
+ * The path the Convex site serves an interactive promotion's content at, as JSON, to the frames
+ * server on the third origin (ADR-004), which builds the document around it.
+ */
+export const interactivePathPrefix = '/interactive/';
 
 /**
  * A signed link to a promotion's document on the content origin, or null when the
