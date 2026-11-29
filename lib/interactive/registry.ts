@@ -90,5 +90,53 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-11-29',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/278'
 		}
+	},
+	{
+		// Design 27, option 2 (docs/design/references.md). Code: runtime/carousel.ts.
+		name: 'carousel',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the row, naming it for everyone, e.g. "Winter collection". */
+				label: { type: 'text', maxLength: 60, minLength: 1 },
+				slides: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 10,
+					items: {
+						type: 'object',
+						fields: {
+							image: { type: 'image' },
+							/** What the image shows, for readers who can't see it. */
+							alt: { type: 'text', maxLength: 160, minLength: 1 },
+							title: { type: 'text', maxLength: 60, minLength: 1 },
+							caption: { type: 'text', maxLength: 120, minLength: 1 },
+							/** Opened in a new tab through the bridge, on the reader's click. */
+							link: { type: 'link' },
+							/** The link's words; without them, the title is the link. */
+							linkText: { type: 'text', maxLength: 30, minLength: 1 }
+						},
+						optional: ['caption', 'link', 'linkText']
+					}
+				},
+				/** The shape of every image: landscape 4:3 (the default), square, or portrait 4:5. */
+				aspect: { type: 'enum', values: ['landscape', 'square', 'portrait'] },
+				/** One card and a bit in view (the default), or two and a bit on a wide pane. */
+				perView: { type: 'enum', values: ['one', 'two'] }
+			},
+			optional: ['aspect', 'perView']
+		},
+		engagement: ['browsed', 'opened'],
+		fallback:
+			'Nothing: the slot stays empty. Put the pieces in the static version, e.g. the images in a row or a column, each with its link.',
+		motion:
+			'The arrows glide the row to the next card; with reduced motion it jumps. Swiping is the reader’s own scrolling. Nothing moves by itself.',
+		libraries: [],
+		review: {
+			by: 'Cancey Dejean',
+			on: '2026-11-29',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/279'
+		}
 	}
 ];

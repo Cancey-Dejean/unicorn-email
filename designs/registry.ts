@@ -2369,5 +2369,103 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '27-carousel',
+		title: 'Carousel component',
+		scope:
+			'The second interactive component: a carousel of slides, each an image with a title, caption and link, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 76,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One slide at a time',
+				summary:
+					'One wide image at a time, with round arrows on its edges and dots and a count under it. The title, caption and link sit under the image. The arrows stop at each end, and slides slide unless motion is reduced.',
+				mobbin: [
+					{
+						app: 'Expedia',
+						url: 'https://mobbin.com/screens/b61b9d97-93dd-494a-8116-079e45d34837',
+						taken: 'A rounded image the width of the content, with small round arrows on its edges.'
+					},
+					{
+						app: 'Navan',
+						url: 'https://mobbin.com/screens/6044a8ab-0390-4795-8232-3b1f89c4a2a4',
+						taken: 'A quiet count under the image instead of a long row of dots.'
+					},
+					{
+						app: 'Unity',
+						url: 'https://mobbin.com/screens/69d28666-3e76-47ce-9ead-a922a78f7dcc',
+						taken: 'Dots and the count together, centred under the image.'
+					},
+					{
+						app: 'Hers',
+						url: 'https://mobbin.com/screens/460f43c8-4009-40ef-a09f-cc37eef69f5a',
+						taken: 'Controls kept small and low so the product photo stays the point.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A row of cards',
+				chosen: true,
+				summary:
+					'Cards in a row the reader swipes or scrolls, with the next one peeking in at the edge. Each card has its image, title, caption and link. Round arrows sit beside the label above the row; cards snap into place.',
+				mobbin: [
+					{
+						app: 'UNIQLO',
+						url: 'https://mobbin.com/screens/4532c33a-ec94-446f-be03-1145dc85ded6',
+						taken: 'A row of product cards with the next one cut off at the edge, inviting a swipe.'
+					},
+					{
+						app: 'Shop',
+						url: 'https://mobbin.com/screens/c7843a19-a6c4-4874-b714-b2ed852a40ba',
+						taken: 'Rounded cards with the image on a tinted ground and short text under it.'
+					},
+					{
+						app: 'Apple Store',
+						url: 'https://mobbin.com/screens/83209a2c-4782-4d86-b403-8be7b41a8165',
+						taken: 'A heading over a row of large cards, one product filling most of the width.'
+					},
+					{
+						app: 'Instacart',
+						url: 'https://mobbin.com/screens/9947fc6f-7a02-4227-8f5c-3c55834ddb59',
+						taken:
+							'Small round previous and next arrows at the end of the row’s heading, not over the cards.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'A big image with thumbnails',
+				summary:
+					'One large image with its count in the corner and a strip of thumbnails under it, each a button to its slide. The current thumbnail is outlined; small arrows on the image step through in order.',
+				mobbin: [
+					{
+						app: 'Etsy',
+						url: 'https://mobbin.com/screens/6e8d5e11-bf80-482a-8f64-cb5d9e8f3008',
+						taken:
+							'Thumbnails beside the main image as a way in, with round arrows on the image too.'
+					},
+					{
+						app: 'lululemon',
+						url: 'https://mobbin.com/screens/5cc6a179-a109-42a1-a165-030d2737e18a',
+						taken: 'A row of small thumbnails under the image, the current one marked.'
+					},
+					{
+						app: 'Dollar Shave Club',
+						url: 'https://mobbin.com/screens/1ff8560b-a81e-44f1-a8e0-52380d67bd9e',
+						taken: 'Square thumbnails in an even strip the width of the image.'
+					},
+					{
+						app: 'adidas',
+						url: 'https://mobbin.com/screens/da4350ea-1c88-4c41-b22b-ff7d07408ee0',
+						taken: 'Plain arrows and a thumbnail strip, with the image doing the talking.'
+					}
+				]
+			}
+		]
 	}
 ];

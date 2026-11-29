@@ -763,3 +763,32 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Ended:** the designer's ended text replaces the tiles, the rest of the promotion stays, and the component reports one `ended` event.
   - **Props:** `endsAt` (date and time with its time zone, the new `datetime` prop type), `label` (text, 40), `endedText` (text, 120), `units` (enum).
   - **Styling:** custom properties `--countdown-tile-bg`, `--countdown-tile-fg`, `--countdown-accent`, `--countdown-radius`, `--countdown-font`, and parts `unit`, `value`, `label`, `ended`. Built with a `heading` part for the label above the tiles, `final` added to `value` in the last hour, and an optional `unitLabels` prop for promotions not in English.
+
+### 27 — Carousel component
+
+- **Date:** 2026-11-29
+- **Issue:** #76, the second interactive component (PR 7). All three options share five slides from a sample Alder & Oak promotion and a "For designers" panel beside it listing the props, events, custom properties, `::part()` names and a sample of the designer's CSS (`designs/27-carousel/parts/`). Controls at the bottom right switch between Browsing, Narrow pane (360 pixels), Reduced motion and Styled by the designer, and a line under the promotion shows the events it would report. No option moves by itself; every control is a button named for what it does, images keep their alt text, and a slide's link opens only on the reader's click.
+- **Options:**
+  1. [`designs/27-carousel/option-1.tsx`](../../designs/27-carousel/option-1.tsx) — One slide at a time: one wide image with round arrows on its edges, dots and "2 of 5" under it, and the title, caption and link below the image; the arrows stop at each end; slides slide unless motion is reduced.
+     - Mobbin: [Expedia — room photos](https://mobbin.com/screens/b61b9d97-93dd-494a-8116-079e45d34837) — a rounded image the width of the content, with small round arrows on its edges
+     - Mobbin: [Navan — hotel photos](https://mobbin.com/screens/6044a8ab-0390-4795-8232-3b1f89c4a2a4) — a quiet count under the image instead of a long row of dots
+     - Mobbin: [Unity — asset gallery](https://mobbin.com/screens/69d28666-3e76-47ce-9ead-a922a78f7dcc) — dots and the count together, centred under the image
+     - Mobbin: [Hers — product page](https://mobbin.com/screens/460f43c8-4009-40ef-a09f-cc37eef69f5a) — controls kept small and low so the product photo stays the point
+  2. [`designs/27-carousel/option-2.tsx`](../../designs/27-carousel/option-2.tsx) — A row of cards: cards the reader swipes or scrolls, the next one peeking in at the edge, each with its image, title, caption and link; round arrows beside the label above the row; cards snap into place.
+     - Mobbin: [UNIQLO — people also viewed](https://mobbin.com/screens/4532c33a-ec94-446f-be03-1145dc85ded6) — a row of product cards with the next one cut off at the edge, inviting a swipe
+     - Mobbin: [Shop — top rated](https://mobbin.com/screens/c7843a19-a6c4-4874-b714-b2ed852a40ba) — rounded cards with the image on a tinted ground and short text under it
+     - Mobbin: [Apple Store — for you](https://mobbin.com/screens/83209a2c-4782-4d86-b403-8be7b41a8165) — a heading over a row of large cards, one product filling most of the width
+     - Mobbin: [Instacart — customers also considered](https://mobbin.com/screens/9947fc6f-7a02-4227-8f5c-3c55834ddb59) — small round previous and next arrows at the end of the row's heading, not over the cards
+  3. [`designs/27-carousel/option-3.tsx`](../../designs/27-carousel/option-3.tsx) — A big image with thumbnails: one large image with its count in the corner and a strip of thumbnails under it, each a button to its slide; small arrows on the image.
+     - Mobbin: [Etsy — listing](https://mobbin.com/screens/6e8d5e11-bf80-482a-8f64-cb5d9e8f3008) — thumbnails beside the main image as a way in, with round arrows on the image too
+     - Mobbin: [lululemon — product page](https://mobbin.com/screens/5cc6a179-a109-42a1-a165-030d2737e18a) — a row of small thumbnails under the image, the current one marked
+     - Mobbin: [Dollar Shave Club — product page](https://mobbin.com/screens/1ff8560b-a81e-44f1-a8e0-52380d67bd9e) — square thumbnails in an even strip the width of the image
+     - Mobbin: [adidas — product gallery](https://mobbin.com/screens/da4350ea-1c88-4c41-b22b-ff7d07408ee0) — plain arrows and a thumbnail strip, with the image doing the talking
+- **Pick:** Option 2. Built as: [`designs/27-carousel/option-2.tsx`](../../designs/27-carousel/option-2.tsx)
+- **Reason:** Owner's choice on 2026-11-29.
+- **What this settles:**
+  - **A row of cards** the reader swipes or scrolls, with snap points, the next card peeking in at the edge so it is plain there is more.
+  - **Arrows** beside the label above the row, for mouse and keyboard; each moves the row one card. With reduced motion they jump instead of gliding; swiping is the reader's own motion and stays.
+  - **Where the reader is:** the card nearest the start of the row is the current one, and at the end of the row the last card is. Moving past the first card reports one `browsed` event; opening a card's link reports one `opened` event and asks the app, through the bridge, to open it in a new tab.
+  - **Props:** `label` (text, 60, shown above the row and naming the carousel), `slides` (list, 2 to 10: `image`, `alt` (text, 160), `title` (text, 60), optional `caption` (text, 120), `link` (https) and `linkText` (text, 30)), `aspect` (enum: landscape, square, portrait) and `perView` (enum: one and a bit, or two and a bit on a wide pane).
+  - **Styling:** custom properties `--carousel-card-bg`, `--carousel-control-bg`, `--carousel-control-fg`, `--carousel-radius`, `--carousel-gap`, `--carousel-font`, and parts `heading`, `slide`, `image`, `title`, `caption`, `link`, `previous`, `next`.
