@@ -1,6 +1,7 @@
 # ADR-004: Interactive promotions from approved components
 
 - **Status:** Accepted, 2026-11-28, after the product owner reviewed it and the [threat model](../security/threat-model-interactive-promotions.md) (issue #74).
+  Amended 2026-11-29 for the temporary third origin and the inline bundle (issue #75).
 - **Context:** Phase 11 in [PLAN.md](../PLAN.md#phase-11--interactive-component-promotions); epics #74, #75, #76 and #77; builds on [ADR-002](002-content-trust-boundary.md)
 
 ## Context
@@ -47,15 +48,19 @@ Rules for what may be in it:
 
 ### One bundle, built in CI
 
-The registry is compiled into one runtime bundle, in CI, from the lockfile, with no secrets in the job. Its SHA-256 is recorded, and the third origin serves only a bundle with that hash; the frame's CSP allows only that script by hash.
+The registry is compiled into one runtime bundle, in CI, from the lockfile, with no secrets in the job and no network once dependencies are installed (`scripts/build-interactive.ts`). Its SHA-256 is recorded in `lib/interactive/bundle.json`, and CI fails if a fresh build doesn't match it, if a registry library's version or integrity in the lockfile differs from its entry, or if the bundle contains `eval`, `new Function` or `import()`.
+
+The third origin serves the bundle as the document's one inline script, never as a separate file, and the frame's CSP allows only that script by hash. A hash on an inline script works in every browser, where a hash for an external script doesn't yet.
 
 There is no per-promotion build. Designer input is data the runtime reads, so no designer content ever reaches a compiler. This narrows epic #75: instead of an isolated build pipeline for designer code, it covers the registry's CI build and the third origin.
 
 ### The third origin
 
-Interactive promotions are served from an origin that is neither the app's (`unicornemail.com`) nor the content origin's (`*.convex.site`), on a **separately registered domain**. A subdomain of the app's domain would receive Clerk's cookie, as ADR-002 explains. Sharing the content origin would put scripted documents on the same origin as static ones and uploaded images.
+Interactive promotions are served from an origin that is neither the app's (`unicornemail.com`) nor the content origin's (`*.convex.site`), on **a site of its own**. A subdomain of the app's domain would receive Clerk's cookie, as ADR-002 explains. Sharing the content origin would put scripted documents on the same origin as static ones and uploaded images.
 
-Which domain and which host is decided in #75. It serves documents the way the content origin does (ADR-002, "What it serves"): signed, expiring links issued with the same checks as `inbox.contentLink` and `brands.contentLink`; a takedown answers `410`; `frame-ancestors` limited to the app; and a CSP header that repeats the sandbox. Its CSP:
+The goal is a separately registered domain. Until then (issue #270), decided by the owner on 2026-11-29, it is `unicorn-email-frames.vercel.app`: a second Vercel project, `unicorn-email-frames`, that serves only promotion frames and never the app. `vercel.app` is on the Public Suffix List, so browsers treat that address as a site of its own: it gets none of the app's cookies, as a registered domain wouldn't. The app's own `unicorn-email.vercel.app` wouldn't do, because it serves the app. What a registered domain adds is a name we own and a better reputation with corporate filters; behind a filter that blocks `*.vercel.app`, readers see the static fallback.
+
+The project isn't connected to Git, so Vercel never builds it with the project's secrets. CI builds it and deploys the result. It serves documents the way the content origin does (ADR-002, "What it serves"): signed, expiring links issued with the same checks as `inbox.contentLink` and `brands.contentLink`; a takedown answers `410`; `frame-ancestors` limited to the app; and a CSP header that repeats the sandbox. Its CSP:
 
 ```text
 default-src 'none'; script-src 'sha256-<registry bundle>'; style-src 'unsafe-inline';
@@ -102,5 +107,5 @@ Engagement is stored and reported like promotion reports: per-delivery idempoten
 - Designers get interaction only as far as the registry goes. A new kind of interaction is a new component, written and reviewed by us.
 - Every component is our code and our responsibility, including the libraries it uses.
 - Every interactive promotion needs a static fallback, so designers do a little more work, and readers without JavaScript still get the promotion.
-- The third origin is a new domain to buy, configure and monitor.
+- The third origin is a second Vercel project to deploy and monitor, and later a domain to buy (#270).
 - Changing the sandbox, the CSP, the bridge's message types or the registry rules is a change to this decision and needs an update here and in the threat model.

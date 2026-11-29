@@ -76,7 +76,7 @@ Each threat names the STRIDE category, what stops it, and how it is tested. "Mal
 A script in the frame tries to read the app's cookies, storage or DOM, or the Convex token in memory.
 
 - The frame never has `allow-same-origin`, so its origin is opaque. A test fails if the interactive sandbox string changes, as `lib/promotion-document.test.ts` does for static frames.
-- The frame is loaded from a third origin on a different registered domain from the app, so even a sandbox escape lands on a site that receives no app cookies. Not `srcdoc`: a `srcdoc` frame shares the parent's origin when the sandbox fails or is stripped.
+- The frame is loaded from a third origin on a different site from the app, so even a sandbox escape lands on a site that receives no app cookies. That site is a separately registered domain, or until #270 a public-suffix subdomain of our own (`unicorn-email-frames.vercel.app`), which browsers treat as a site of its own in the same way. Not `srcdoc`: a `srcdoc` frame shares the parent's origin when the sandbox fails or is stripped.
 - Only our components run. Designer HTML can't contain script (the sanitizer removes `<script>`, event handlers and `javascript:` URLs, and the CSP has no `'unsafe-inline'` for scripts).
 - **Test:** a promotion whose props and HTML try every known way to get script into the frame. The parent page checks that no message other than the three allowed types ever arrives and that `document.cookie` was never read from the frame.
 
@@ -155,7 +155,7 @@ A prop drives a component into heavy work: a carousel with 100,000 slides, a cou
 A library in the registry, or a tool in the build, is published in a malicious version.
 
 - The registry pins every library to an exact version with its integrity hash, and a person reviews the code of that version before it is added. Updating is a new review, not a Dependabot merge.
-- The bundle is built in CI from the lockfile with `--frozen-lockfile`, with no secrets in the job and no network after install. Its hash is recorded in the registry, and the third origin serves only a bundle with that hash.
+- The bundle is built in CI from the lockfile with `--frozen-lockfile`, with no secrets in the job and no network after install. Its hash is recorded in the registry, and the third origin serves only a bundle with that hash, as the document's one inline script, allowed by that hash in the CSP.
 - There is no per-promotion build. Designer input never reaches a build tool, so it can't attack one. This makes most of epic #75 (an isolated build pipeline for designer code) unnecessary; ADR-004 says what remains of it.
 - **Test:** CI fails if the built bundle's hash doesn't match the registry, or if a library's installed version or integrity differs from its entry.
 
@@ -187,4 +187,7 @@ Confirmed by the owner on 2026-11-28:
 - [x] The bridge has exactly three message types, and engagement carries an event name only.
 - [x] Every interactive promotion must have a static fallback.
 - [x] Epic #75 is narrowed to the registry's CI build and the third origin, since there is no per-promotion build.
+
+Amended on 2026-11-29 by the owner: the third origin may start on `unicorn-email-frames.vercel.app`, a project of its own on Vercel. `vercel.app` is on the Public Suffix List, so that address is its own site, gets no app cookies and has its own origin. Moving to a registered domain is issue #270.
+
 - [x] The external security review (#63) is finished before the interactive tier is turned on for anyone.

@@ -13,7 +13,9 @@
 		"test:e2e": "playwright test",
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build",
-		"postinstall": "next typegen"
+		"postinstall": "next typegen",
+		"interactive:build": "bun scripts/build-interactive.ts",
+		"interactive:check": "bun scripts/build-interactive.ts --check"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
