@@ -1,5 +1,6 @@
 // Fixture components for the runtime's browser tests, matching `../registry.fixture.ts`. Built
 // only into the test bundle (`test-entry.ts`), never into the runtime that ships.
+import { exfiltrate } from './hostile';
 import type { ComponentTable } from './mount';
 
 type CountdownProps = { label: string; note?: string };
@@ -40,6 +41,7 @@ export const fixtureComponents: ComponentTable = {
 		}
 	},
 	'countdown@0.9.0': { mount() {} },
+	'exfiltrate@1.0.0': exfiltrate,
 	'broken@1.0.0': {
 		mount(root) {
 			root.append(document.createElement('p'));

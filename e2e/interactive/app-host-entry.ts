@@ -6,9 +6,14 @@ const log = {
 	heights: [] as number[],
 	navigations: [] as string[],
 	engagements: [] as string[],
-	left: false
+	left: false,
+	received: [] as unknown[]
 };
 const iframe = document.querySelector<HTMLIFrameElement>('iframe[name="promotion"]')!;
+// Everything the frame posts, before the app's checks, so tests can see what it tried.
+window.addEventListener('message', (event) => {
+	if (event.source === iframe.contentWindow) log.received.push(event.data);
+});
 const host = connectAppHost({
 	window,
 	iframe,

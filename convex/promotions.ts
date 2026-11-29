@@ -3,9 +3,9 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalQuery, mutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { registry } from '../lib/interactive/registry';
 import { requirePublisherMember } from './lib/auth';
-import { validateManifest, type ManifestEntry } from './lib/interactive/manifest';
+import type { ManifestEntry } from './lib/interactive/manifest';
+import { prepareInteractive } from './lib/interactive/prepare';
 import { sanitizePromotion } from './lib/sanitize';
-import { sanitizeFragment } from './lib/sanitize/html';
 import { sha256 } from './lib/sha256';
 import { promotionVisibility } from './schema';
 
@@ -123,20 +123,14 @@ export async function storeInteractiveArtifact(
 		...source
 	}: { publisherId: Id<'publishers'>; html: string; css: string; manifest: unknown }
 ): Promise<Id<'renderArtifacts'>> {
-	const sanitized = sanitizePromotion(source, { slots: true });
-	if (!sanitized.ok) {
-		throw new ConvexError({ code: 'TOO_LARGE', message: sanitized.reason });
+	const prepared = prepareInteractive({ ...source, manifest }, registry);
+	if (!prepared.ok) {
+		throw prepared.code === 'TOO_LARGE'
+			? new ConvexError({ code: 'TOO_LARGE', message: prepared.message })
+			: new ConvexError({ code: 'INVALID_MANIFEST', problems: prepared.problems });
 	}
-	const checked = validateManifest(manifest, {
-		registry,
-		slots: sanitized.slots,
-		sanitizeRichText: (html) => sanitizeFragment(html).html
-	});
-	if (!checked.ok) {
-		throw new ConvexError({ code: 'INVALID_MANIFEST', problems: checked.problems });
-	}
-	const { html, css } = sanitized;
-	const components: ManifestEntry[] = checked.manifest;
+	const { html, css } = prepared;
+	const components: ManifestEntry[] = prepared.manifest;
 	const contentHash = await sha256(JSON.stringify(['interactive', html, css, components]));
 	const existing = await ctx.db
 		.query('renderArtifacts')

@@ -8,12 +8,23 @@ export const runtimeEntry = 'lib/interactive/runtime/index.ts';
 /** The runtime the browser tests build, with the fixture registry and components. */
 export const testRuntimeEntry = 'lib/interactive/runtime/test-entry.ts';
 
-export async function bundleRuntime(entry: string): Promise<string> {
+export async function bundleRuntime(
+	entry: string,
+	/** For test pages only: the app's `@/` imports. The runtime that ships has none. */
+	{ appAliases = false }: { appAliases?: boolean } = {}
+): Promise<string> {
 	const result = await build({
 		configFile: false,
+		...(appAliases
+			? {
+					resolve: { alias: { '@': process.cwd() } },
+					define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'process.env': '{}' }
+				}
+			: {}),
 		// The bundle may hold nothing from the environment, so no .env file is read.
 		envDir: false,
-		logLevel: 'warn',
+		// The app's client modules say `'use client'`, which a bundle drops; that isn't worth a warning.
+		logLevel: appAliases ? 'error' : 'warn',
 		build: {
 			write: false,
 			minify: true,

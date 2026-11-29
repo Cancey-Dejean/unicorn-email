@@ -197,6 +197,19 @@ test.describe('the shipped runtime', () => {
 		expect(unexpected).toEqual([]);
 	});
 
+	test('it removes WebRTC, which CSP can’t stop, before anything mounts', async ({ page }) => {
+		const { frame } = await openPromotion(
+			page,
+			{ html: slot, manifest: [countdown('x')] },
+			{ runtime: await shippedRuntime() }
+		);
+		expect(
+			await frame.evaluate(() =>
+				Object.getOwnPropertyNames(window).filter((name) => /^(?:webkit)?RTC/.test(name))
+			)
+		).toEqual([]);
+	});
+
 	test('a runtime the CSP doesn’t name never runs', async ({ page }) => {
 		const runtime = await shippedRuntime();
 		const { frame } = await openPromotion(

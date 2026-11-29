@@ -33,6 +33,15 @@ export const fixtureRegistry: RegistryEntry[] = [
 		props: { type: 'object', fields: {} },
 		withdrawn: { on: '2026-11-29', reason: 'loops on a past date' }
 	},
+	// A component gone bad, as a compromised library would make it (threat model T1 and T5): it
+	// tries every way out of the frame it can. Only the malicious-component tests use it.
+	{
+		...base,
+		name: 'exfiltrate',
+		version: '1.0.0',
+		engagement: [],
+		props: { type: 'object', fields: {} }
+	},
 	{
 		...base,
 		name: 'broken',
