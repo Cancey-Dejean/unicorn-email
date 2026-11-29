@@ -44,3 +44,6 @@ yarn-error.log*
 
 # Sentry Config File
 .env.sentry-build-plugin
+
+# The interactive runtime bundle (scripts/build-interactive.ts)
+/dist

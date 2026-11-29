@@ -43,6 +43,36 @@ jobs:
           CLERK_SECRET_KEY: sk_test_placeholder
           NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
 
+  # The interactive runtime (ADR-004, threat model T9): built from the frozen lockfile with no
+  # secrets and, once dependencies are installed, no network. Fails if the bundle's hash isn't the
+  # one in lib/interactive/bundle.json, or a registry library doesn't match bun.lock.
+  interactive:
+    name: Interactive runtime bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No cache: a fresh install from the lockfile every time.
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: false
+          run-install: |
+            args: ['--frozen-lockfile']
+
+      # A network namespace with nothing in it but loopback. The curl proves it's offline.
+      - name: Build and check the bundle, offline
+        run: |
+          sudo unshare --net -- sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" bash -c '
+            if curl -sS --max-time 5 https://registry.npmjs.org/ > /dev/null 2>&1; then
+              echo "::error::The network is reachable"; exit 1
+            fi
+            bun scripts/build-interactive.ts --check
+          '
+
   e2e:
     name: Playwright smoke
     runs-on: ubuntu-latest
