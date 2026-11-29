@@ -1,4 +1,4 @@
-// A registry for tests only, used where the real one has no components yet: by the Convex tests,
+// A registry for tests only, so they don't change as real components come and go: by the Convex tests,
 // which mock `./registry` with it, and by the runtime's browser tests, whose test bundle mounts
 // the fixture components in `runtime/fixtures.ts`. Never imported by anything that ships.
 import type { RegistryEntry } from './registry';
@@ -13,7 +13,7 @@ const base = {
 export const fixtureRegistry: RegistryEntry[] = [
 	{
 		...base,
-		name: 'countdown',
+		name: 'sample',
 		version: '1.0.0',
 		engagement: ['opened'],
 		props: {
@@ -27,7 +27,7 @@ export const fixtureRegistry: RegistryEntry[] = [
 	},
 	{
 		...base,
-		name: 'countdown',
+		name: 'sample',
 		version: '0.9.0',
 		engagement: [],
 		props: { type: 'object', fields: {} },

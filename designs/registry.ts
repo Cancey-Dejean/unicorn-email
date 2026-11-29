@@ -2270,5 +2270,104 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '26-countdown',
+		title: 'Countdown component',
+		scope:
+			'The first interactive component: a countdown a designer places in a promotion, as readers see it while counting, in the last hour and once ended, with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 76,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Tiles for each unit',
+				chosen: true,
+				summary:
+					'Days, hours, minutes and seconds each in a tile with its label under it. Days drop off when none are left, the tiles take the accent color in the last hour, and numbers slide in unless motion is reduced. Ended text replaces the tiles.',
+				mobbin: [
+					{
+						app: 'Flodesk',
+						url: 'https://mobbin.com/screens/02f3dc8a-42d8-4291-a0f1-450d9b5bf4ad',
+						taken:
+							'Four units in a row with small uppercase labels under the numbers, inside an email.'
+					},
+					{
+						app: 'Best Buy',
+						url: 'https://mobbin.com/screens/c6c6542c-e6cc-4bdb-aa16-26c5a9f3aab6',
+						taken: 'Each number in its own dark tile, with the unit under it.'
+					},
+					{
+						app: 'Swiggy',
+						url: 'https://mobbin.com/screens/b50167a6-96ba-4ea8-8a3e-bb9b5d6267a5',
+						taken: 'Tiles joined into one block that sits on top of the promotion artwork.'
+					},
+					{
+						app: 'Uxcel',
+						url: 'https://mobbin.com/screens/165ede79-21ff-4a81-adda-68a942c39c21',
+						taken:
+							'Days shown only while there are some, and the timer between the offer and its button.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A band across the top',
+				summary:
+					'One line, "Ends in 2d 04h 13m", as a band across the top or inline anywhere. Minutes until the last hour, then seconds and the accent color with "Hurry, ends in 4:58". A dot pulses unless motion is reduced.',
+				mobbin: [
+					{
+						app: 'Codecademy',
+						url: 'https://mobbin.com/screens/671e6416-420b-4da7-86cb-b5898151d3ff',
+						taken: 'The countdown as a band across the top, with the offer beside it.'
+					},
+					{
+						app: 'Shop',
+						url: 'https://mobbin.com/screens/6bf37a0e-818a-4cbd-926d-4597fd5b7b8b',
+						taken: 'A tinted strip with "your special offer ends in" and the time in bold.'
+					},
+					{
+						app: 'Temu',
+						url: 'https://mobbin.com/screens/5c04090f-fe1a-43d3-907b-eb28ab344e52',
+						taken: 'A short "Ends in" with the numbers inline, small enough to sit by a heading.'
+					},
+					{
+						app: 'Etsy',
+						url: 'https://mobbin.com/screens/d5036f13-895e-430a-b336-acb25427dd4c',
+						taken: '"Sale ends in" as one line of colored text, not a block of its own.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'The deadline, with a bar',
+				summary:
+					'The deadline in the reader’s own time, what is left in whole units and a bar for how much of the sale has gone. Nothing changes faster than once a minute; the last hour turns the accent color.',
+				mobbin: [
+					{
+						app: 'Navan',
+						url: 'https://mobbin.com/screens/adcb5dcd-e39f-42f6-97ea-70e82da369fc',
+						taken:
+							'Time left in a quiet tinted panel, with a sentence on what happens when it runs out.'
+					},
+					{
+						app: 'GetYourGuide',
+						url: 'https://mobbin.com/screens/3e9f4aae-add7-4646-82e8-1f39eea9ec32',
+						taken: 'A small note with a clock icon and the time in plain words, not a big clock.'
+					},
+					{
+						app: 'Uniswap',
+						url: 'https://mobbin.com/screens/80c963a6-fe5e-4371-abd1-01721c08bc00',
+						taken: '"Ends in 5d 8h 7m" with no seconds, and a progress bar for how far along it is.'
+					},
+					{
+						app: 'Klook',
+						url: 'https://mobbin.com/screens/c7d634f7-7bd4-4067-a492-9db0de516196',
+						taken: 'The deadline next to the action it is about, in the same type as the heading.'
+					}
+				]
+			}
+		]
 	}
 ];

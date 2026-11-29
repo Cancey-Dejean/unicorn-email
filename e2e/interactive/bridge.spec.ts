@@ -6,12 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { appHostScript, bridgeLog, fixtureRuntime, openPromotion } from './frame';
 
 const slot = '<unicorn-slot></unicorn-slot>';
-const countdown = { name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } };
+const sample = { name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } };
 
 async function open(page: Page, extra = '') {
 	return openPromotion(
 		page,
-		{ html: `<h1>Sale</h1>${slot}`, manifest: [countdown] },
+		{ html: `<h1>Sale</h1>${slot}`, manifest: [sample] },
 		{ runtime: await fixtureRuntime(), parent: `${await appHostScript()}${extra}` }
 	);
 }

@@ -44,7 +44,7 @@ async function seed({ followers = minimumCohort, interactive = true } = {}) {
 					publisherId,
 					html: '<p>Sale</p><unicorn-slot></unicorn-slot>',
 					css: '',
-					manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Ends' } }]
+					manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Ends' } }]
 				})
 			: undefined;
 		const revisionId = await publishRevision(ctx, {

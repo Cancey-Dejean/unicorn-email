@@ -73,7 +73,7 @@ describe('the interactive frame', () => {
 	test('the manifest is first in <head>, and no string in it can end its element', () => {
 		const manifest = [
 			{
-				name: 'countdown',
+				name: 'sample',
 				version: '1.0.0',
 				props: { label: '</script><script>alert(1)</script><!--' }
 			}

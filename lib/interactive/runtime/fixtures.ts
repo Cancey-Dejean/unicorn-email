@@ -3,12 +3,12 @@
 import { exfiltrate } from './hostile';
 import type { ComponentTable } from './mount';
 
-type CountdownProps = { label: string; note?: string };
+type SampleProps = { label: string; note?: string };
 
 export const fixtureComponents: ComponentTable = {
-	'countdown@1.0.0': {
+	'sample@1.0.0': {
 		mount(root, props, { report, navigate, environment, onEnvironment }) {
-			const { label, note } = props as CountdownProps;
+			const { label, note } = props as SampleProps;
 			const style = document.createElement('style');
 			style.textContent = 'p { color: rgb(0, 128, 0); }';
 			const heading = document.createElement('p');
@@ -40,7 +40,7 @@ export const fixtureComponents: ComponentTable = {
 			onEnvironment(show);
 		}
 	},
-	'countdown@0.9.0': { mount() {} },
+	'sample@0.9.0': { mount() {} },
 	'exfiltrate@1.0.0': exfiltrate,
 	'broken@1.0.0': {
 		mount(root) {

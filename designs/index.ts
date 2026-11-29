@@ -86,6 +86,9 @@ import ViewsBesideTheFolders from './24-inbox-organization/option-3';
 import KeptAsYouRead from './25-installable-app/option-1';
 import OnThisDeviceFolder from './25-installable-app/option-2';
 import SyncStatusInTheHeader from './25-installable-app/option-3';
+import TilesForEachUnit from './26-countdown/option-1';
+import BandAcrossTheTop from './26-countdown/option-2';
+import DeadlineWithABar from './26-countdown/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -171,5 +174,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'24-inbox-organization/option-3': ViewsBesideTheFolders,
 	'25-installable-app/option-1': KeptAsYouRead,
 	'25-installable-app/option-2': OnThisDeviceFolder,
-	'25-installable-app/option-3': SyncStatusInTheHeader
+	'25-installable-app/option-3': SyncStatusInTheHeader,
+	'26-countdown/option-1': TilesForEachUnit,
+	'26-countdown/option-2': BandAcrossTheTop,
+	'26-countdown/option-3': DeadlineWithABar
 };

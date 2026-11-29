@@ -67,7 +67,7 @@ async function seed({ flag = true, interactive = true } = {}) {
 					publisherId,
 					html: '<h1>Oak</h1><unicorn-slot></unicorn-slot>',
 					css: '',
-					manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Ends' } }]
+					manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Ends' } }]
 				})
 			: undefined;
 		const revisionId = await publishRevision(ctx, {
@@ -166,10 +166,10 @@ describe('interactive links', () => {
 
 	test('a component withdrawn since it was published stops the links for it', async () => {
 		const { links, t, interactiveArtifactId } = await seed();
-		// countdown@0.9.0 is withdrawn in the fixture registry, as a version would be after it went out.
+		// sample@0.9.0 is withdrawn in the fixture registry, as a version would be after it went out.
 		await t.run((ctx) =>
 			ctx.db.patch(interactiveArtifactId!, {
-				manifest: [{ name: 'countdown', version: '0.9.0', props: { label: 'Ends' } }]
+				manifest: [{ name: 'sample', version: '0.9.0', props: { label: 'Ends' } }]
 			})
 		);
 		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });

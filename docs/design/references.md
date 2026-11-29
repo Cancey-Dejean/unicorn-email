@@ -733,3 +733,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Install app** sits in the inbox header while the app isn't installed. Its popover says what you get (its own window, offline reading of what you've opened, notifications like any app), then installs through the browser where it can, or shows the Share, Add to Home Screen steps on iPhone and iPad.
   - **Offline**, a bar under the folders says so and that opened promotions still open. Unopened ones stay in the list, greyed, marked Not on this device, and don't open. An open promotion offline says it's the copy on the device and that links open once you're back.
   - **Changes made offline** (read, unread, favorite, archive) apply on the device straight away, say Waiting to sync on their row, are counted in the bar, and are sent when the connection returns; a short note then says how many synced.
+
+### 26 — Countdown component
+
+- **Date:** 2026-11-29
+- **Issue:** #76, the first interactive component (PR 6). All three options share a mock clock that really ticks and a sample Alder & Oak promotion, with a "For designers" panel beside it listing the props, custom properties, `::part()` names and a sample of the designer's CSS (`designs/26-countdown/parts/`). Controls at the bottom right switch between Counting, Last minutes, Ended, Reduced motion and Styled by the designer. Every option gives screen readers `role="timer"` with a label in whole units that changes at most once a minute, stops updating off screen, and shows ended text with one `ended` event when it ends.
+- **Options:**
+  1. [`designs/26-countdown/option-1.tsx`](../../designs/26-countdown/option-1.tsx) — Tiles for each unit: days, hours, minutes and seconds each in a tile with its label under it; days drop off when none are left; the accent color in the last hour; numbers slide in unless motion is reduced; ended text replaces the tiles.
+     - Mobbin: [Flodesk — email countdown block](https://mobbin.com/screens/02f3dc8a-42d8-4291-a0f1-450d9b5bf4ad) — four units in a row with small uppercase labels under the numbers, inside an email
+     - Mobbin: [Best Buy — deal of the day](https://mobbin.com/screens/c6c6542c-e6cc-4bdb-aa16-26c5a9f3aab6) — each number in its own dark tile, with the unit under it
+     - Mobbin: [Swiggy — flash sale](https://mobbin.com/screens/b50167a6-96ba-4ea8-8a3e-bb9b5d6267a5) — tiles joined into one block that sits on the promotion's artwork
+     - Mobbin: [Uxcel — discount offer](https://mobbin.com/screens/165ede79-21ff-4a81-adda-68a942c39c21) — days shown only while there are some, and the timer between the offer and its button
+  2. [`designs/26-countdown/option-2.tsx`](../../designs/26-countdown/option-2.tsx) — A band across the top: one line, "Ends in 2d 04h 13m", as a band or inline; minutes until the last hour, then seconds and the accent color with "Hurry, ends in 4:58"; a dot pulses unless motion is reduced.
+     - Mobbin: [Codecademy — ends soon banner](https://mobbin.com/screens/671e6416-420b-4da7-86cb-b5898151d3ff) — the countdown as a band across the top, with the offer beside it
+     - Mobbin: [Shop — special offer](https://mobbin.com/screens/6bf37a0e-818a-4cbd-926d-4597fd5b7b8b) — a tinted strip with "your special offer ends in" and the time in bold
+     - Mobbin: [Temu — weekend flash sale](https://mobbin.com/screens/5c04090f-fe1a-43d3-907b-eb28ab344e52) — a short "Ends in" with the numbers inline, small enough to sit by a heading
+     - Mobbin: [Etsy — cart](https://mobbin.com/screens/d5036f13-895e-430a-b336-acb25427dd4c) — "Sale ends in" as one line of colored text, not a block of its own
+  3. [`designs/26-countdown/option-3.tsx`](../../designs/26-countdown/option-3.tsx) — The deadline, with a bar: the deadline in the reader's own time, what is left in whole units and a bar for how much of the sale has gone; nothing changes faster than once a minute.
+     - Mobbin: [Navan — time left to book](https://mobbin.com/screens/adcb5dcd-e39f-42f6-97ea-70e82da369fc) — time left in a quiet tinted panel, with a sentence on what happens when it runs out
+     - Mobbin: [GetYourGuide — cart hold](https://mobbin.com/screens/3e9f4aae-add7-4646-82e8-1f39eea9ec32) — a small note with a clock icon and the time in plain words
+     - Mobbin: [Uniswap — auction](https://mobbin.com/screens/80c963a6-fe5e-4371-abd1-01721c08bc00) — "ends in 5d 8h 7m" with no seconds, and a progress bar for how far along it is
+     - Mobbin: [Klook — awaiting payment](https://mobbin.com/screens/c7d634f7-7bd4-4067-a492-9db0de516196) — the deadline next to the action it is about
+- **Pick:** Option 1. Built as: [`designs/26-countdown/option-1.tsx`](../../designs/26-countdown/option-1.tsx)
+- **Reason:** Owner's choice on 2026-11-29.
+- **What this settles:**
+  - **Tiles for each unit**, each with its label under it: Days, Hours, Minutes, Seconds. Days drop off when there are none left. A `units` prop can end the clock at minutes for a calmer one.
+  - **The last hour** turns the tiles the accent color. Nothing else changes, and nothing is announced.
+  - **Motion:** each new number slides in; with reduced motion it changes in place.
+  - **Ended:** the designer's ended text replaces the tiles, the rest of the promotion stays, and the component reports one `ended` event.
+  - **Props:** `endsAt` (date and time with its time zone, the new `datetime` prop type), `label` (text, 40), `endedText` (text, 120), `units` (enum).
+  - **Styling:** custom properties `--countdown-tile-bg`, `--countdown-tile-fg`, `--countdown-accent`, `--countdown-radius`, `--countdown-font`, and parts `unit`, `value`, `label`, `ended`. Built with a `heading` part for the label above the tiles, `final` added to `value` in the last hour, and an optional `unitLabels` prop for promotions not in English.

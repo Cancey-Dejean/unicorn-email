@@ -13,6 +13,12 @@ export type RichTextSchema = { type: 'richText'; maxLength: number };
 export type NumberSchema = { type: 'number'; min: number; max: number; integer?: boolean };
 export type BooleanSchema = { type: 'boolean' };
 export type EnumSchema = { type: 'enum'; values: readonly string[] };
+/**
+ * A moment in time, as ISO 8601 with its offset from UTC, e.g. `2026-12-01T23:59:00-05:00`. The
+ * offset is kept, so a component can show the time zone the designer meant; it must fall within
+ * `propLimits.years`.
+ */
+export type DateTimeSchema = { type: 'datetime' };
 /** An absolute `https:` URL the reader may click. */
 export type LinkSchema = { type: 'link' };
 /** An image URL, as the sanitizer allows in `src`. The frame's CSP limits it to the asset route. */
@@ -31,6 +37,7 @@ export type PropSchema =
 	| NumberSchema
 	| BooleanSchema
 	| EnumSchema
+	| DateTimeSchema
 	| LinkSchema
 	| ImageSchema
 	| ListSchema
@@ -42,7 +49,9 @@ export const propLimits = {
 	richTextLength: 20_000,
 	listItems: 50,
 	urlLength: 2_000,
-	depth: 4
+	depth: 4,
+	/** The years a `datetime` may fall in, in UTC. */
+	years: [2020, 2100]
 } as const;
 
 /** Field names a component may use: lowercase camelCase, nothing a prototype or Convex reserves. */
@@ -108,6 +117,12 @@ function check(
 			return typeof value === 'string' && schema.values.includes(value)
 				? value
 				: fail(`must be one of ${schema.values.join(', ')}`);
+		case 'datetime':
+			return isDateTime(value)
+				? value
+				: fail(
+						`must be a date and time with its offset, like 2026-12-01T23:59:00-05:00, from ${propLimits.years[0]} to ${propLimits.years[1]}`
+					);
 		case 'link':
 		case 'image': {
 			if (typeof value !== 'string' || value.length > propLimits.urlLength)
@@ -150,6 +165,40 @@ function check(
 			return result;
 		}
 	}
+}
+
+const dateTimePattern =
+	/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+/**
+ * Whether `value` is a `datetime` prop: ISO 8601 to the minute or second, with `Z` or an offset,
+ * naming a real date (no 30 February) and time, within `propLimits.years`.
+ */
+export function isDateTime(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	const match = dateTimePattern.exec(value);
+	if (match === null) return false;
+	const [year, month, day, hour, minute, second, offsetHours, offsetMinutes] = [
+		1, 2, 3, 4, 5, 6, 8, 9
+	].map((group) => Number(match[group] ?? 0));
+	const local = Date.UTC(year, month - 1, day, hour, minute, second);
+	const parts = new Date(local);
+	if (
+		parts.getUTCFullYear() !== year ||
+		parts.getUTCMonth() !== month - 1 ||
+		parts.getUTCDate() !== day ||
+		parts.getUTCHours() !== hour ||
+		parts.getUTCMinutes() !== minute ||
+		parts.getUTCSeconds() !== second ||
+		offsetHours > 14 ||
+		offsetMinutes > 59
+	)
+		return false;
+	const sign = match[7] === '-' ? -1 : 1;
+	const utcYear = new Date(
+		local - sign * (offsetHours * 60 + offsetMinutes) * 60_000
+	).getUTCFullYear();
+	return utcYear >= propLimits.years[0] && utcYear <= propLimits.years[1];
 }
 
 /**
