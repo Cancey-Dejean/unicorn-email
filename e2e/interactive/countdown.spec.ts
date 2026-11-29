@@ -129,11 +129,16 @@ test('new numbers slide in, except with reduced motion', async ({ page }) => {
 			return getComputedStyle(digits[digits.length - 1]).animationName;
 		});
 	const { frame } = await open(page, [countdown(10 * minute)]);
+	const seconds = values(frame).last();
+	// Ticking starts with the visibility observer's first report, which a slow browser can deliver
+	// after the clock has run, so wait for the new number before reading how it arrived.
 	await page.clock.runFor(second);
+	await expect(seconds).toHaveText('59');
 	expect(await animation(frame)).toBe('countdown-in');
 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.clock.runFor(second);
+	await expect(seconds).toHaveText('58');
 	expect(await animation(frame)).toBe('none');
 });
 
