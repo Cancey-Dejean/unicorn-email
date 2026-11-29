@@ -2376,7 +2376,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The second interactive component: a carousel of slides, each an image with a title, caption and link, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 76,
 		options: [
 			{
@@ -2410,6 +2410,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'A row of cards',
+				chosen: true,
 				summary:
 					'Cards in a row the reader swipes or scrolls, with the next one peeking in at the edge. Each card has its image, title, caption and link. Round arrows sit beside the label above the row; cards snap into place.',
 				mobbin: [
