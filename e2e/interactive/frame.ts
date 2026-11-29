@@ -51,12 +51,18 @@ export async function openPromotion(
 	{
 		runtime,
 		scriptHash,
-		parent = ''
+		parent = '',
+		upstream = 200
 	}: {
 		runtime: string;
 		scriptHash?: string;
 		/** More of the parent page, after the frame: the app's side of the bridge, other frames. */
 		parent?: string;
+		/**
+		 * What the Convex site's `/interactive/` route answers: the content, or a status with none,
+		 * as it does with the flag off (`404`) or for a withdrawn component (`410`).
+		 */
+		upstream?: number;
 	}
 ): Promise<{ frame: Frame; unexpected: string[] }> {
 	const config: FramesConfig = {
@@ -83,7 +89,9 @@ export async function openPromotion(
 		}
 		if (url.origin === framesOrigin) {
 			const response = await handleFrameRequest(new Request(url), config, async () =>
-				Response.json({ css: '', ...content })
+				upstream === 200
+					? Response.json({ css: '', ...content })
+					: new Response(null, { status: upstream })
 			);
 			return route.fulfill({
 				status: response.status,
@@ -93,6 +101,13 @@ export async function openPromotion(
 		}
 		unexpected.push(url.href);
 		return route.abort();
+	});
+	// Neither goes through `route`: a WebSocket, and a new window or tab.
+	page.on('websocket', (socket) => unexpected.push(socket.url()));
+	page.context().on('page', (opened) => unexpected.push(`new page ${opened.url()}`));
+	page.on('dialog', (dialog) => {
+		unexpected.push(`dialog ${dialog.type()}`);
+		void dialog.dismiss();
 	});
 	await page.goto(`${appOrigin}/`);
 	const frame = page.frame({ name: 'promotion' });
@@ -127,8 +142,16 @@ export type BridgeLog = {
 	navigations: string[];
 	engagements: string[];
 	left: boolean;
+	/** Every message the frame posted to the app, accepted or not. */
+	received: unknown[];
 };
 
 export function bridgeLog(page: Page): Promise<BridgeLog> {
 	return page.evaluate(() => (window as unknown as { bridge: BridgeLog }).bridge);
+}
+
+/** Every CSP violation in the frame, as `<effective directive> <blocked URI>`. */
+export async function violations(frame: Frame): Promise<string[]> {
+	const text = await frame.evaluate(() => document.documentElement.dataset.violations);
+	return text === undefined ? [] : (JSON.parse(text) as string[]);
 }

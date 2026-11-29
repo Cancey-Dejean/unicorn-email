@@ -118,6 +118,7 @@ A component, a compromised library or a crafted prop tries to send data out: an 
 - Engagement goes through the bridge, not the network (T7).
 - Links are `https:` only and open in a new tab, the same as today. A link that carries data in its URL is a link the reader chose to click.
 - **Test:** a promotion that tries every request type the platform knows about; a CSP violation report endpoint on the third origin records any attempt in CI, and the test fails on any request that leaves the frame.
+- **WebRTC, which CSP doesn't cover.** Found by the malicious component tests (issue 76): a peer connection in the sandboxed frame reaches STUN and TURN servers over UDP, outside `connect-src`, and the far end learns the reader's IP address. No component needs it, so the runtime removes every `RTC…` global before anything mounts (`lib/interactive/runtime/lockdown.ts`). A frame a component creates can't hand them back, because its opaque origin is cross-origin to the promotion's. A test checks the shipped runtime does this.
 
 ### T6. Forging or abusing bridge messages (spoofing, tampering)
 
@@ -174,6 +175,16 @@ A library in the registry, or a tool in the build, is published in a malicious v
 - **Checked at every step (issue 76):** both switches stop new links (`signedInteractiveLink`), switch open readers to the fallback, because the link queries are live, and stop links already handed out, because the `/interactive/` route checks them again (`404` with the flag off, `410` for a withdrawn component or a promotion taken down).
 - **Static fallback is required:** an interactive promotion can't be published without one, and it is what readers without JavaScript, readers with the tier off, and moderation's quick view see.
 - **Test:** with the flag off, the malicious component tests and the full static e2e suite pass, and no request reaches the third origin.
+
+## How the malicious component tests are built (issue 76)
+
+`e2e/interactive/malicious.spec.ts` and `kill-switch.spec.ts` run in Chromium, Firefox and WebKit in CI, with no network. The frames document comes from the real frames server code with its real CSP and sandbox, and designer input goes through `prepareInteractive`, which is what `storeInteractiveArtifact` stores. Any request that leaves the frame, any WebSocket, new window or dialog fails the test. The test runtime records every CSP violation in the frame (`securitypolicyviolation`), in place of a report endpoint, so the tests show attempts were refused by policy and not by chance.
+
+- **T1 and T5:** a fixture component gone bad (`exfiltrate`, `lib/interactive/runtime/hostile.ts`) reaches for the cookie, storage, the parent's document and location, top navigation and `document.domain`, and tries `eval`, `fetch`, XHR, WebSocket, EventSource, a beacon, workers, `import()`, every loading element, stylesheets, prefetch and preload, CSS `@import`, fonts and backgrounds, a form, and WebRTC. Each must be refused and nothing may reach the network. A promotion whose markup carries every known way to get script into a page must store and run with none of it running.
+- **T2:** every registry component that ships, and the fixtures, gets attack strings in every text and rich-text prop. Nothing may run, no component may draw a script, frame, handler attribute or `javascript:` URL, and a text prop must show as the same text.
+- **T3:** markup with an `id` and a `name` for every identifier the runtime, the bridge and the components use. Sanitized, the components work as normal. Served with `name` kept, as if the sanitizer failed, `name` clobbers `document`'s own methods and the runtime refuses; it never mounts anything other than what the manifest says.
+- **T6:** a component posting unlisted events, extra fields and an environment of its own (the rest is in `bridge.spec.ts`).
+- **T11:** with the `/interactive/` route answering `404` (flag off) or `410` (a component withdrawn, a promotion taken down), the frame gets no document and nothing runs. With no link, the app's real `PromotionView` draws only the static frame and nothing reaches the third origin.
 
 ## Residual risks
 
