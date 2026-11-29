@@ -1,6 +1,6 @@
 # Threat model: interactive promotions (Phase 11)
 
-- **Status:** Draft for review, 2026-11-28 (issue #74). No Phase 11 implementation starts until the product owner has reviewed it.
+- **Status:** Reviewed and accepted by the product owner, 2026-11-28 (issue #74). Phase 11 implementation may start, in the order ADR-004 sets.
 - **Decision record:** [ADR-004](../adr/004-interactive-promotions.md)
 - **Builds on:** [ADR-002, content trust boundary](../adr/002-content-trust-boundary.md), the [trust model](../PLAN.md#trust-model) and the [authorization rules](../PLAN.md#roles)
 
@@ -180,11 +180,11 @@ A library in the registry, or a tool in the build, is published in a malicious v
 
 ## Review checklist
 
-The owner's review of this model should confirm:
+Confirmed by the owner on 2026-11-28:
 
-- [ ] Designer-written JavaScript is out of scope (decided 2026-11-28).
-- [ ] The third origin is a separately registered domain, not a subdomain of the app's or the content origin's (ADR-004).
-- [ ] The bridge has exactly three message types, and engagement carries an event name only.
-- [ ] Every interactive promotion must have a static fallback.
-- [ ] Epic #75 is narrowed to the registry's CI build and the third origin, since there is no per-promotion build.
-- [ ] The external security review (#63) is finished before the interactive tier is turned on for anyone.
+- [x] Designer-written JavaScript is out of scope (decided 2026-11-28).
+- [x] The third origin is a separately registered domain, not a subdomain of the app's or the content origin's (ADR-004).
+- [x] The bridge has exactly three message types, and engagement carries an event name only.
+- [x] Every interactive promotion must have a static fallback.
+- [x] Epic #75 is narrowed to the registry's CI build and the third origin, since there is no per-promotion build.
+- [x] The external security review (#63) is finished before the interactive tier is turned on for anyone.

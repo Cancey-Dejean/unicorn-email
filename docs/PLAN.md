@@ -234,8 +234,8 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 
 ### Phase 11 — Interactive component promotions
 
-- Own threat model and ADR; approved component/library registry pinned to reviewed versions.
-- Isolated, network-restricted ephemeral build; artifacts on a third origin separate from app and static content; sandboxed iframe with `allow-scripts` only; schema-validated `postMessage` bridge (height, navigation request, engagement event).
+- Own threat model and ADR ([threat model](security/threat-model-interactive-promotions.md), [ADR-004](adr/004-interactive-promotions.md), accepted 2026-11-28): designers place approved components and never ship JavaScript; approved component/library registry pinned to reviewed versions.
+- The registry built once in CI, with no per-promotion build; artifacts on a third origin separate from app and static content; sandboxed iframe with `allow-scripts` only; schema-validated `postMessage` bridge (height, navigation request, engagement event).
 - Interactive preview in the studio, runtime diagnostics, reduced-motion and no-JS fallbacks; global kill switch.
 - Dedicated penetration test and supply-chain review as hard release gates.
 
