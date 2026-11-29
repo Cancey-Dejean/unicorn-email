@@ -1,11 +1,11 @@
 'use client';
 
 // A promotion in the admin, from the chosen design (09): its one action, Take down or Restore,
-// and the side sheet that shows it through PromotionFrame, exactly as subscribers see it, so a
+// and the side sheet that shows it through PromotionView, exactly as subscribers see it, so a
 // takedown is decided on the real thing.
 import { useQuery } from 'convex/react';
 import { useState } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { PromotionView } from '@/components/promotion-view';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { Button } from '@/components/ui/button';
 import {
@@ -110,6 +110,10 @@ export function PromotionSheet({
 		api.admin.contentLink,
 		promotionId ? { promotionId, window: linkWindow } : 'skip'
 	);
+	const interactive = useQuery(
+		api.admin.interactiveLink,
+		promotionId ? { promotionId, window: linkWindow } : 'skip'
+	);
 	return (
 		<Sheet open={promotionId !== null} onOpenChange={(open) => !open && onClose()}>
 			<SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
@@ -133,10 +137,11 @@ export function PromotionSheet({
 							</div>
 						</SheetHeader>
 						<div className="min-h-0 flex-1 border-t">
-							<PromotionFrame
+							<PromotionView
 								key={promotion._id}
 								promotion={promotion}
-								{...frameSource(link)}
+								frame={frameSource(link)}
+								interactive={interactive}
 								title={`Promotion from ${promotion.publisher}: ${promotion.title}`}
 							/>
 						</div>

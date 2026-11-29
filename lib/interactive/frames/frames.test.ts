@@ -6,7 +6,8 @@ import {
 	interactiveContentSecurityPolicy,
 	interactiveFrameSandbox
 } from './document';
-import { handleFrameRequest, type FramesConfig } from './handler';
+import { framePathPrefix as linkedPrefix } from '@/convex/lib/interactiveLinks';
+import { framePathPrefix, handleFrameRequest, type FramesConfig } from './handler';
 
 const runtime = '(function(){document.documentElement.dataset.unicornRuntime=`started`})();';
 const scriptHash = `'sha256-${createHash('sha256').update(runtime).digest('base64')}'`;
@@ -189,4 +190,8 @@ describe('the frames server', () => {
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe('');
 	});
+});
+
+test('serves the path the app’s interactive links use', () => {
+	expect(framePathPrefix).toBe(linkedPrefix);
 });

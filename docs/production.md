@@ -116,7 +116,13 @@ It holds no secret. It passes each reader's signed link to the Convex site's `/i
 bunx convex run --prod featureFlags:set '{"name": "interactivePromotions", "enabled": false}'
 ```
 
-The flag stays off until #63's review and #76's components are done (ADR-004, "Order of work").
+The app links readers to it only when the Convex deployment knows its origin. Set it once, on each deployment that should issue links; without it no interactive links are issued and every reader sees the static fallback, whatever the flag says:
+
+```bash
+bunx convex env set --prod FRAMES_ORIGIN https://unicorn-email-frames.vercel.app
+```
+
+The flag stays off until #63's review and #76's components are done (ADR-004, "Order of work"). Turning it off later, or withdrawing a component version in the registry, switches open readers to the static fallback and stops links already handed out (ADR-004, "Kill switches").
 
 ## Team invite emails
 

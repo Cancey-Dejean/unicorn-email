@@ -48,6 +48,12 @@ export function useDelivery(
 		api.inbox.contentLink,
 		reader ? { deliveryId, window: linkWindow } : 'skip'
 	);
+	// Its interactive version on the third origin (issue 76), when there's a link to one.
+	const interactive = useQuery(
+		api.inbox.interactiveLink,
+		reader ? { deliveryId, window: linkWindow } : 'skip'
+	);
+	const engaged = useMutation(api.inbox.engaged);
 	const update = useMutation(api.inbox.update);
 	const opened = useMutation(api.inbox.opened);
 	const marked = useRef<string | null>(null);
@@ -126,6 +132,14 @@ export function useDelivery(
 		reader,
 		removed,
 		frame: frameSource(link),
+		interactive,
+		// The server counts each event once per delivery, and only events its components list.
+		onEngagement: (event: string) => {
+			if (!delivery) return;
+			engaged({ deliveryId: delivery._id, event }).catch((error: unknown) => {
+				console.error('Could not record the engagement', error);
+			});
+		},
 		actions,
 		reporting,
 		closeReport: () => setReporting(false)

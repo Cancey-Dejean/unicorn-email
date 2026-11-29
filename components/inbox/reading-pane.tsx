@@ -2,11 +2,11 @@
 
 // The reading pane from the chosen inbox design (02): the promotion in a side sheet over the
 // list, at `/inbox/[deliveryId]`. Expand opens the same delivery full screen
-// (`ImmersiveReader`); both render it through `useDelivery` and `PromotionFrame`.
+// (`ImmersiveReader`); both render it through `useDelivery` and `PromotionView`.
 import { Maximize2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { PromotionView } from '@/components/promotion-view';
 import { Button } from '@/components/ui/button';
 import { VerifiedMark } from '@/components/verified-mark';
 import {
@@ -52,7 +52,8 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId);
+	const { reader, removed, frame, interactive, onEngagement, actions, reporting, closeReport } =
+		useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -121,11 +122,13 @@ export function ReadingPane() {
 
 				<div className="min-h-0 flex-1 bg-muted p-4">
 					<div className="h-full overflow-hidden rounded-lg border shadow-xs">
-						<PromotionFrame
+						<PromotionView
 							key={delivery._id}
 							promotion={reader}
 							title={frameTitle(delivery)}
-							{...frame}
+							frame={frame}
+							interactive={interactive}
+							onEngagement={onEngagement}
 						/>
 					</div>
 				</div>

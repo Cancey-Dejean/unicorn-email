@@ -171,6 +171,7 @@ A library in the registry, or a tool in the build, is published in a malicious v
 
 - **Kill switch:** an `interactivePromotions` feature flag, like `contentOrigin`. Off means every interactive promotion renders its static fallback in the existing static frame, immediately, with no deploy.
 - **Per component:** each registry entry can be withdrawn. A promotion that uses a withdrawn component renders its static fallback.
+- **Checked at every step (issue 76):** both switches stop new links (`signedInteractiveLink`), switch open readers to the fallback, because the link queries are live, and stop links already handed out, because the `/interactive/` route checks them again (`404` with the flag off, `410` for a withdrawn component or a promotion taken down).
 - **Static fallback is required:** an interactive promotion can't be published without one, and it is what readers without JavaScript, readers with the tier off, and moderation's quick view see.
 - **Test:** with the flag off, the malicious component tests and the full static e2e suite pass, and no request reaches the third origin.
 

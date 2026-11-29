@@ -16,6 +16,7 @@ import { inFolder as belongsIn } from './lib/organize';
 import { inboxFolder } from './schema';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { registry } from '../lib/interactive/registry';
+import { signedInteractiveLink } from './lib/interactiveLinks';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
 // a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
@@ -448,6 +449,27 @@ export const contentLink = query({
 			artifactId: revision.artifactId,
 			expires
 		});
+	}
+});
+
+/**
+ * A signed link to the delivery's interactive version on the frames server (ADR-004, issue 76),
+ * after the same checks as `contentLink`. Null when there's none to show (`signedInteractiveLink`
+ * says when); the reader then shows the static version as usual.
+ */
+export const interactiveLink = query({
+	args: { deliveryId: v.string(), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { deliveryId, window }) => {
+		await requireIdentity(ctx);
+		const expires = linkExpiry(window, Date.now());
+		const user = await getUser(ctx);
+		if (expires === null || user === null) return null;
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
+		const revision = await ctx.db.get(delivery.revisionId);
+		if (revision === null) return null;
+		return signedInteractiveLink(ctx, { promotionId: delivery.promotionId, revision, expires });
 	}
 });
 

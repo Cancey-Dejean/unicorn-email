@@ -137,6 +137,20 @@ describe('interactive content route', () => {
 		expect((await t.fetch(url)).status).toBe(410);
 	});
 
+	test('a component withdrawn since answers 410, on a link handed out before', async () => {
+		const { t, promotionId, artifactId } = await seed();
+		const url = await link({ promotionId, artifactId });
+		// countdown@0.9.0 is withdrawn in the fixture registry.
+		await t.run((ctx) =>
+			ctx.db.patch(artifactId, {
+				manifest: [{ name: 'countdown', version: '0.9.0', props: { label: 'Ends' } }]
+			})
+		);
+		const response = await t.fetch(url);
+		expect(response.status).toBe(410);
+		expect(response.headers.get('Cache-Control')).toBe('no-store');
+	});
+
 	test('another publisher’s artifact under this promotion is not found', async () => {
 		const { t, promotionId } = await seed();
 		const otherArtifact = await t.run(async (ctx) => {

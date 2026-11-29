@@ -4,12 +4,12 @@
 // `/inbox/[deliveryId]/expand`: a slim bar with Back to Inbox, the publisher, actions and
 // paging, and the promotion filling the rest. On phones the actions move to a bottom bar, and
 // this is where a tap on a row goes. It renders the same delivery as the reading pane, through
-// `useDelivery` and `PromotionFrame`.
+// `useDelivery` and `PromotionView`.
 import { useQuery } from 'convex/react';
 import { ArrowLeftIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { PromotionFrame } from '@/components/promotion-frame';
+import { PromotionView } from '@/components/promotion-view';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -77,9 +77,10 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, removed, frame, actions, reporting, closeReport } = useDelivery(deliveryId, {
-		fullScreen: true
-	});
+	const { reader, removed, frame, interactive, onEngagement, actions, reporting, closeReport } =
+		useDelivery(deliveryId, {
+			fullScreen: true
+		});
 	// Paging follows the folder and filters; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(api.inbox.neighbors, view.q ? 'skip' : { deliveryId, ...filtersOf(view) });
@@ -171,11 +172,13 @@ export function ImmersiveReader() {
 			</header>
 
 			<main className="min-h-0 flex-1">
-				<PromotionFrame
+				<PromotionView
 					key={delivery._id}
 					promotion={reader}
 					title={frameTitle(delivery)}
-					{...frame}
+					frame={frame}
+					interactive={interactive}
+					onEngagement={onEngagement}
 				/>
 			</main>
 

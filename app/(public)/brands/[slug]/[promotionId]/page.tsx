@@ -34,10 +34,12 @@ export default function BrandEmailPage({ params }: PageProps<'/brands/[slug]/[pr
 async function BrandEmail({ params }: Pick<PageProps<'/brands/[slug]/[promotionId]'>, 'params'>) {
 	await connection();
 	const args = await params;
-	const [found, link] = await Promise.all([
+	const linkWindow = linkWindowNow();
+	const [found, link, interactive] = await Promise.all([
 		fetchQuery(api.brands.promotion, args),
-		fetchQuery(api.brands.contentLink, { ...args, window: linkWindowNow() })
+		fetchQuery(api.brands.contentLink, { ...args, window: linkWindow }),
+		fetchQuery(api.brands.interactiveLink, { ...args, window: linkWindow })
 	]);
 	if (found === null) notFound();
-	return <PublicEmail {...found} src={link?.url ?? null} />;
+	return <PublicEmail {...found} src={link?.url ?? null} interactive={interactive} />;
 }

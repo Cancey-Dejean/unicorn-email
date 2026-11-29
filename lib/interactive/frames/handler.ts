@@ -73,7 +73,7 @@ export async function handleFrameRequest(
 	}
 	if (response.status === 403) return text('This link has expired or is not valid', 403);
 	if (response.status === 404) return text('Not found', 404);
-	if (response.status === 410) return text('This promotion was removed', 410);
+	if (response.status === 410) return text('This promotion is no longer available', 410);
 	if (!response.ok) return text('Could not load the promotion', 502);
 
 	const content: unknown = await response.json().catch(() => null);
