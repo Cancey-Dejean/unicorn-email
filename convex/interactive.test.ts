@@ -12,7 +12,7 @@ vi.mock('../lib/interactive/registry', async () => ({
 	registry: (await import('../lib/interactive/registry.fixture')).fixtureRegistry
 }));
 
-const manifest = [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }];
+const manifest = [{ name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } }];
 
 const secret = 'test-content-signing-secret';
 const now = Date.UTC(2026, 10, 29, 12, 30);
@@ -140,10 +140,10 @@ describe('interactive content route', () => {
 	test('a component withdrawn since answers 410, on a link handed out before', async () => {
 		const { t, promotionId, artifactId } = await seed();
 		const url = await link({ promotionId, artifactId });
-		// countdown@0.9.0 is withdrawn in the fixture registry.
+		// sample@0.9.0 is withdrawn in the fixture registry.
 		await t.run((ctx) =>
 			ctx.db.patch(artifactId, {
-				manifest: [{ name: 'countdown', version: '0.9.0', props: { label: 'Ends' } }]
+				manifest: [{ name: 'sample', version: '0.9.0', props: { label: 'Ends' } }]
 			})
 		);
 		const response = await t.fetch(url);

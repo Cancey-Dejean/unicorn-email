@@ -43,7 +43,7 @@ async function openView(page: Page, interactiveLink: { url: string } | null) {
 					Response.json({
 						html: '<h1>Interactive</h1><unicorn-slot></unicorn-slot>',
 						css: '',
-						manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }]
+						manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } }]
 					})
 			);
 			return route.fulfill({

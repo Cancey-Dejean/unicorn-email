@@ -114,6 +114,36 @@ describe('validateProps', () => {
 		]);
 		expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
 	});
+
+	test('a datetime is ISO 8601 with its offset, kept as given', () => {
+		const ends: ObjectSchema = { type: 'object', fields: { endsAt: { type: 'datetime' } } };
+		for (const endsAt of [
+			'2026-12-01T23:59:00-05:00',
+			'2026-12-01T23:59-05:00',
+			'2026-12-02T04:59:00Z',
+			'2028-02-29T12:00:00+14:00'
+		]) {
+			expect(validateProps(ends, { endsAt }, richText)).toEqual({ ok: true, value: { endsAt } });
+		}
+		for (const endsAt of [
+			'2026-12-01T23:59:00',
+			'2026-12-01',
+			'2026-02-30T12:00:00Z',
+			'2026-12-01T24:00:00Z',
+			'2026-12-01T23:60:00Z',
+			'2026-12-01T23:59:00+15:00',
+			'2026-12-01 23:59:00Z',
+			'2019-12-31T23:59:59Z',
+			'2101-01-01T00:00:00Z',
+			'  2026-12-01T23:59:00Z',
+			1_796_000_000_000,
+			'next Friday'
+		]) {
+			expect(problems({ endsAt }, ends)).toEqual([
+				'props.endsAt must be a date and time with its offset, like 2026-12-01T23:59:00-05:00, from 2020 to 2100'
+			]);
+		}
+	});
 });
 
 describe('schemaProblems', () => {

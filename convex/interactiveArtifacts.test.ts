@@ -6,14 +6,14 @@ import schema from './schema';
 import { modules } from './test.setup';
 
 // Storing interactive artifacts (ADR-004, issue 76): the HTML keeps its slots, the manifest is
-// checked against the registry, and a revision's static artifact stays its fallback. The real
-// registry has no components yet, so this replaces it with a fixture.
+// checked against the registry, and a revision's static artifact stays its fallback. It uses a
+// fixture registry, so the tests don't change as real components are added or withdrawn.
 
 vi.mock('../lib/interactive/registry', async () => ({
 	registry: (await import('../lib/interactive/registry.fixture')).fixtureRegistry
 }));
 
-const countdown = { name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } };
+const sample = { name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } };
 const slotted = '<h1>Sale</h1><unicorn-slot></unicorn-slot>';
 
 async function seed() {
@@ -59,13 +59,13 @@ describe('storeInteractiveArtifact', () => {
 				publisherId,
 				html: '<h1 onclick="x()">Sale</h1><unicorn-slot data-x="1">old</unicorn-slot>',
 				css: 'h1{margin:0}',
-				manifest: [{ ...countdown, props: { label: 'Ends', note: '<b onclick="x()">Soon</b>' } }]
+				manifest: [{ ...sample, props: { label: 'Ends', note: '<b onclick="x()">Soon</b>' } }]
 			});
 			const artifact = await ctx.db.get(id);
 			expect(artifact).toMatchObject({
 				html: slotted,
 				css: 'h1{margin:0}',
-				manifest: [{ ...countdown, props: { label: 'Ends', note: '<b>Soon</b>' } }]
+				manifest: [{ ...sample, props: { label: 'Ends', note: '<b>Soon</b>' } }]
 			});
 			expect(artifact?.byteSize).toBe(
 				slotted.length + 'h1{margin:0}'.length + JSON.stringify(artifact?.manifest).length
@@ -76,13 +76,13 @@ describe('storeInteractiveArtifact', () => {
 	test('identical content is stored once per publisher, and never shared with a static one', async () => {
 		const { t, publisherId, otherPublisherId } = await seed();
 		await t.run(async (ctx) => {
-			const content = { html: slotted, css: '', manifest: [countdown] };
+			const content = { html: slotted, css: '', manifest: [sample] };
 			const first = await storeInteractiveArtifact(ctx, { publisherId, ...content });
 			expect(await storeInteractiveArtifact(ctx, { publisherId, ...content })).toBe(first);
 			expect(
 				await storeInteractiveArtifact(ctx, { publisherId: otherPublisherId, ...content })
 			).not.toBe(first);
-			const otherManifest = [{ ...countdown, props: { label: 'Other' } }];
+			const otherManifest = [{ ...sample, props: { label: 'Other' } }];
 			expect(
 				await storeInteractiveArtifact(ctx, { publisherId, ...content, manifest: otherManifest })
 			).not.toBe(first);
@@ -96,17 +96,17 @@ describe('storeInteractiveArtifact', () => {
 	test.each([
 		[[], 'An interactive promotion needs at least one component'],
 		[
-			[countdown, countdown],
+			[sample, sample],
 			'The HTML has 1 <unicorn-slot> element, but the manifest lists 2 components'
 		],
-		[[{ ...countdown, name: 'carousel' }], 'Component 1 (carousel@1.0.0) isn’t in the registry'],
+		[[{ ...sample, name: 'carousel' }], 'Component 1 (carousel@1.0.0) isn’t in the registry'],
 		[
-			[{ name: 'countdown', version: '0.9.0', props: {} }],
-			'Component 1 (countdown@0.9.0) was withdrawn: loops on a past date'
+			[{ name: 'sample', version: '0.9.0', props: {} }],
+			'Component 1 (sample@0.9.0) was withdrawn: loops on a past date'
 		],
 		[
-			[{ ...countdown, props: { label: 'x', script: 'alert(1)' } }],
-			'Component 1 (countdown): props.script isn’t a field'
+			[{ ...sample, props: { label: 'x', script: 'alert(1)' } }],
+			'Component 1 (sample): props.script isn’t a field'
 		]
 	])('refuses manifest %o and stores nothing', async (manifest, problem) => {
 		const { t, publisherId } = await seed();
@@ -129,7 +129,7 @@ describe('publishRevision with an interactive artifact', () => {
 				publisherId,
 				html: slotted,
 				css: '',
-				manifest: [countdown]
+				manifest: [sample]
 			});
 			const revisionId = await publishRevision(ctx, {
 				promotionId,
@@ -169,7 +169,7 @@ describe('publishRevision with an interactive artifact', () => {
 				publisherId,
 				html: slotted,
 				css: '',
-				manifest: [countdown]
+				manifest: [sample]
 			});
 			const revision = { promotionId, title: 'Sale', preheader: '', publishedBy: designer };
 			expect(await errorOf(publishRevision(ctx, { ...revision, artifactId: interactive }))).toEqual(
@@ -196,7 +196,7 @@ describe('publishRevision with an interactive artifact', () => {
 				publisherId: otherPublisherId,
 				html: slotted,
 				css: '',
-				manifest: [countdown]
+				manifest: [sample]
 			});
 			expect(
 				await errorOf(

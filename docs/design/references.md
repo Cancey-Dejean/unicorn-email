@@ -762,4 +762,4 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Motion:** each new number slides in; with reduced motion it changes in place.
   - **Ended:** the designer's ended text replaces the tiles, the rest of the promotion stays, and the component reports one `ended` event.
   - **Props:** `endsAt` (date and time with its time zone, the new `datetime` prop type), `label` (text, 40), `endedText` (text, 120), `units` (enum).
-  - **Styling:** custom properties `--countdown-tile-bg`, `--countdown-tile-fg`, `--countdown-accent`, `--countdown-radius`, `--countdown-font`, and parts `unit`, `value`, `label`, `ended`.
+  - **Styling:** custom properties `--countdown-tile-bg`, `--countdown-tile-fg`, `--countdown-accent`, `--countdown-radius`, `--countdown-font`, and parts `unit`, `value`, `label`, `ended`. Built with a `heading` part for the label above the tiles, `final` added to `value` in the last hour, and an optional `unitLabels` prop for promotions not in English.

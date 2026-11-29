@@ -53,11 +53,24 @@ const dangerousInSlots = (frame: Frame) =>
 	frame.evaluate(() => {
 		const found: string[] = [];
 		const risky = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'BASE', 'META', 'FORM', 'LINK']);
+		// Where a javascript: URL would run. Elsewhere, such as an aria-label repeating a text
+		// prop, it is only text.
+		const urls = new Set([
+			'href',
+			'src',
+			'srcset',
+			'action',
+			'formaction',
+			'data',
+			'poster',
+			'xlink:href'
+		]);
 		for (const slot of document.querySelectorAll('unicorn-slot')) {
 			for (const element of slot.shadowRoot?.querySelectorAll('*') ?? []) {
 				if (risky.has(element.tagName)) found.push(element.tagName);
 				for (const { name, value } of element.attributes) {
-					if (/^on/i.test(name) || /^\s*javascript:/i.test(value)) found.push(`${name}=${value}`);
+					if (/^on/i.test(name) || (urls.has(name.toLowerCase()) && /^\s*javascript:/i.test(value)))
+						found.push(`${name}=${value}`);
 				}
 			}
 		}
@@ -124,6 +137,8 @@ function attackProps(schema: PropSchema, text: string, rich: string): unknown {
 			return true;
 		case 'enum':
 			return schema.values[0];
+		case 'datetime':
+			return '2030-01-01T00:00:00Z';
 		case 'link':
 			return `https://example.com/${encodeURIComponent(text)}`;
 		case 'image':
@@ -181,7 +196,7 @@ test.describe('T1: script in the designer’s markup', () => {
 		const html = `${slot}${markupPayloads.join('\n')}`;
 		const css =
 			'@import url(https://evil.test/a.css); body { background: url(javascript:pwned=1) }';
-		// The payloads can leave slots of their own, or swallow one: a countdown for each kept.
+		// The payloads can leave slots of their own, or swallow one: a sample for each kept.
 		const kept = sanitizePromotion({ html, css }, { slots: true });
 		const slots = kept.ok ? kept.slots : 0;
 		expect(slots).toBeGreaterThan(0);
@@ -189,7 +204,7 @@ test.describe('T1: script in the designer’s markup', () => {
 			html,
 			css,
 			manifest: Array.from({ length: slots }, () => ({
-				name: 'countdown',
+				name: 'sample',
 				version: '1.0.0',
 				props: { label: 'Sale ends' }
 			}))
@@ -240,7 +255,7 @@ test.describe('T2: script gadgets in props', () => {
 			stored({
 				html: textAttacks.map(() => slot).join(''),
 				manifest: textAttacks.map((label) => ({
-					name: 'countdown',
+					name: 'sample',
 					version: '1.0.0',
 					props: { label }
 				}))
@@ -278,7 +293,7 @@ test.describe('T3: DOM clobbering', () => {
 		'navigate',
 		'label',
 		'note',
-		'countdown',
+		'sample',
 		'head',
 		'body',
 		'querySelectorAll',
@@ -296,7 +311,7 @@ test.describe('T3: DOM clobbering', () => {
 		)
 		.join('');
 
-	async function expectWorkingCountdown(page: Page, frame: Frame) {
+	async function expectWorkingSample(page: Page, frame: Frame) {
 		expect(await runtimeState(frame)).toBe('mounted');
 		await expect(frame.locator('unicorn-slot .label')).toHaveText('Sale ends');
 		await frame.locator('unicorn-slot button', { hasText: 'Open' }).click();
@@ -308,10 +323,10 @@ test.describe('T3: DOM clobbering', () => {
 			page,
 			stored({
 				html: `${clobbering}${slot}`,
-				manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }]
+				manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } }]
 			})
 		);
-		await expectWorkingCountdown(page, frame);
+		await expectWorkingSample(page, frame);
 	});
 
 	test('even with `name` kept, which the sanitizer removes, nothing runs or mounts wrongly', async ({
@@ -323,7 +338,7 @@ test.describe('T3: DOM clobbering', () => {
 		const { frame, unexpected } = await open(page, {
 			html: `${clobbering}${slot}`,
 			css: '',
-			manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }]
+			manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } }]
 		});
 		// `document`'s own properties are clobbered here, so this reads through its prototype.
 		const outcome = await frame.evaluate(() => {
@@ -345,7 +360,7 @@ test.describe('T6: a component forging bridge messages', () => {
 			page,
 			stored({
 				html: slot,
-				manifest: [{ name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } }]
+				manifest: [{ name: 'sample', version: '1.0.0', props: { label: 'Sale ends' } }]
 			})
 		);
 		// From inside the component's root, as its code would: an unlisted event, one with data, and

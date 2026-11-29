@@ -2,8 +2,7 @@
 // interactive promotion may use is an entry here, one per version, written and reviewed by us.
 // Designers choose entries and give them props; they never write code.
 //
-// It is empty until the first components (issue 76); each needs its code in
-// `runtime/components.ts` too. The build (`scripts/build-interactive.ts`)
+// Each entry needs its code in `runtime/components.ts` too. The build (`scripts/build-interactive.ts`)
 // compiles the runtime with what is listed here, and CI checks every library against the lockfile.
 //
 // This file holds only data, no component code, because Convex imports it too: `storeArtifact`
@@ -51,4 +50,46 @@ export type RegistryEntry = {
 	withdrawn?: { on: string; reason: string };
 };
 
-export const registry: readonly RegistryEntry[] = [];
+export const registry: readonly RegistryEntry[] = [
+	{
+		// Design 26, option 1 (docs/design/references.md). Code: runtime/countdown.ts.
+		name: 'countdown',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** When it ends, with its offset from UTC. */
+				endsAt: { type: 'datetime' },
+				/** Above the tiles, e.g. "Sale ends in". */
+				label: { type: 'text', maxLength: 40, minLength: 1 },
+				/** Replaces the tiles once it ends. */
+				endedText: { type: 'text', maxLength: 120, minLength: 1 },
+				/** The smallest unit shown: seconds (the default) or minutes, for a calmer clock. */
+				units: { type: 'enum', values: ['seconds', 'minutes'] },
+				/** The labels under the tiles, for a promotion not in English. */
+				unitLabels: {
+					type: 'object',
+					fields: {
+						days: { type: 'text', maxLength: 16, minLength: 1 },
+						hours: { type: 'text', maxLength: 16, minLength: 1 },
+						minutes: { type: 'text', maxLength: 16, minLength: 1 },
+						seconds: { type: 'text', maxLength: 16, minLength: 1 }
+					}
+				}
+			},
+			optional: ['units', 'unitLabels']
+		},
+		engagement: ['ended'],
+		fallback:
+			'Nothing: the slot stays empty. Put the end date in the static version, e.g. "Ends Sunday 30 November at midnight".',
+		motion:
+			'Each new number slides in; with reduced motion it changes in place. Nothing else moves.',
+		libraries: [],
+		// TODO(owner): replace with who reviewed this code, when, and the pull request, before merge.
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-11-29',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/76'
+		}
+	}
+];
