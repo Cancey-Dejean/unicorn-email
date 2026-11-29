@@ -2474,7 +2474,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The third interactive component: questions or headings that open to show their answers, each answer rich text, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 280,
 		options: [
 			{
@@ -2509,6 +2509,7 @@ export const groups: DesignGroup[] = [
 			{
 				slug: 'option-2',
 				title: 'Separate cards',
+				chosen: true,
 				summary:
 					'Each question in its own rounded card with space between; the open card takes a soft tint. A small chevron at the end of each question, and several can be open at once. The easiest to tap on a phone.',
 				mobbin: [

@@ -792,3 +792,34 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Where the reader is:** the card nearest the start of the row is the current one, and at the end of the row the last card is. Moving past the first card reports one `browsed` event; opening a card's link reports one `opened` event and asks the app, through the bridge, to open it in a new tab.
   - **Props:** `label` (text, 60, shown above the row and naming the carousel), `slides` (list, 2 to 10: `image`, `alt` (text, 160), `title` (text, 60), optional `caption` (text, 120), `link` (https) and `linkText` (text, 30)), `aspect` (enum: landscape, square, portrait) and `perView` (enum: one and a bit, or two and a bit on a wide pane).
   - **Styling:** custom properties `--carousel-card-bg`, `--carousel-control-bg`, `--carousel-control-fg`, `--carousel-radius`, `--carousel-gap`, `--carousel-font`, and parts `heading`, `slide`, `image`, `title`, `caption`, `link`, `previous`, `next`.
+
+### 28 — Accordion component
+
+- **Date:** 2026-11-29
+- **Issue:** #280, the third interactive component. All three options share four questions from a sample Alder & Oak promotion, each answer rich text with bold, a list or a link, and a "For designers" panel beside it listing the props, events, custom properties, `::part()` names and a sample of the designer's CSS (`designs/28-accordion/parts/`). Controls at the bottom right switch between Reading, Narrow pane (360 pixels), Reduced motion and Styled by the designer, and a line under the promotion shows the events it would report. Every option is native `<details>` and `<summary>`, so each question is a button the reader reaches with Tab and screen readers hear whether it is open.
+- **Options:**
+  1. [`designs/28-accordion/option-1.tsx`](../../designs/28-accordion/option-1.tsx) — Divided rows: full-width rows divided by hairlines, a bold question with a chevron at its end that turns when the answer opens; several answers open at once.
+     - Mobbin: [Tripadvisor — achievements FAQ](https://mobbin.com/screens/35ea2f51-0bb3-4f1c-b970-e822f849a644) — bold questions in full-width rows with hairlines, the answer in plain text under its row
+     - Mobbin: [Beli — FAQ](https://mobbin.com/screens/4075adf2-b705-466b-9944-4011513ba009) — a chevron at the end of each question that turns to point up when it is open
+     - Mobbin: [IKEA — rewards FAQ](https://mobbin.com/screens/e52d2f35-255b-4bd5-ac13-64aa0c45a2bb) — long questions wrapping onto two lines, with the chevron staying at the end
+     - Mobbin: [Chime — SpotMe FAQ](https://mobbin.com/screens/429caf0e-1a6b-4069-8b16-db0073f4cdfa) — several answers open at once, each under its own question
+  2. [`designs/28-accordion/option-2.tsx`](../../designs/28-accordion/option-2.tsx) — Separate cards: each question in its own rounded card with space between; the open card takes a soft tint; several answers open at once.
+     - Mobbin: [Alan — referral FAQ](https://mobbin.com/screens/f35c6e5e-a199-45d1-a92d-2cd05ca89401) — separate rounded cards for each question, the open one tinted with its answer inside
+     - Mobbin: [Deel — FAQs](https://mobbin.com/screens/f0de1a05-e4e8-4ff5-a044-ef66f071a9e5) — cards with a light border and generous padding, the chevron at the end of the question
+     - Mobbin: [Zip — FAQs](https://mobbin.com/screens/0e8de6d6-0250-4da3-9b76-62aa138b4caf) — a tinted ground for the open answer, with the answer's text in the card under its question
+     - Mobbin: [Flo — common questions](https://mobbin.com/screens/d85ff12c-19f5-4638-b197-f0df8e53c506) — a short heading over the cards naming what the questions are about
+  3. [`designs/28-accordion/option-3.tsx`](../../designs/28-accordion/option-3.tsx) — Product details: short headings in small capitals between firm rules, a plus that becomes a minus; one answer open at a time.
+     - Mobbin: [H&M — product page](https://mobbin.com/screens/ad8f75af-fe81-4910-8cd9-594012290f75) — short headings in capitals with a plus at the end, between thin rules
+     - Mobbin: [On — product page](https://mobbin.com/screens/27cc38cc-9f07-4288-80fc-67c304bfe9d5) — darker rules above and below the whole list, setting it apart from the page
+     - Mobbin: [UNIQLO — product page](https://mobbin.com/screens/e6229478-45e6-48cb-8c75-3917b2a11af5) — delivery and returns as sections of their own, closed until the reader asks
+     - Mobbin: [Vestiaire Collective — listing](https://mobbin.com/screens/92d3ecc0-c19a-4360-969e-0cd8e3adb692) — one section open with its text under the heading, the others closed below it
+- **Pick:** Option 2. Built as: [`designs/28-accordion/option-2.tsx`](../../designs/28-accordion/option-2.tsx)
+- **Reason:** Owner's choice on 2026-11-29.
+- **What this settles:**
+  - **Separate cards**, one for each question, with space between and the whole question as the target. The open card takes a soft tint and its chevron turns.
+  - **Several answers open at once** by default; `allowMultiple` set to false keeps one open at a time. `openFirst` starts the first answer open.
+  - **Motion:** the chevron turns and the tint fades in; with reduced motion both change at once. The answer always appears in place, with nothing sliding.
+  - **Answers** are rich text, sanitized when the promotion is stored. A link in an answer behaves like any link in the promotion's HTML.
+  - **Reports:** one `expanded` event, the first time the reader opens an answer. Which answer is never sent.
+  - **Props:** `label` (text, 60, optional: a heading above the cards and the name of the region), `items` (list, 2 to 12: `title` (text, 100) and `body` (rich text, 2,000)), `openFirst` (boolean), `allowMultiple` (boolean).
+  - **Styling:** custom properties `--accordion-card-bg`, `--accordion-open-bg`, `--accordion-border`, `--accordion-radius`, `--accordion-gap`, `--accordion-font`, and parts `heading`, `item`, `summary`, `marker`, `body`.
