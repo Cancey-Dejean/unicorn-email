@@ -100,7 +100,7 @@ test.describe('mounting', () => {
 					(s) => s.shadowRoot?.childNodes.length
 				)
 			)
-		).toEqual([0, 3]);
+		).toEqual([0, 4]);
 	});
 
 	test('a component can report only the events its entry lists', async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe('mounting', () => {
 			{ html: slot, manifest: [countdown('Tap')] },
 			{ runtime: await fixtureRuntime() }
 		);
-		await frame.locator('button').click();
+		await frame.locator('button', { hasText: 'Open' }).click();
 		expect(await frame.evaluate(() => document.documentElement.dataset.engagement)).toBe('opened;');
 	});
 });

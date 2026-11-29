@@ -4,6 +4,7 @@
 // are. Nothing else in the designer's markup reaches a component.
 import { validateManifest } from '../../../convex/lib/interactive/manifest';
 import type { RegistryEntry } from '../registry';
+import type { Environment, FrameHost } from './host';
 
 /** What a component may do besides draw inside its own root. */
 export type ComponentContext = {
@@ -12,8 +13,12 @@ export type ComponentContext = {
 	 * component can only ever report what it was reviewed to report (threat model T7).
 	 */
 	report: (event: string) => void;
-	/** Whether the reader asked for reduced motion. */
-	reducedMotion: boolean;
+	/** Asks the app to open an absolute `https:` URL in a new tab. Anything else is dropped. */
+	navigate: (url: string) => void;
+	/** The reader's theme, reduced-motion preference and the frame's width, as now. */
+	environment: () => Environment;
+	/** Calls `listener` whenever the environment changes. */
+	onEnvironment: (listener: (environment: Environment) => void) => void;
 };
 
 /**
@@ -53,14 +58,13 @@ export function mountAll({
 	document,
 	registry,
 	components,
-	onEngagement,
-	reducedMotion
+	host
 }: {
 	document: Document;
 	registry: readonly RegistryEntry[];
 	components: ComponentTable;
-	onEngagement: (event: string) => void;
-	reducedMotion: boolean;
+	/** The frame's side of the bridge, or a stand-in in tests. */
+	host: FrameHost;
 }): MountResult {
 	const refuse = (reason: string): MountResult => ({ state: 'refused', reason });
 	const blocks = document.querySelectorAll('script[type="application/json"]');
@@ -104,9 +108,11 @@ export function mountAll({
 		try {
 			component!.mount(root, deepFreeze(item.props), {
 				report: (event) => {
-					if (typeof event === 'string' && events.has(event)) onEngagement(event);
+					if (typeof event === 'string' && events.has(event)) host.engagement(event);
 				},
-				reducedMotion
+				navigate: (url) => host.navigate(url),
+				environment: () => host.environment(),
+				onEnvironment: (listener) => host.onEnvironment(listener)
 			});
 		} catch {
 			root.replaceChildren();

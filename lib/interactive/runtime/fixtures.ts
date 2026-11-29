@@ -6,7 +6,7 @@ type CountdownProps = { label: string; note?: string };
 
 export const fixtureComponents: ComponentTable = {
 	'countdown@1.0.0': {
-		mount(root, props, { report, reducedMotion }) {
+		mount(root, props, { report, navigate, environment, onEnvironment }) {
 			const { label, note } = props as CountdownProps;
 			const style = document.createElement('style');
 			style.textContent = 'p { color: rgb(0, 128, 0); }';
@@ -19,14 +19,24 @@ export const fixtureComponents: ComponentTable = {
 				report('opened');
 				report('not-listed');
 			});
-			root.append(style, heading, button);
+			const link = document.createElement('button');
+			link.className = 'visit';
+			link.textContent = 'Visit';
+			link.addEventListener('click', () => navigate('https://alder-oak.example/sale'));
+			root.append(style, heading, button, link);
 			if (note !== undefined) {
 				const rich = document.createElement('div');
 				rich.className = 'note';
 				rich.innerHTML = note;
 				root.append(rich);
 			}
-			root.host.setAttribute('data-motion', reducedMotion ? 'reduced' : 'full');
+			const show = ({ theme, reducedMotion }: { theme: string; reducedMotion: boolean }) =>
+				root.host.setAttribute(
+					'data-environment',
+					`${theme} ${reducedMotion ? 'reduced' : 'full'}`
+				);
+			show(environment());
+			onEnvironment(show);
 		}
 	},
 	'countdown@0.9.0': { mount() {} },

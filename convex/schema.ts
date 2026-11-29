@@ -337,6 +337,29 @@ export default defineSchema({
 	 * reads every delivery. Counts people, not deliveries: each delivery counts once per total.
 	 * Delivered comes from its campaigns.
 	 */
+	/**
+	 * That a delivery reported an engagement event (ADR-004, issue 76), at most once per delivery
+	 * and event name, so a component looping on an event counts once. Read only to keep that
+	 * idempotent; publishers see `engagementCounts`, never these.
+	 */
+	promotionEngagements: defineTable({
+		deliveryId: v.id('inboxDeliveries'),
+		promotionId: v.id('promotions'),
+		/** A registry event name, e.g. `slide-viewed`. */
+		event: v.string()
+	}).index('by_delivery_event', ['deliveryId', 'event']),
+
+	/**
+	 * How many deliveries of a promotion reported each engagement event. Shown to publishers only
+	 * at or above `minimumCohort` (threat model T7).
+	 */
+	engagementCounts: defineTable({
+		promotionId: v.id('promotions'),
+		publisherId: v.id('publishers'),
+		event: v.string(),
+		count: v.number()
+	}).index('by_promotion_event', ['promotionId', 'event']),
+
 	promotionStats: defineTable({
 		promotionId: v.id('promotions'),
 		publisherId: v.id('publishers'),

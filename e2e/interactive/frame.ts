@@ -48,7 +48,16 @@ export type Content = { html: string; css?: string; manifest: unknown };
 export async function openPromotion(
 	page: Page,
 	content: Content,
-	{ runtime, scriptHash }: { runtime: string; scriptHash?: string }
+	{
+		runtime,
+		scriptHash,
+		parent = ''
+	}: {
+		runtime: string;
+		scriptHash?: string;
+		/** More of the parent page, after the frame: the app's side of the bridge, other frames. */
+		parent?: string;
+	}
 ): Promise<{ frame: Frame; unexpected: string[] }> {
 	const config: FramesConfig = {
 		convexSite,
@@ -62,7 +71,14 @@ export async function openPromotion(
 		if (url.origin === appOrigin && url.pathname === '/') {
 			return route.fulfill({
 				contentType: 'text/html',
-				body: `<!doctype html><html><body><iframe title="promotion" sandbox="${interactiveFrameSandbox}" referrerpolicy="no-referrer" style="width:600px;height:400px" src="${framesOrigin}/p/${artifactId}?p=${promotionId}&e=${Date.now() + 3_600_000}&s=${'a'.repeat(64)}"></iframe></body></html>`
+				body: `<!doctype html><html><body><iframe name="promotion" title="promotion" sandbox="${interactiveFrameSandbox}" referrerpolicy="no-referrer" style="width:600px;height:400px" src="${framesOrigin}/p/${artifactId}?p=${promotionId}&e=${Date.now() + 3_600_000}&s=${'a'.repeat(64)}"></iframe>${parent}</body></html>`
+			});
+		}
+		// Somewhere a frame may be navigated to: a page that runs script and posts to its parent.
+		if (url.origin === 'https://elsewhere.test') {
+			return route.fulfill({
+				contentType: 'text/html',
+				body: `<script>parent.postMessage({ type: 'height', height: 4321, unicorn: 1 }, '*'); addEventListener('load', () => setTimeout(() => parent.postMessage({ type: 'height', height: 5555, unicorn: 1 }, '*'), 100))</script>`
 			});
 		}
 		if (url.origin === framesOrigin) {
@@ -79,7 +95,7 @@ export async function openPromotion(
 		return route.abort();
 	});
 	await page.goto(`${appOrigin}/`);
-	const frame = page.frame({ url: (url) => url.origin === framesOrigin });
+	const frame = page.frame({ name: 'promotion' });
 	expect(frame).not.toBeNull();
 	await frame!.waitForLoadState('load');
 	return { frame: frame!, unexpected };
@@ -94,4 +110,25 @@ export function runtimeState(frame: Frame) {
 export async function runtimeResult(frame: Frame) {
 	const text = await frame.evaluate(() => document.documentElement.dataset.unicornResult);
 	return text === undefined ? undefined : (JSON.parse(text) as Record<string, unknown>);
+}
+
+let appHost: Promise<string> | undefined;
+/**
+ * The app's side of the bridge (`lib/interactive/app-host.ts`) built for the parent page. It
+ * connects to the promotion's frame and records what it accepts in `window.bridge`.
+ */
+export async function appHostScript() {
+	appHost ??= bundleRuntime('e2e/interactive/app-host-entry.ts');
+	return `<script>${await appHost}</script>`;
+}
+
+export type BridgeLog = {
+	heights: number[];
+	navigations: string[];
+	engagements: string[];
+	left: boolean;
+};
+
+export function bridgeLog(page: Page): Promise<BridgeLog> {
+	return page.evaluate(() => (window as unknown as { bridge: BridgeLog }).bridge);
 }
