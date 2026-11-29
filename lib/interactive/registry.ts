@@ -85,11 +85,10 @@ export const registry: readonly RegistryEntry[] = [
 		motion:
 			'Each new number slides in; with reduced motion it changes in place. Nothing else moves.',
 		libraries: [],
-		// TODO(owner): replace with who reviewed this code, when, and the pull request, before merge.
 		review: {
-			by: 'PENDING: owner review',
+			by: 'Cancey Dejean',
 			on: '2026-11-29',
-			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/76'
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/278'
 		}
 	}
 ];
