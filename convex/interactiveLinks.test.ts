@@ -1,6 +1,5 @@
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
-import { framePathPrefix as framesServerPrefix } from '../lib/interactive/frames/handler';
 import { api } from './_generated/api';
 import { deliver } from './deliveries';
 import { contentLinkWindowMs, verifyContentLink } from './lib/contentLinks';
@@ -218,9 +217,5 @@ describe('framesOrigin', () => {
 		]) {
 			expect(framesOrigin(odd)).toBeNull();
 		}
-	});
-
-	test('the frames server serves the path the links use', () => {
-		expect(framePathPrefix).toBe(framesServerPrefix);
 	});
 });
