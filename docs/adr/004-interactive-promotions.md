@@ -103,6 +103,14 @@ A sandboxed frame without `allow-same-origin` reports its origin as `"null"`, so
 
 Engagement is stored and reported like promotion reports: per-delivery idempotent counts, shown to publishers only as aggregates at or above `minimumCohort`.
 
+How it is built (issue 76):
+
+- **One schema** (`lib/interactive/bridge.ts`), used by the runtime and the app. A message is a plain object with exactly its type's fields plus `unicorn: 1`: `{ type: 'height', height }`, `{ type: 'navigate', url }`, `{ type: 'engagement', event }`, and from the app `{ type: 'environment', theme, reducedMotion, width }`. The frame checks what it sends against the same schema, so it never sends what the app would drop.
+- **The app's side** (`lib/interactive/app-host.ts`, used by `InteractivePromotionFrame`) accepts at most 30 heights, 1 navigation and 10 engagement events a second. Heights are clamped to 80–10,000 pixels. A navigation is opened only while the reader's click is still active (`navigator.userActivation`), so a promotion can't open tabs by itself. Each event name is passed on once per frame.
+- **The target origin is `*`** both ways. The frame's origin is opaque, so `*` is the only target that reaches it, and the frame can't know which of the app's origins framed it. Nothing sent either way is particular to the reader; `frame-ancestors` keeps other sites from framing a promotion.
+- **The frame navigating itself.** A script in the frame can navigate the frame to another page, which keeps the same `contentWindow` and so would pass the source check. The app counts the frame's loads, and after the first it stops listening and removes the frame. A message the new page sends before its own `load` event can still arrive, but it is one of the same three bounded types a component could send anyway.
+- **Engagement on the server.** `inbox.engaged` takes a delivery and an event name. It counts the event only for the caller's own delivery of an interactive revision, only for an event one of that revision's components lists in the registry, once per delivery and event (`promotionEngagements`), and never for test sends. Publishers read the totals with `analytics.engagement`, where a count below `minimumCohort` is null and a send to fewer people shows nothing.
+
 ### Kill switches
 
 - The `interactivePromotions` row in `featureFlags`, off by default. Off means every interactive promotion renders its static fallback in the static frame, for every open reader, without a deploy.

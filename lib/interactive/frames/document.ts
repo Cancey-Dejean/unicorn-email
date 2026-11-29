@@ -4,12 +4,8 @@ import { assetPath } from '@/convex/lib/assets';
 import { frameAncestorsDirective } from '@/convex/lib/contentOrigin';
 import type { PromotionSource } from '@/convex/lib/promotionDocument';
 
-/**
- * The sandbox for interactive frames: scripts, and links that open in a new tab. Never
- * `allow-same-origin`, which with `allow-scripts` would be no sandbox at all. A test fails if it
- * changes; changing it is a change to ADR-004.
- */
-export const interactiveFrameSandbox = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
+export { interactiveFrameSandbox } from '../sandbox';
+import { interactiveFrameSandbox } from '../sandbox';
 
 /**
  * The CSP for an interactive document. `scriptHash` is the runtime bundle's CSP source

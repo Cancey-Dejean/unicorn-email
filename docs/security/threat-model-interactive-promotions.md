@@ -129,6 +129,8 @@ A hostile site, another frame, or the promotion itself sends messages the app tr
   - `navigate`: an absolute `https:` URL. The app only ever opens it in a new tab, never navigates itself.
   - `engagement`: an event name from the component's own fixed list. No free text, no identifiers, no values.
 - The parent never sends the frame anything sensitive. What it sends (theme, reduced-motion preference, width) is the same for every reader.
+- A frame that navigates itself to another page keeps the same `contentWindow`. The app removes the frame on its second load and accepts nothing more from it. Found while building the bridge (issue 76). A message the new page posts before its own load event can still arrive, but it is one of the three bounded types.
+- `navigate` is acted on only while the reader's click is still active, and at most once a second.
 - **Test:** messages from the wrong source, the wrong origin, with extra fields, with oversized or malformed values, and at a flood rate.
 
 ### T7. Engagement data that identifies a reader (information disclosure)
@@ -176,6 +178,7 @@ A library in the registry, or a tool in the build, is published in a malicious v
 
 - **Browser bugs.** A sandbox or site isolation bug in the browser could still expose something. The separate origin limits what that would reach; it doesn't remove the risk.
 - **Our own components.** Every component is code we're responsible for. Review, tests, bounded props and the per-component kill switch reduce this; a penetration test (#77) is a release gate.
+- **A frame navigating itself.** CSP has no directive that stops a page navigating its own frame (`navigate-to` was dropped from the standard). A component with a bug, or a compromised library, could navigate the frame to another site once, telling it the reader's IP address and when they opened the promotion. The app removes the frame as soon as it loads a second document (T6), so this happens at most once per view. Review and pinned libraries (T9) are what keep it from happening at all.
 - **Social engineering.** A promotion can still say misleading things. Moderation handles that, as it does for static promotions.
 
 ## Review checklist

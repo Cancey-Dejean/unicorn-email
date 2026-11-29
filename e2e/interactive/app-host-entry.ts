@@ -1,0 +1,22 @@
+// The parent page's script in the bridge tests: the app's real `connectAppHost`, connected to the
+// promotion's frame, recording what it accepts in `window.bridge` instead of acting on it.
+import { connectAppHost } from '../../lib/interactive/app-host';
+
+const log = {
+	heights: [] as number[],
+	navigations: [] as string[],
+	engagements: [] as string[],
+	left: false
+};
+const iframe = document.querySelector<HTMLIFrameElement>('iframe[name="promotion"]')!;
+const host = connectAppHost({
+	window,
+	iframe,
+	onHeight: (height) => log.heights.push(height),
+	onNavigate: (url) => log.navigations.push(url),
+	onEngagement: (event) => log.engagements.push(event),
+	onLeft: () => {
+		log.left = true;
+	}
+});
+Object.assign(window, { bridge: log, bridgeHost: host });

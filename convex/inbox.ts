@@ -15,6 +15,7 @@ import { ownLabel } from './labels';
 import { inFolder as belongsIn } from './lib/organize';
 import { inboxFolder } from './schema';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
+import { registry } from '../lib/interactive/registry';
 
 // The subscriber inbox (issue 37). Every function works only on the caller's own deliveries:
 // a delivery ID belonging to someone else behaves exactly like one that doesn't exist. What a
@@ -447,6 +448,63 @@ export const contentLink = query({
 			artifactId: revision.artifactId,
 			expires
 		});
+	}
+});
+
+/**
+ * An interactive promotion the caller is reading reported an engagement event over the bridge
+ * (ADR-004, issue 76). Counted once per delivery and event name, and only for an event one of the
+ * revision's components may report, so the frame can't count anything its components weren't
+ * reviewed to report. Test sends aren't counted. Anything that doesn't qualify is dropped
+ * quietly, as the bridge drops a message it doesn't accept.
+ */
+export const engaged = mutation({
+	args: { deliveryId: v.string(), event: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { deliveryId, event }) => {
+		const user = await requireUser(ctx);
+		const delivery = await ownDelivery(ctx, user._id, deliveryId);
+		if (delivery === null || delivery.test || delivery.campaignId === undefined) return null;
+		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;
+		const revision = await ctx.db.get(delivery.revisionId);
+		const artifact = revision?.interactiveArtifactId
+			? await ctx.db.get(revision.interactiveArtifactId)
+			: null;
+		const allowed = (artifact?.manifest ?? []).some((component) =>
+			registry.some(
+				(entry) =>
+					entry.name === component.name &&
+					entry.version === component.version &&
+					!entry.withdrawn &&
+					entry.engagement.includes(event)
+			)
+		);
+		if (!allowed) return null;
+		const already = await ctx.db
+			.query('promotionEngagements')
+			.withIndex('by_delivery_event', (q) => q.eq('deliveryId', delivery._id).eq('event', event))
+			.first();
+		if (already) return null;
+		await ctx.db.insert('promotionEngagements', {
+			deliveryId: delivery._id,
+			promotionId: delivery.promotionId,
+			event
+		});
+		const count = await ctx.db
+			.query('engagementCounts')
+			.withIndex('by_promotion_event', (q) =>
+				q.eq('promotionId', delivery.promotionId).eq('event', event)
+			)
+			.unique();
+		if (count) await ctx.db.patch(count._id, { count: count.count + 1 });
+		else
+			await ctx.db.insert('engagementCounts', {
+				promotionId: delivery.promotionId,
+				publisherId: delivery.publisherId,
+				event,
+				count: 1
+			});
+		return null;
 	}
 });
 

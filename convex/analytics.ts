@@ -157,3 +157,26 @@ export const report = query({
 		};
 	}
 });
+
+/**
+ * A promotion's engagement (ADR-004, issue 76): for each event its interactive components
+ * reported, how many deliveries reported it. Members only. Like the report, a count from fewer
+ * than `minimumCohort` deliveries is null, and a send to fewer than that shows nothing.
+ */
+export const engagement = query({
+	args: { promotionId: v.string() },
+	returns: v.array(v.object({ event: v.string(), count: v.union(v.number(), v.null()) })),
+	handler: async (ctx, args) => {
+		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
+		const promotion = promotionId && (await ctx.db.get(promotionId));
+		if (!promotionId || !promotion) throw new ConvexError({ code: 'NOT_FOUND' });
+		await requirePublisherMember(ctx, promotion.publisherId);
+		const delivered = (await sendsOf(ctx, promotionId)).reduce((n, c) => n + c.delivered, 0);
+		if (delivered < minimumCohort) return [];
+		const counts = await ctx.db
+			.query('engagementCounts')
+			.withIndex('by_promotion_event', (q) => q.eq('promotionId', promotionId))
+			.collect();
+		return counts.map(({ event, count }) => ({ event, count: shownCount(count) }));
+	}
+});
