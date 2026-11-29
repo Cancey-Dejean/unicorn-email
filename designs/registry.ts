@@ -2277,12 +2277,13 @@ export const groups: DesignGroup[] = [
 		scope:
 			'The first interactive component: a countdown a designer places in a promotion, as readers see it while counting, in the last hour and once ended, with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 76,
 		options: [
 			{
 				slug: 'option-1',
 				title: 'Tiles for each unit',
+				chosen: true,
 				summary:
 					'Days, hours, minutes and seconds each in a tile with its label under it. Days drop off when none are left, the tiles take the accent color in the last hour, and numbers slide in unless motion is reduced. Ended text replaces the tiles.',
 				mobbin: [
