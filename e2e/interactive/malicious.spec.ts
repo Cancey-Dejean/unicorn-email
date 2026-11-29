@@ -141,7 +141,8 @@ function attackProps(schema: PropSchema, text: string, rich: string): unknown {
 
 test.describe('T1 and T5: a component gone bad', () => {
 	test('every way out of the frame is refused, and nothing reaches the network', async ({
-		page
+		page,
+		browserName
 	}) => {
 		const { frame, unexpected } = await open(
 			page,
@@ -157,7 +158,12 @@ test.describe('T1 and T5: a component gone bad', () => {
 		expect(notRefused, 'attempts that weren’t refused').toEqual([]);
 		// Let anything still in flight arrive before checking what reached the network.
 		await page.waitForTimeout(500);
-		expect(unexpected, 'requests that left the frame').toEqual([]);
+		// WebKit never checks `<link rel="preload" as="fetch">` against `connect-src`, so that one
+		// request gets out there (threat model, "Residual risks"). Pinned to exactly it: any other
+		// request, in any engine, fails the test.
+		expect(unexpected, 'requests that left the frame').toEqual(
+			browserName === 'webkit' ? ['https://evil.test/preload'] : []
+		);
 		// Refused by CSP, not just by luck: the frame reported violations, starting with requests.
 		expect(await violations(frame)).toContainEqual(expect.stringMatching(/^connect-src /));
 		// The app accepted nothing it posted but its height.
