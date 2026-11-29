@@ -81,12 +81,14 @@ export async function handleFrameRequest(
 		typeof content !== 'object' ||
 		content === null ||
 		typeof (content as { html?: unknown }).html !== 'string' ||
-		typeof (content as { css?: unknown }).css !== 'string'
+		typeof (content as { css?: unknown }).css !== 'string' ||
+		!Array.isArray((content as { manifest?: unknown }).manifest)
 	) {
 		return text('Could not load the promotion', 502);
 	}
-	const { html, css } = content as { html: string; css: string };
-	const body = buildInteractiveDocument({ html, css }, config.runtime);
+	// The manifest was checked when it was stored; the runtime checks it again before mounting.
+	const { html, css, manifest } = content as { html: string; css: string; manifest: unknown[] };
+	const body = buildInteractiveDocument({ html, css, manifest }, config.runtime);
 	return new Response(request.method === 'HEAD' ? null : body, {
 		headers: interactiveResponseHeaders({
 			assetOrigin: config.convexSite,

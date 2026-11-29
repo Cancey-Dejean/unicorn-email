@@ -9,7 +9,6 @@
 // the bundle contains code the registry rules forbid, or if a registry entry breaks its rules. Changing a component means running the
 // build locally and committing the new record with it, so the hash change is reviewed.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { build, type Rolldown } from 'vite';
 import {
 	bundleRecord,
 	forbiddenCode,
@@ -19,32 +18,13 @@ import {
 	type BundleRecord
 } from '../lib/interactive/build-checks';
 import { registry } from '../lib/interactive/registry';
+import { bundleRuntime, runtimeEntry } from './bundle-runtime';
 
 const check = process.argv.includes('--check');
 const recordPath = 'lib/interactive/bundle.json';
 
-async function bundle(): Promise<string> {
-	const result = await build({
-		configFile: false,
-		// The bundle may hold nothing from the environment, so no .env file is read.
-		envDir: false,
-		logLevel: 'warn',
-		build: {
-			write: false,
-			minify: true,
-			sourcemap: false,
-			target: 'es2022',
-			lib: { entry: 'lib/interactive/runtime/index.ts', formats: ['iife'], name: 'unicorn' }
-		}
-	});
-	const outputs = (Array.isArray(result) ? result : [result]) as Rolldown.RolldownOutput[];
-	const chunks = outputs.flatMap((output) => output.output).filter((file) => file.type === 'chunk');
-	if (chunks.length !== 1) throw new Error(`Expected one chunk, got ${chunks.length}`);
-	return chunks[0].code;
-}
-
 const problems: string[] = [];
-const code = await bundle();
+const code = await bundleRuntime(runtimeEntry);
 const built = bundleRecord(code);
 
 for (const name of forbiddenCode(code)) problems.push(`The bundle contains ${name}`);

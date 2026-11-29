@@ -1,7 +1,6 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
 import { describe, expect, test, vi } from 'vite-plus/test';
-import type { RegistryEntry } from '../lib/interactive/registry';
 import { publishRevision, storeArtifact, storeInteractiveArtifact } from './promotions';
 import schema from './schema';
 import { modules } from './test.setup';
@@ -10,39 +9,9 @@ import { modules } from './test.setup';
 // checked against the registry, and a revision's static artifact stays its fallback. The real
 // registry has no components yet, so this replaces it with a fixture.
 
-vi.mock('../lib/interactive/registry', () => {
-	const base = {
-		engagement: ['opened'],
-		fallback: '',
-		motion: '',
-		libraries: [],
-		review: { by: 'us', on: '2026-11-29', link: 'https://example.com' }
-	};
-	return {
-		registry: [
-			{
-				...base,
-				name: 'countdown',
-				version: '1.0.0',
-				props: {
-					type: 'object',
-					fields: {
-						label: { type: 'text', maxLength: 40 },
-						note: { type: 'richText', maxLength: 200 }
-					},
-					optional: ['note']
-				}
-			},
-			{
-				...base,
-				name: 'countdown',
-				version: '0.9.0',
-				props: { type: 'object', fields: {} },
-				withdrawn: { on: '2026-11-29', reason: 'loops on a past date' }
-			}
-		] satisfies RegistryEntry[]
-	};
-});
+vi.mock('../lib/interactive/registry', async () => ({
+	registry: (await import('../lib/interactive/registry.fixture')).fixtureRegistry
+}));
 
 const countdown = { name: 'countdown', version: '1.0.0', props: { label: 'Sale ends' } };
 const slotted = '<h1>Sale</h1><unicorn-slot></unicorn-slot>';

@@ -15,7 +15,8 @@
 		"build-storybook": "storybook build",
 		"postinstall": "next typegen",
 		"interactive:build": "bun scripts/build-interactive.ts",
-		"interactive:check": "bun scripts/build-interactive.ts --check"
+		"interactive:check": "bun scripts/build-interactive.ts --check",
+		"test:interactive": "playwright test --config playwright.interactive.config.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",

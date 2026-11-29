@@ -31,7 +31,14 @@ export const servableContent = internalQuery({
 	returns: v.union(
 		v.null(),
 		v.object({ removed: v.literal(true) }),
-		v.object({ html: v.string(), css: v.string() })
+		v.object({
+			html: v.string(),
+			css: v.string(),
+			/** Set for an interactive artifact only (ADR-004). */
+			manifest: v.optional(
+				v.array(v.object({ name: v.string(), version: v.string(), props: v.any() }))
+			)
+		})
 	),
 	handler: async (ctx, args) => {
 		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
@@ -40,7 +47,9 @@ export const servableContent = internalQuery({
 		const artifact = artifactId && (await ctx.db.get(artifactId));
 		if (!promotion || !artifact || artifact.publisherId !== promotion.publisherId) return null;
 		if (promotion.status === 'removed') return { removed: true as const };
-		return { html: artifact.html, css: artifact.css };
+		return artifact.manifest === undefined
+			? { html: artifact.html, css: artifact.css }
+			: { html: artifact.html, css: artifact.css, manifest: artifact.manifest };
 	}
 });
 

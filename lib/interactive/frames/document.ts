@@ -49,11 +49,27 @@ export function assertInlineable(runtime: string) {
 	}
 }
 
+/** The type of the element that carries the manifest to the runtime. It is data and never runs. */
+export const manifestType = 'application/json';
+
 /**
- * Wraps a promotion's sanitized content and the runtime in the complete document. This doesn't
- * sanitize: `html` and `css` must be a stored render artifact.
+ * The manifest as the text of a `<script type="application/json">`: JSON with every `<` escaped,
+ * so no string in it can end the element or open a comment.
  */
-export function buildInteractiveDocument({ html, css }: PromotionSource, runtime: string) {
+export function manifestText(manifest: unknown) {
+	return JSON.stringify(manifest).replace(/</g, '\\u003c');
+}
+
+/**
+ * Wraps an interactive artifact's sanitized content, its manifest and the runtime in the complete
+ * document. This doesn't sanitize or check: `html`, `css` and `manifest` must be a stored
+ * interactive artifact. The manifest goes first in `<head>`, where designer content never is, and
+ * the runtime reads it from there (ADR-004).
+ */
+export function buildInteractiveDocument(
+	{ html, css, manifest }: PromotionSource & { manifest: unknown },
+	runtime: string
+) {
 	assertInlineable(runtime);
 	return `<!doctype html>
 <html lang="en">
@@ -61,6 +77,7 @@ export function buildInteractiveDocument({ html, css }: PromotionSource, runtime
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_blank">
+<script type="${manifestType}">${manifestText(manifest)}</script>
 <style>${css.replace(/<\/style/gi, '<\\/style')}</style>
 </head>
 <body>${html}<script>${runtime}</script></body>

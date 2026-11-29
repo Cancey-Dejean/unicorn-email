@@ -121,7 +121,8 @@ http.route({
 });
 
 /**
- * Interactive promotions (ADR-004, issue 75): a promotion's sanitized content as JSON, at
+ * Interactive promotions (ADR-004, issues 75 and 76): an interactive artifact's sanitized content
+ * and checked manifest as JSON, at
  * `<site URL>/interactive/<artifact ID>?p=<promotion ID>&e=<expires>&s=<signature>`, for the
  * frames server on the third origin, which builds the document and serves it to the reader's
  * frame. The reader's link is passed through, so the frames server holds no secret: this checks
@@ -159,14 +160,15 @@ http.route({
 			promotionId: claims.promotionId,
 			artifactId: claims.artifactId
 		});
-		if (content === null || 'removed' in content) {
-			return new Response(content === null ? 'Not found' : 'This promotion was removed', {
-				status: content === null ? 404 : 410,
-				headers: noStore
-			});
+		// Only an interactive artifact is served here; a static one belongs on the content origin.
+		if (content === null || ('html' in content && content.manifest === undefined)) {
+			return new Response('Not found', { status: 404, headers: noStore });
+		}
+		if ('removed' in content) {
+			return new Response('This promotion was removed', { status: 410, headers: noStore });
 		}
 		return Response.json(
-			{ html: content.html, css: content.css },
+			{ html: content.html, css: content.css, manifest: content.manifest },
 			{
 				headers: {
 					'Cache-Control': `private, max-age=${Math.max(0, Math.floor((claims.expires - now) / 1000))}`,
