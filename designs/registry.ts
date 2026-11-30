@@ -2567,5 +2567,91 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '29-studio-interactive',
+		title: 'Interactive promotions in the studio',
+		scope:
+			'Placing approved components in a promotion, setting their props, writing the static version, previewing both with and without reduced motion, and the problems and runtime diagnostics, in the studio editor (07, option 4).',
+		persona: 'designer',
+		status: 'draft',
+		issue: 77,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'A components panel',
+				summary:
+					'A panel down the right lists the components in slot order with Insert; choosing one shows its props and, a tab away, its notes for designers. Problems sit at the top of the panel. Interactive and Static switch above the canvas, with a Reduced motion toggle.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/9d94329c-ddd3-4cd8-bf4c-830fb142a69b',
+						taken: 'A panel of blocks to add beside the email, each a tile with an icon and a name.'
+					},
+					{
+						app: 'Subframe',
+						url: 'https://mobbin.com/screens/39e3a288-f9b4-4eb2-9136-8ded8eb1cfb4',
+						taken:
+							'A selected component’s properties down the right, one field per prop, by its name.'
+					},
+					{
+						app: 'Copy.ai',
+						url: 'https://mobbin.com/screens/fb185c31-5e75-4d03-ad8a-021c8a8b10d3',
+						taken:
+							'The problems found in a step as a red box at the top of its panel, one line each.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Tabs beside the code',
+				summary:
+					'Components and Static version become tabs beside HTML and CSS, each component a section of props in slot order. The preview switches between Interactive, Reduced motion and Static, with a strip of problems and a runtime log under it.',
+				mobbin: [
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/7ff655ef-4321-4fbe-9b8a-809b501ab805',
+						taken:
+							'The email’s versions (HTML, Text, AMP) as tabs over one code editor, and a strip of Problems and checks under the preview.'
+					},
+					{
+						app: 'Databricks',
+						url: 'https://mobbin.com/screens/bc851bab-0aaf-4cb2-a096-d2ccc6990c20',
+						taken: 'An issues panel under the work with a count of errors, each row one issue.'
+					},
+					{
+						app: 'Retool',
+						url: 'https://mobbin.com/screens/acd88db5-849e-41a5-9fc5-3e1255759803',
+						taken:
+							'A component’s settings as stacked sections, its list of entries editable in place.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Edit it in the preview',
+				summary:
+					'The preview leads: each component is outlined with its name, and clicking one opens a card of its props over the canvas. Compare puts the static version beside the interactive one. Problems run along the bottom of the canvas one at a time; Insert opens a palette.',
+				mobbin: [
+					{
+						app: 'MagicPath',
+						url: 'https://mobbin.com/screens/a2a58a42-bc0d-4ad2-9832-e3510ffbbc62',
+						taken:
+							'A visual edit mode over the preview, the chosen element outlined with its name and its settings in a card beside it.'
+					},
+					{
+						app: 'Framer',
+						url: 'https://mobbin.com/screens/582f59ab-0756-4e52-8fb1-34e79292d8f3',
+						taken: 'The component’s name in a small tab on its outline, in the canvas itself.'
+					},
+					{
+						app: 'v0',
+						url: 'https://mobbin.com/screens/a745917c-fd1e-4499-be25-c4d8063802b9',
+						taken:
+							'An error bar along the bottom of the preview, “1 of 2” with arrows between problems.'
+					}
+				]
+			}
+		]
 	}
 ];
