@@ -15,8 +15,10 @@ import { assertPublishable, checkTemplate } from './checks';
 import type { Check } from './lib/checks';
 import { requirePublisherMember } from './lib/auth';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
-import { publishRevision, storeArtifact } from './promotions';
-import { campaignStatus, promotionVisibility } from './schema';
+import { isEnabled } from './featureFlags';
+import { compileHtml } from './lib/interactive/publishChecks';
+import { publishRevision, storeArtifact, storeInteractiveArtifact } from './promotions';
+import { campaignStatus, interactiveDraft, promotionVisibility } from './schema';
 
 // Publishing (issue 48). Publish runs the prepublish checks and the Tailwind compile on the
 // server, from the stored draft, then freezes an immutable revision and artifact and starts the
@@ -110,6 +112,7 @@ export const draftToPublish = internalQuery({
 		publisherId: v.id('publishers'),
 		html: v.string(),
 		css: v.string(),
+		interactive: v.optional(interactiveDraft),
 		version: v.number()
 	}),
 	handler: async (ctx, { templateId, idempotencyKey }) => {
@@ -118,12 +121,13 @@ export const draftToPublish = internalQuery({
 		await requirePublisherMember(ctx, template.publisherId);
 		const existing =
 			idempotencyKey === undefined ? null : await byKey(ctx, template.publisherId, idempotencyKey);
-		if (existing === null) refuseInteractive(template);
+		if (existing === null) await refuseUnavailable(ctx, template);
 		return {
 			campaignId: existing?._id ?? null,
 			publisherId: template.publisherId,
 			html: template.html,
 			css: template.css,
+			interactive: template.interactive,
 			version: template.version
 		};
 	}
@@ -138,14 +142,21 @@ async function checkedCss(
 	ctx: ActionCtx,
 	templateId: Id<'templates'>,
 	version: number,
-	draft: { publisherId: Id<'publishers'>; html: string; css: string; version: number }
+	draft: {
+		publisherId: Id<'publishers'>;
+		html: string;
+		css: string;
+		interactive?: Doc<'templates'>['interactive'];
+		version: number;
+	}
 ): Promise<{ css: string; warnings: string[] }> {
 	if (draft.version !== version) throw new ConvexError({ code: 'CHANGED' });
 	const checks = await checkTemplate(ctx, templateId);
 	assertPublishable(checks);
+	// An interactive draft's CSS serves both its versions, so it compiles over both.
 	const compiled = await ctx.runAction(internal.tailwind.compileForPublish, {
 		publisherId: draft.publisherId,
-		html: draft.html,
+		html: compileHtml(draft.html, draft.interactive),
 		css: draft.css
 	});
 	if (!compiled.ok) throw new ConvexError({ code: 'CHECKS_FAILED', blocking: ['Tailwind'] });
@@ -207,18 +218,46 @@ async function promotionToSend(ctx: MutationCtx, template: Doc<'templates'>, ver
 	const publisher = (await ctx.db.get(template.publisherId))!;
 	if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
 	if (template.version !== version) throw new ConvexError({ code: 'CHANGED' });
-	refuseInteractive(template);
+	await refuseUnavailable(ctx, template);
 	return { promotion, publisher };
 }
 
 /**
- * Refuses an interactive draft (issue 77) until publishing stores both its artifacts, so a draft
- * with components is never published as its interactive HTML with empty slots.
+ * Refuses an interactive draft with `NOT_AVAILABLE` while the `interactivePromotions` flag is
+ * off (issue 77), as saving one is: the feature stays dark on the server as in the studio.
  */
-function refuseInteractive(template: Doc<'templates'>) {
-	if (template.interactive !== undefined) {
-		throw new ConvexError({ code: 'INTERACTIVE_NOT_SUPPORTED' });
+async function refuseUnavailable(ctx: Ctx, template: Doc<'templates'>) {
+	if (template.interactive !== undefined && !(await isEnabled(ctx, 'interactivePromotions'))) {
+		throw new ConvexError({ code: 'NOT_AVAILABLE' });
 	}
+}
+
+/**
+ * Freezes the draft's artifacts: the static one, and for an interactive draft (ADR-004, issue 77)
+ * its interactive one too, whose static version is then the static artifact. Both share the CSS
+ * as compiled for publishing. The checks have passed, so neither is refused here.
+ */
+async function storeDraft(
+	ctx: MutationCtx,
+	template: Doc<'templates'>,
+	css: string
+): Promise<{
+	artifactId: Id<'renderArtifacts'>;
+	interactiveArtifactId?: Id<'renderArtifacts'>;
+}> {
+	const { publisherId, interactive } = template;
+	if (interactive === undefined) {
+		return { artifactId: await storeArtifact(ctx, { publisherId, html: template.html, css }) };
+	}
+	return {
+		artifactId: await storeArtifact(ctx, { publisherId, html: interactive.fallbackHtml, css }),
+		interactiveArtifactId: await storeInteractiveArtifact(ctx, {
+			publisherId,
+			html: template.html,
+			css,
+			manifest: interactive.manifest
+		})
+	};
 }
 
 /** A campaign in one of these is under way; the promotion can't be published again meanwhile. */
@@ -313,14 +352,11 @@ export const start = internalMutation({
 		// (issue 64): nothing is scheduled or delivered, and it doesn't become current.
 		const held = publisher.verifiedAt === undefined;
 
-		const artifactId = await storeArtifact(ctx, {
-			publisherId,
-			html: template.html,
-			css: args.css
-		});
+		const { artifactId, interactiveArtifactId } = await storeDraft(ctx, template, args.css);
 		const revisionId = await publishRevision(ctx, {
 			promotionId: promotion._id,
 			artifactId,
+			interactiveArtifactId,
 			title,
 			preheader,
 			publishedBy: user._id,
@@ -391,11 +427,7 @@ export const deliverTest = internalMutation({
 		const now = Date.now();
 		await checkTestRate(ctx, user._id, now);
 
-		const artifactId = await storeArtifact(ctx, {
-			publisherId,
-			html: template.html,
-			css: args.css
-		});
+		const { artifactId, interactiveArtifactId } = await storeDraft(ctx, template, args.css);
 		const revisionId = await ctx.db.insert('publicationRevisions', {
 			promotionId: promotion._id,
 			publisherId,
@@ -403,6 +435,7 @@ export const deliverTest = internalMutation({
 			title,
 			preheader,
 			artifactId,
+			...(interactiveArtifactId ? { interactiveArtifactId } : {}),
 			publishedBy: user._id,
 			publishedAt: now,
 			test: true

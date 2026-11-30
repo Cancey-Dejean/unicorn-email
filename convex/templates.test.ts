@@ -908,29 +908,4 @@ describe('interactive drafts (issue 77)', () => {
 			})
 		).toBe('TOO_LARGE');
 	});
-
-	test('an interactive draft can’t be published or sent as a test yet', async () => {
-		const { owner, alderOak } = await withFlag();
-		const { templateId } = await owner.mutation(api.templates.start, {
-			publisherId: alderOak,
-			title: 'Winter sale',
-			from: { kind: 'blank' }
-		});
-		await owner.mutation(api.templates.autosave, {
-			templateId,
-			expectedVersion: 1,
-			html: slotted,
-			css: '',
-			interactive
-		});
-		const message = { templateId, version: 2, subject: 'Winter sale', preheader: '' };
-		expect(
-			await errorCode(
-				owner.action(api.campaigns.publish, { ...message, idempotencyKey: 'winter-sale' })
-			)
-		).toBe('INTERACTIVE_NOT_SUPPORTED');
-		expect(await errorCode(owner.action(api.campaigns.sendTest, message))).toBe(
-			'INTERACTIVE_NOT_SUPPORTED'
-		);
-	});
 });

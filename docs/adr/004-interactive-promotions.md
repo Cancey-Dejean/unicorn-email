@@ -102,6 +102,8 @@ How it is built (issue 76): `InteractivePromotionFrame` is that frame, separate 
 
 **Draft previews (issue 77).** The studio previews an interactive draft in the same frame, sandbox and CSP, on the third origin. A draft is never an artifact. `templates.preparePreview` runs `prepareInteractive` on it, exactly what `storeInteractiveArtifact` would store, and overwrites the template's one row in `interactivePreviews`; an unchanged draft writes nothing. That row isn't in `renderArtifacts`, so `publishRevision` can never be given it. `templates.interactivePreviewLink` is a live query for the publisher's members only. It issues a link that lasts five to ten minutes, signed for the `interactive-preview` purpose and naming the template and the row's version, to `FRAMES_ORIGIN/preview/…`. The `/interactive/preview/` route checks the signature, the flag (404 when off), that `FRAMES_ORIGIN` is set (404), that the version is still the latest (404) and that no component is withdrawn (410), and answers with `no-store`. The frames server serves previews only to `Sec-Fetch-Dest: iframe`, with `no-store`, and marks them as previews. When any of this is missing, the studio shows the HTML with empty slots and says why under the canvas. The studio's interactive tools show only while the `interactivePromotions` flag is on. The Reduced motion switch sends the frame reduced motion whatever the designer's setting (`InteractivePromotionFrame`'s `reducedMotion`); it can only add it, since components also follow the system's setting.
 
+**Publishing (issue 77).** `campaigns.publish` and `campaigns.sendTest` run the checks again on the server, from the saved draft (`checkTemplate`), before anything is stored. For an interactive draft that is `interactivePrepublishChecks` (`convex/lib/interactive/publishChecks.ts`), the same pure functions the Publish panel shows: the usual HTML and CSS checks on the interactive HTML with its slots kept; Components, which blocks on the components panel's problems and on anything `prepareInteractive` would refuse; and Static version, which is required and has its HTML checked like any promotion's. Tailwind compiles once over both versions, so a class used only in the static version is kept. Publishing then stores the static version with `storeArtifact` as `artifactId` and the interactive version with `storeInteractiveArtifact` as `interactiveArtifactId`, on the revision and on a test send's revision alike. With the flag off, an interactive draft is refused (`NOT_AVAILABLE`); making it static again publishes it as before.
+
 ### The bridge
 
 The frame and the app talk only through `postMessage`, with a schema checked on both sides and three message types:
@@ -143,7 +145,7 @@ How they work (issue 76): neither is checked only once. `signedInteractiveLink` 
 2. #63, the external security review of the static boundary, done before the tier is on for anyone.
 3. #75: the third origin and the registry's CI build.
 4. #76: the runtime, the bridge, the first components, the malicious component tests and the kill switch.
-5. #77: studio design (the design gate applies), interactive preview, fallbacks, then the penetration test and supply-chain review as release gates.
+5. #77: studio design (the design gate applies, design 29), interactive drafts, the components panel, draft previews, and publishing with its checks; then the penetration test and supply-chain review as release gates.
 
 ## Consequences
 
