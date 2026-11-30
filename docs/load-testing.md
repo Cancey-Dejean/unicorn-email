@@ -46,9 +46,16 @@ It runs on a Convex deployment of its own, **never production and never the shar
 
 ## Results
 
-| Date | Deployment | Followers | Fan-out time | Per second | Batches | Retries | Target met |
-| ---- | ---------- | --------- | ------------ | ---------- | ------- | ------- | ---------- |
-|      |            |           |              |            |         |         |            |
+| Date       | Deployment      | Followers | Fan-out time | Per second | Batches | Retries | Target met          |
+| ---------- | --------------- | --------- | ------------ | ---------- | ------- | ------- | ------------------- |
+| 2026-11-30 | `dev/load-test` | 100,000   | 17 min 15 s  | 97         | 501     | 0       | No: 2 min 15 s over |
+
+**What it showed.** Every follower got the promotion exactly once, with no batch retried and nothing stalled. The time is steady at about 2.1 seconds per batch of 200 from the first batch to the last, so it grows in a straight line with the audience: about 10 seconds per 1,000 followers. Seeding the 100,000 followers took about 90 seconds.
+
+**Meeting the target.** The batches run one after another, so the fan-out's speed is one mutation's. Two ways to go faster, each a change to `convex/fanout.ts` to measure with this test:
+
+- **Larger batches.** 400 followers a batch halves the number of batches. Each batch still has to fit a mutation's read and write limits: several reads and one write per follower today.
+- **Several chains at once.** Split the subscriptions into ranges and fan each out separately. Deliveries stay at most once per follower (`by_campaign_subscriber`), but the campaign's `delivered` count would need to be added up across chains.
 
 ## Known limits it doesn't cover
 
