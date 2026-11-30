@@ -2467,5 +2467,105 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '28-accordion',
+		title: 'Accordion component',
+		scope:
+			'The third interactive component: questions or headings that open to show their answers, each answer rich text, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Divided rows',
+				summary:
+					'Full-width rows divided by hairlines, each a bold question with a chevron at its end that turns when the answer opens. Several answers can be open at once. The quietest: it reads as part of the promotion’s text.',
+				mobbin: [
+					{
+						app: 'Tripadvisor',
+						url: 'https://mobbin.com/screens/35ea2f51-0bb3-4f1c-b970-e822f849a644',
+						taken:
+							'Bold questions in full-width rows with hairlines, the answer in plain text under its row.'
+					},
+					{
+						app: 'Beli',
+						url: 'https://mobbin.com/screens/4075adf2-b705-466b-9944-4011513ba009',
+						taken: 'A chevron at the end of each question that turns to point up when it is open.'
+					},
+					{
+						app: 'IKEA',
+						url: 'https://mobbin.com/screens/e52d2f35-255b-4bd5-ac13-64aa0c45a2bb',
+						taken: 'Long questions wrapping onto two lines, with the chevron staying at the end.'
+					},
+					{
+						app: 'Chime',
+						url: 'https://mobbin.com/screens/429caf0e-1a6b-4069-8b16-db0073f4cdfa',
+						taken: 'Several answers open at once, each under its own question.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Separate cards',
+				chosen: true,
+				summary:
+					'Each question in its own rounded card with space between; the open card takes a soft tint. A small chevron at the end of each question, and several can be open at once. The easiest to tap on a phone.',
+				mobbin: [
+					{
+						app: 'Alan',
+						url: 'https://mobbin.com/screens/f35c6e5e-a199-45d1-a92d-2cd05ca89401',
+						taken:
+							'Separate rounded cards for each question, the open one tinted with its answer inside.'
+					},
+					{
+						app: 'Deel',
+						url: 'https://mobbin.com/screens/f0de1a05-e4e8-4ff5-a044-ef66f071a9e5',
+						taken:
+							'Cards with a light border and generous padding, the chevron at the end of the question.'
+					},
+					{
+						app: 'Zip',
+						url: 'https://mobbin.com/screens/0e8de6d6-0250-4da3-9b76-62aa138b4caf',
+						taken:
+							'A tinted ground for the open answer, with the answer’s text in the card under its question.'
+					},
+					{
+						app: 'Flo',
+						url: 'https://mobbin.com/screens/d85ff12c-19f5-4638-b197-f0df8e53c506',
+						taken: 'A short heading over the cards naming what the questions are about.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Product details',
+				summary:
+					'Short headings in small capitals between firm rules, each with a plus that becomes a minus. One answer open at a time, so the promotion keeps its length. Looks like the product pages readers already know.',
+				mobbin: [
+					{
+						app: 'H&M',
+						url: 'https://mobbin.com/screens/ad8f75af-fe81-4910-8cd9-594012290f75',
+						taken: 'Short headings in capitals with a plus at the end, between thin rules.'
+					},
+					{
+						app: 'On',
+						url: 'https://mobbin.com/screens/27cc38cc-9f07-4288-80fc-67c304bfe9d5',
+						taken: 'Darker rules above and below the whole list, setting it apart from the page.'
+					},
+					{
+						app: 'UNIQLO',
+						url: 'https://mobbin.com/screens/e6229478-45e6-48cb-8c75-3917b2a11af5',
+						taken: 'Delivery and returns as sections of their own, closed until the reader asks.'
+					},
+					{
+						app: 'Vestiaire Collective',
+						url: 'https://mobbin.com/screens/92d3ecc0-c19a-4360-969e-0cd8e3adb692',
+						taken: 'One section open with its text under the heading, the others closed below it.'
+					}
+				]
+			}
+		]
 	}
 ];

@@ -92,6 +92,9 @@ import DeadlineWithABar from './26-countdown/option-3';
 import OneSlideAtATime from './27-carousel/option-1';
 import ARowOfCards from './27-carousel/option-2';
 import BigImageWithThumbnails from './27-carousel/option-3';
+import DividedRows from './28-accordion/option-1';
+import SeparateCards from './28-accordion/option-2';
+import ProductDetails from './28-accordion/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -183,5 +186,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'26-countdown/option-3': DeadlineWithABar,
 	'27-carousel/option-1': OneSlideAtATime,
 	'27-carousel/option-2': ARowOfCards,
-	'27-carousel/option-3': BigImageWithThumbnails
+	'27-carousel/option-3': BigImageWithThumbnails,
+	'28-accordion/option-1': DividedRows,
+	'28-accordion/option-2': SeparateCards,
+	'28-accordion/option-3': ProductDetails
 };
