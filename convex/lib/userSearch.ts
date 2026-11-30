@@ -1,5 +1,5 @@
 // Finding users without reading all of them (issue 80). `admin.users` used to read every user and
-// match the search as a substring, which Convex refuses past its read limits (16,384 documents).
+// match the search as a substring, which Convex refuses past its read limits (32,000 documents).
 // Each user now carries `searchText`, their name and email lowercased and split into words, and
 // a search index over it. A search matches users who have a word starting with each search word.
 import type { Doc } from '../_generated/dataModel';
