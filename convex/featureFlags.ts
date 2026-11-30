@@ -1,5 +1,6 @@
 import { v, type Infer } from 'convex/values';
-import { internalMutation, internalQuery, type QueryCtx } from './_generated/server';
+import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server';
+import { requireIdentity } from './lib/auth';
 import { featureFlagName } from './schema';
 
 export type FeatureFlagName = Infer<typeof featureFlagName>;
@@ -37,4 +38,18 @@ export const enabled = internalQuery({
 	args: { name: featureFlagName },
 	returns: v.boolean(),
 	handler: (ctx, { name }) => isEnabled(ctx, name)
+});
+
+/**
+ * Whether the studio offers interactive promotions (issue 77): its components panel shows only
+ * while the `interactivePromotions` flag is on. Any signed-in member may ask; the flag is no
+ * secret, and the mutations check it again.
+ */
+export const interactiveStudio = query({
+	args: {},
+	returns: v.boolean(),
+	handler: async (ctx) => {
+		await requireIdentity(ctx);
+		return await isEnabled(ctx, 'interactivePromotions');
+	}
 });

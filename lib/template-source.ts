@@ -3,7 +3,8 @@
 // sanitizer's job at publish (issue 44).
 import { cssLanguage } from '@codemirror/lang-css';
 import { htmlLanguage } from '@codemirror/lang-html';
-import { maxSourceLength } from '@/convex/lib/templateLimits';
+import { maxManifestComponents } from '@/convex/lib/interactive/manifest';
+import { maxDraftManifestLength, maxSourceLength } from '@/convex/lib/templateLimits';
 
 export type Language = 'html' | 'css';
 
@@ -142,8 +143,33 @@ export function htmlProblems(html: string): SourceProblem[] {
 	return problems.sort((a, b) => a.from - b.from);
 }
 
-/** Why the draft can't be saved as it stands, or null when it can. */
-export function saveBlocker(html: string, css: string): SaveBlocker | null {
+/**
+ * Why the draft can't be saved as it stands, or null when it can. `interactive` is an interactive
+ * draft's components and static version (issue 77), held to the limits `templates` sets.
+ */
+export function saveBlocker(
+	html: string,
+	css: string,
+	interactive?: { manifest: unknown[]; fallbackHtml: string }
+): SaveBlocker | null {
+	if (interactive && interactive.fallbackHtml.length > maxSourceLength) {
+		return {
+			language: 'html',
+			title: 'Not saved: the static version is too long',
+			description: `It has ${formatCount(interactive.fallbackHtml.length)} characters; the limit is ${formatCount(maxSourceLength)}. Your last saved version is safe; shorten it and saving resumes.`
+		};
+	}
+	if (
+		interactive &&
+		(interactive.manifest.length > maxManifestComponents ||
+			JSON.stringify(interactive.manifest).length > maxDraftManifestLength)
+	) {
+		return {
+			language: 'html',
+			title: 'Not saved: too many components, or their props are too long',
+			description: `A promotion places up to ${maxManifestComponents} components. Your last saved version is safe; remove one or shorten its props and saving resumes.`
+		};
+	}
 	for (const [language, text] of [
 		['html', html],
 		['css', css]
