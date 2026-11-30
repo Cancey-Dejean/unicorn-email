@@ -68,7 +68,7 @@
 		"@types/react-dom": "^19",
 		"@types/web-push": "^3.6.4",
 		"babel-plugin-react-compiler": "1.0.0",
-		"convex-test": "^0.0.73",
+		"convex-test": "^0.0.75",
 		"storybook": "^10.6.7",
 		"tailwindcss": "4.3.5",
 		"typescript": "^5",
