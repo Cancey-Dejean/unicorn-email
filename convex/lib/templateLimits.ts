@@ -3,6 +3,11 @@
 
 /** Longest `html` or `css` a template may hold, in characters, well inside a Convex document. */
 export const maxSourceLength = 200_000;
+/**
+ * Longest interactive draft manifest, in characters of its JSON (issue 77). Generous beside
+ * `maxManifestBytes`, the checked manifest's limit, since a draft holds props as typed.
+ */
+export const maxDraftManifestLength = 200_000;
 /** The most past promotions New promotion offers to start from, newest first (issue 70). */
 export const maxPastPromotions = 30;
 /** Longest snippet, in characters of HTML (issue 70). */

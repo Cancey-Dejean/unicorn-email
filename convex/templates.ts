@@ -2,15 +2,19 @@ import { paginationOptsValidator, paginationResultValidator } from 'convex/serve
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { isEnabled } from './featureFlags';
 import { requirePublisherMember } from './lib/auth';
+import { maxManifestComponents } from './lib/interactive/manifest';
 import { starterById } from './lib/starters';
 import { spendRate } from './lib/rateLimits';
 import {
+	maxDraftManifestLength,
 	maxNameLength,
 	maxNoteLength,
 	maxPastPromotions,
 	maxSourceLength
 } from './lib/templateLimits';
+import { interactiveDraft } from './schema';
 
 // Templates and their revision history (issue 41). Every function acts for one publisher and
 // checks the caller's membership of it (PLAN.md, "Authorization rules" 3): a template of
@@ -19,6 +23,18 @@ import {
 // shown to subscribers.
 
 type Ctx = QueryCtx | MutationCtx;
+type InteractiveDraft = Infer<typeof interactiveDraft>;
+
+/**
+ * A draft's working copy as a write sets it. `interactive` left out keeps the draft's own, so an
+ * editor that doesn't show components never drops them; `null` makes the draft static again.
+ */
+type Source = { html: string; css: string; interactive?: InteractiveDraft | null };
+
+/** Whether two drafts' interactive parts are the same, both absent included. */
+function sameInteractive(a: InteractiveDraft | undefined, b: InteractiveDraft | undefined) {
+	return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
 
 /** The template, if it exists. Throws `NOT_FOUND` otherwise; callers then check membership. */
 async function getTemplate(ctx: Ctx, templateId: Id<'templates'>): Promise<Doc<'templates'>> {
@@ -27,9 +43,30 @@ async function getTemplate(ctx: Ctx, templateId: Id<'templates'>): Promise<Doc<'
 	return template;
 }
 
-function checkSource(html: string, css: string) {
+function checkSource({ html, css, interactive }: Source) {
 	if (html.length > maxSourceLength || css.length > maxSourceLength) {
 		throw new ConvexError({ code: 'TOO_LARGE', limit: maxSourceLength });
+	}
+	if (!interactive) return;
+	if (interactive.fallbackHtml.length > maxSourceLength) {
+		throw new ConvexError({ code: 'TOO_LARGE', limit: maxSourceLength });
+	}
+	if (interactive.manifest.length > maxManifestComponents) {
+		throw new ConvexError({ code: 'TOO_MANY_COMPONENTS', limit: maxManifestComponents });
+	}
+	if (JSON.stringify(interactive.manifest).length > maxDraftManifestLength) {
+		throw new ConvexError({ code: 'TOO_LARGE', limit: maxDraftManifestLength });
+	}
+}
+
+/**
+ * Refuses to make a draft interactive while the `interactivePromotions` flag is off, so the
+ * feature stays dark on the server as well as in the studio (issue 77). Leaving a draft's
+ * components as they are, or removing them, is always allowed.
+ */
+async function checkInteractiveAllowed(ctx: Ctx, interactive: Source['interactive']) {
+	if (interactive && !(await isEnabled(ctx, 'interactivePromotions'))) {
+		throw new ConvexError({ code: 'NOT_AVAILABLE' });
 	}
 }
 
@@ -62,6 +99,7 @@ async function snapshot(
 		version: template.version,
 		html: template.html,
 		css: template.css,
+		interactive: template.interactive,
 		note,
 		createdBy
 	});
@@ -71,7 +109,7 @@ async function snapshot(
 export async function insertTemplate(
 	ctx: MutationCtx,
 	fields: Pick<Doc<'templates'>, 'publisherId' | 'name' | 'html' | 'css'> &
-		Partial<Pick<Doc<'templates'>, 'promotionId' | 'startedFrom'>>,
+		Partial<Pick<Doc<'templates'>, 'promotionId' | 'startedFrom' | 'interactive'>>,
 	note: string,
 	userId: Id<'users'>
 ): Promise<Id<'templates'>> {
@@ -95,6 +133,7 @@ const saveResult = v.union(
 			version: v.number(),
 			html: v.string(),
 			css: v.string(),
+			interactive: v.optional(interactiveDraft),
 			updatedAt: v.number(),
 			updatedByName: v.optional(v.string())
 		})
@@ -113,24 +152,28 @@ async function writeIfCurrent(
 	template: Doc<'templates'>,
 	userId: Id<'users'>,
 	expectedVersion: number,
-	html: string,
-	css: string
+	source: Source
 ): Promise<{ result: SaveResult; written: Doc<'templates'> | null }> {
 	if (template.version !== expectedVersion) {
 		const theirs = {
 			version: template.version,
 			html: template.html,
 			css: template.css,
+			interactive: template.interactive,
 			updatedAt: template.updatedAt,
 			updatedByName: await nameOf(ctx, template.updatedBy)
 		};
 		return { result: { status: 'conflict', theirs }, written: null };
 	}
-	checkSource(html, css);
+	checkSource(source);
 	await spendRate(ctx, limit, userId);
+	const { html, css } = source;
+	const interactive =
+		source.interactive === undefined ? template.interactive : (source.interactive ?? undefined);
 	const change = {
 		html,
 		css,
+		interactive,
 		version: template.version + 1,
 		updatedBy: userId,
 		updatedAt: Date.now()
@@ -195,6 +238,7 @@ export const get = query({
 		promotionId: v.optional(v.id('promotions')),
 		html: v.string(),
 		css: v.string(),
+		interactive: v.optional(interactiveDraft),
 		version: v.number(),
 		updatedAt: v.number(),
 		updatedByName: v.optional(v.string())
@@ -211,6 +255,7 @@ export const get = query({
 			promotionId: template.promotionId,
 			html: template.html,
 			css: template.css,
+			interactive: template.interactive,
 			version: template.version,
 			updatedAt: template.updatedAt,
 			updatedByName: await nameOf(ctx, template.updatedBy)
@@ -256,15 +301,25 @@ export const history = query({
 	}
 });
 
-/** One revision's HTML and CSS, for History's Preview. */
+/** One revision's HTML and CSS, and its interactive parts if it had any, for History's Preview. */
 export const revision = query({
 	args: { revisionId: v.id('templateRevisions') },
-	returns: v.object({ number: v.number(), html: v.string(), css: v.string() }),
+	returns: v.object({
+		number: v.number(),
+		html: v.string(),
+		css: v.string(),
+		interactive: v.optional(interactiveDraft)
+	}),
 	handler: async (ctx, { revisionId }) => {
 		const revision = await ctx.db.get(revisionId);
 		if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		await requirePublisherMember(ctx, revision.publisherId);
-		return { number: revision.number, html: revision.html, css: revision.css };
+		return {
+			number: revision.number,
+			html: revision.html,
+			css: revision.css,
+			interactive: revision.interactive
+		};
 	}
 });
 
@@ -318,7 +373,8 @@ export const duplicate = mutation({
 				publisherId: template.publisherId,
 				name: `Copy of ${template.name}`.slice(0, maxNameLength),
 				html: template.html,
-				css: template.css
+				css: template.css,
+				interactive: template.interactive
 			},
 			`Duplicated from “${template.name}”`,
 			user._id
@@ -339,7 +395,7 @@ async function startDraft(
 	}: {
 		publisherId: Id<'publishers'>;
 		title: string;
-		source: { html: string; css: string };
+		source: { html: string; css: string; interactive?: InteractiveDraft };
 		note: string;
 		startedFrom?: Id<'templates'>;
 		userId: Id<'users'>;
@@ -355,7 +411,15 @@ async function startDraft(
 	});
 	const draftId = await insertTemplate(
 		ctx,
-		{ publisherId, name, html: source.html, css: source.css, promotionId, startedFrom },
+		{
+			publisherId,
+			name,
+			html: source.html,
+			css: source.css,
+			interactive: source.interactive,
+			promotionId,
+			startedFrom
+		},
 		note,
 		userId
 	);
@@ -406,7 +470,7 @@ export const start = mutation({
 	handler: async (ctx, { publisherId, title, from }) => {
 		const { user } = await requirePublisherMember(ctx, publisherId);
 		const begin = (
-			source: { html: string; css: string },
+			source: { html: string; css: string; interactive?: InteractiveDraft },
 			note: string,
 			startedFrom?: Id<'templates'>
 		) => startDraft(ctx, { publisherId, title, source, note, startedFrom, userId: user._id });
@@ -493,27 +557,31 @@ export const pastPromotions = query({
 	}
 });
 
+/**
+ * A write's `interactive`: the draft's components and static version, `null` to make it static,
+ * or left out to keep what the draft has.
+ */
+const interactiveArg = v.optional(v.union(interactiveDraft, v.null()));
+
 /** Autosave: writes the working copy without adding to the history. */
 export const autosave = mutation({
 	args: {
 		templateId: v.id('templates'),
 		expectedVersion: v.number(),
 		html: v.string(),
-		css: v.string()
+		css: v.string(),
+		interactive: interactiveArg
 	},
 	returns: saveResult,
-	handler: async (ctx, { templateId, expectedVersion, html, css }) => {
+	handler: async (ctx, { templateId, expectedVersion, html, css, interactive }) => {
 		const template = await getTemplate(ctx, templateId);
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
-		const { result } = await writeIfCurrent(
-			ctx,
-			'autosave',
-			template,
-			user._id,
-			expectedVersion,
+		await checkInteractiveAllowed(ctx, interactive);
+		const { result } = await writeIfCurrent(ctx, 'autosave', template, user._id, expectedVersion, {
 			html,
-			css
-		);
+			css,
+			interactive
+		});
 		return result;
 	}
 });
@@ -525,21 +593,22 @@ export const save = mutation({
 		expectedVersion: v.number(),
 		html: v.string(),
 		css: v.string(),
+		interactive: interactiveArg,
 		note: v.string()
 	},
 	returns: saveResult,
-	handler: async (ctx, { templateId, expectedVersion, html, css, note }) => {
+	handler: async (ctx, { templateId, expectedVersion, html, css, interactive, note }) => {
 		const template = await getTemplate(ctx, templateId);
 		const { user } = await requirePublisherMember(ctx, template.publisherId);
 		const text = checkText(note, maxNoteLength);
+		await checkInteractiveAllowed(ctx, interactive);
 		const { result, written } = await writeIfCurrent(
 			ctx,
 			'saveVersion',
 			template,
 			user._id,
 			expectedVersion,
-			html,
-			css
+			{ html, css, interactive }
 		);
 		if (written) await snapshot(ctx, written, text, user._id);
 		return result;
@@ -548,7 +617,8 @@ export const save = mutation({
 
 /**
  * Restore: makes an old revision the working copy, recorded as a new revision, so nothing is
- * lost. Refused like a save if someone wrote since `expectedVersion`.
+ * lost. Refused like a save if someone wrote since `expectedVersion`. The revision's
+ * interactive parts come back with it, and a static revision makes the draft static.
  */
 export const restore = mutation({
 	args: {
@@ -568,7 +638,8 @@ export const restore = mutation({
 		if (
 			template.version === expectedVersion &&
 			old.html === template.html &&
-			old.css === template.css
+			old.css === template.css &&
+			sameInteractive(old.interactive, template.interactive)
 		) {
 			return { status: 'saved' as const, version: template.version };
 		}
@@ -578,8 +649,7 @@ export const restore = mutation({
 			template,
 			user._id,
 			expectedVersion,
-			old.html,
-			old.css
+			{ html: old.html, css: old.css, interactive: old.interactive ?? null }
 		);
 		if (written) await snapshot(ctx, written, `Restored revision ${old.number}`, user._id);
 		return result;
