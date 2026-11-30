@@ -64,7 +64,7 @@ The claims below are what we believe holds. A way to break any of them is a find
 
 - Clerk and Convex themselves, Vercel's platform, and denial of service against any of them.
 - Social engineering of our staff.
-- Interactive promotions. They aren't built yet, and they get their own penetration test (issue #77).
+- Interactive promotions. They get their own penetration test (issue #77, [brief](penetration-test-brief.md)).
 
 These are in scope only where they affect the claims above:
 
