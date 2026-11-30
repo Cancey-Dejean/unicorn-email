@@ -145,9 +145,12 @@ export function ImmersiveReader() {
 					{place ? (
 						<>
 							<Separator orientation="vertical" className="mx-1 data-vertical:h-5" />
-							<span className="text-xs text-muted-foreground tabular-nums">
-								{place.position} of {place.total}
-							</span>
+							{/* Unknown deep in a very large folder (issue 80): previous and next still work. */}
+							{place.position !== null && place.total !== null ? (
+								<span className="text-xs text-muted-foreground tabular-nums">
+									{place.position} of {place.total}
+								</span>
+							) : null}
 							<Button
 								variant="ghost"
 								size="icon-sm"

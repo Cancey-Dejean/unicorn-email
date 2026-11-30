@@ -14,6 +14,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { followerCount, followersChanged } from './lib/followers';
+import { change, forgetInbox, inboxChanged, noCounts, type FolderCounts } from './lib/inboxCounts';
 import { searchUsers, soleUserWithEmail, userSearchText } from './lib/userSearch';
 import { publishRevision, storeArtifact } from './promotions';
 
@@ -247,8 +248,22 @@ export const seedInbox = internalMutation({
 		const publisher = (await ctx.db.get(campaign.publisherId))!;
 		const owner = (await inboxOwner(ctx))!;
 		const to = Math.min(from + inboxBatch, total);
+		let delta: FolderCounts = noCounts;
 		for (let n = from; n < to; n++) {
 			const title = `Load test ${n}`;
+			const flags = {
+				read: n % 3 === 0,
+				favorite: n % 50 === 0,
+				archived: n % 10 === 0,
+				hidden: false
+			};
+			const d = change(null, flags);
+			delta = {
+				inbox: delta.inbox + d.inbox,
+				unread: delta.unread + d.unread,
+				favorites: delta.favorites + d.favorites,
+				archive: delta.archive + d.archive
+			};
 			await ctx.db.insert('inboxDeliveries', {
 				subscriberId: owner._id,
 				publisherId: publisher._id,
@@ -260,12 +275,10 @@ export const seedInbox = internalMutation({
 				preheader: '',
 				publisherName: publisher.name,
 				searchText: `${title} ${publisher.name}`,
-				read: n % 3 === 0,
-				favorite: n % 50 === 0,
-				archived: n % 10 === 0,
-				hidden: false
+				...flags
 			});
 		}
+		await inboxChanged(ctx, owner._id, delta);
 		await ctx.db.patch(campaignId, { delivered: to });
 		if (to < total) {
 			await ctx.scheduler.runAfter(0, internal.loadTest.seedInbox, { campaignId, from: to, total });
@@ -394,7 +407,10 @@ export const tearDown = internalMutation({
 				.take(Math.floor(room() / 2));
 			for (const subscription of subscriptions) {
 				const user = await ctx.db.get(subscription.subscriberId);
-				if (user?.clerkId.startsWith('load-test-')) await ctx.db.delete(user._id);
+				if (user?.clerkId.startsWith('load-test-')) {
+					await forgetInbox(ctx, user._id);
+					await ctx.db.delete(user._id);
+				}
 				await ctx.db.delete(subscription._id);
 				deleted += 2;
 			}

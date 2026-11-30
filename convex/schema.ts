@@ -442,6 +442,20 @@ export default defineSchema({
 		count: v.number()
 	}).index('by_publisher', ['publisherId']),
 
+	/**
+	 * How many of a subscriber's deliveries each folder holds, hidden ones left out, kept as each
+	 * delivery arrives or changes (issue 80), so the folder tabs don't read the whole inbox. Taken
+	 * down promotions still count here; `inbox.counts` takes them off. See
+	 * `convex/lib/inboxCounts.ts`.
+	 */
+	inboxCounts: defineTable({
+		subscriberId: v.id('users'),
+		inbox: v.number(),
+		unread: v.number(),
+		favorites: v.number(),
+		archive: v.number()
+	}).index('by_subscriber', ['subscriberId']),
+
 	/** A publisher's promotion. Its content lives in immutable `publicationRevisions`. */
 	promotions: defineTable({
 		publisherId: v.id('publishers'),
@@ -468,7 +482,9 @@ export default defineSchema({
 		previousReviewedAt: v.optional(v.number())
 	})
 		.index('by_publisher', ['publisherId'])
-		.index('by_publisher_visibility', ['publisherId', 'visibility']),
+		.index('by_publisher_visibility', ['publisherId', 'visibility'])
+		// Taken-down promotions, which the inbox's folder counts leave out (issue 80).
+		.index('by_status', ['status']),
 
 	/**
 	 * A subscriber's report of a promotion they received (issue 54), at most one per subscriber
@@ -776,6 +792,8 @@ export default defineSchema({
 		unfollowedAfter: v.optional(v.literal(true))
 	})
 		.index('by_subscriber_received', ['subscriberId', 'receivedAt'])
+		// A subscriber's deliveries of a taken-down promotion, for the folder counts.
+		.index('by_subscriber_promotion', ['subscriberId', 'promotionId'])
 		// One delivery per campaign and subscriber: see `deliveries.deliver`.
 		.index('by_campaign_subscriber', ['campaignId', 'subscriberId'])
 		// Folders, newest first. Inbox and Archive: `archived` false or true.

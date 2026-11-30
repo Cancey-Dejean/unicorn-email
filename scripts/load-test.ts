@@ -173,6 +173,7 @@ switch (command) {
 			folder: 'inbox',
 			paginationOpts: first
 		});
+		let deep: string | undefined;
 		if (listed.ok) {
 			let page = listed.value as Page;
 			let deepest = 1;
@@ -185,10 +186,11 @@ switch (command) {
 				if (!next.ok) break;
 				page = next.value as Page;
 			}
-			timed(`inbox, page ${deepest + 1}`, 'inbox:list', {
+			const last = timed(`inbox, page ${deepest + 1}`, 'inbox:list', {
 				folder: 'inbox',
 				paginationOpts: { numItems: 25, cursor: page.continueCursor }
 			});
+			deep = last.ok ? (last.value as Page).page[0]?._id : undefined;
 		}
 		for (const folder of ['unread', 'favorites', 'archive']) {
 			timed(`${folder}, first page`, 'inbox:list', { folder, paginationOpts: first });
@@ -209,7 +211,8 @@ switch (command) {
 			folder: 'inbox',
 			paginationOpts: first
 		});
-		timed('folder counts', 'inbox:counts', {});
+		const counts = timed('folder counts', 'inbox:counts', {});
+		if (counts.ok) console.log(`  ${JSON.stringify(counts.value)}`);
 		const newest = listed.ok ? (listed.value as Page).page[0]?._id : undefined;
 		if (newest) {
 			timed('open the newest (get)', 'inbox:get', { deliveryId: newest });
@@ -217,6 +220,18 @@ switch (command) {
 				deliveryId: newest,
 				folder: 'inbox'
 			});
+			timed('its place within the publisher (neighbors)', 'inbox:neighbors', {
+				deliveryId: newest,
+				folder: 'inbox',
+				publisherId
+			});
+		}
+		if (deep) {
+			const place = timed('the place of one 1,000 deep (neighbors)', 'inbox:neighbors', {
+				deliveryId: deep,
+				folder: 'inbox'
+			});
+			if (place.ok) console.log(`  ${JSON.stringify(place.value)}`);
 		}
 		process.exit(failures > 0 ? 1 : 0);
 	}

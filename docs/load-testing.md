@@ -108,8 +108,30 @@ bun scripts/load-test.ts teardown --deployment <name>
 
 Times include about 0.7 s of CLI start-up, so paging, filtering, searching and opening are as fast at 100,000 deliveries as with a few: each reads one page from an index.
 
-**`counts` and `neighbors` fail** with "Too many documents read in a single function execution (limit: 32000)". Both read every delivery in the inbox, so they stop working once one subscriber has about 32,000 deliveries. Deliveries are kept until the subscriber deletes them or their account (`docs/retention.md`), so a subscriber who follows many brands for years gets there. They need stored counts, like `followerCounts`, and a position that doesn't count the whole folder.
+**`counts` and `neighbors` failed** with "Too many documents read in a single function execution (limit: 32000)". Both read every delivery in the inbox, so they stopped working once one subscriber had about 32,000 deliveries. Deliveries are kept until the subscriber deletes them or their account (`docs/retention.md`), so a subscriber who follows many brands for years would get there.
+
+**The fix:**
+
+- **Folder counts are stored** in `inboxCounts`, one row per subscriber, changed in the same transaction as each delivery that arrives or changes (`convex/lib/inboxCounts.ts`), as `followerCounts` is for followers. Taken-down promotions still count in the row; `counts` takes off the subscriber's deliveries of each one (`promotions.by_status`, `inboxDeliveries.by_subscriber_promotion`). An inbox with no row yet is counted from its deliveries, as before, and stored the first time one changes.
+- **The reader's place is read around the delivery.** Previous and next come from the folder's index on either side of it. Its place is counted up to `maxPlace` (1,000) deliveries in; past that the reader leaves out "3 of 8" and keeps previous and next. The total is the stored count, or for a view filtered by publisher or unread, counted the same way up to 1,000.
+
+**2026-11-30, `dev/load-test`, the fix, one inbox of 100,000 deliveries** (made in 1 min 27 s):
+
+| Function                                     | Result                                  | Time                 |
+| -------------------------------------------- | --------------------------------------- | -------------------- |
+| `inbox.list`, Inbox, first page / page 41    | 25 rows                                 | 0.87 / 1.02 s        |
+| `inbox.list`, Unread / Favorites / Archive   | 25 rows                                 | 0.96 / 1.04 / 0.87 s |
+| `inbox.list`, one publisher / unread only    | 25 rows                                 | 0.86 / 0.79 s        |
+| `inbox.search`, "load test 99"               | 25 rows                                 | 1.01 s               |
+| `inbox.counts`                               | 90,000 / 60,000 / 2,000 / 10,000, exact | 0.72 s               |
+| `inbox.get`, the newest                      | Opened                                  | 0.95 s               |
+| `inbox.neighbors`, the newest                | 1 of 90,000                             | 0.79 s               |
+| `inbox.neighbors`, the newest, one publisher | Placed                                  | 1.08 s               |
+| `inbox.neighbors`, one 1,000 deep            | 1,001 of 90,000                         | 1.20 s               |
+
+Every function worked. Times again include about 0.7 s of CLI start-up.
 
 ## Known limits it doesn't cover
 
-- **`inbox.counts` and `inbox.neighbors` past about 32,000 deliveries in one inbox**: found by the run above, not fixed yet.
+- **A label's place in the reader** is still worked out from all of that label's deliveries, as labels are applied by hand.
+- **Taken-down promotions** are read on every `counts` call. That's fine while they're rare; thousands of them would slow the folder tabs.

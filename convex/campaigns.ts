@@ -20,6 +20,7 @@ import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
 import { publishRevision, storeArtifact, storeInteractiveArtifact } from './promotions';
 import { campaignStatus, interactiveDraft, promotionVisibility } from './schema';
+import { change, inboxChanged } from './lib/inboxCounts';
 
 // Publishing (issue 48). Publish runs the prepublish checks and the Tailwind compile on the
 // server, from the stored draft, then freezes an immutable revision and artifact and starts the
@@ -432,7 +433,7 @@ export const deliverTest = internalMutation({
 			publishedAt: now,
 			test: true
 		});
-		return await ctx.db.insert('inboxDeliveries', {
+		const deliveryId = await ctx.db.insert('inboxDeliveries', {
 			subscriberId: user._id,
 			publisherId,
 			promotionId: promotion._id,
@@ -448,6 +449,12 @@ export const deliverTest = internalMutation({
 			hidden: false,
 			test: true
 		});
+		await inboxChanged(
+			ctx,
+			user._id,
+			change(null, { read: false, favorite: false, archived: false, hidden: false })
+		);
+		return deliveryId;
 	}
 });
 

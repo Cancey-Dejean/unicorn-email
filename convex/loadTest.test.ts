@@ -112,14 +112,24 @@ describe('load test', () => {
 			paginationOpts: { numItems: 100, cursor: null }
 		});
 		expect(favorites.page).toHaveLength(Math.ceil(deliveries / 50));
+		// The folder counts are stored as it's made, and match the deliveries.
+		const counted = (n: (i: number) => boolean) =>
+			Array.from({ length: deliveries }, (_, i) => i).filter(n).length;
+		expect(await owner.query(api.inbox.counts, {})).toEqual({
+			inbox: counted((i) => i % 10 !== 0),
+			unread: counted((i) => i % 10 !== 0 && i % 3 !== 0),
+			favorites: counted((i) => i % 50 === 0),
+			archive: counted((i) => i % 10 === 0)
+		});
 
 		await t.mutation(internal.loadTest.tearDown, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		const left = await t.run(async (ctx) => ({
 			deliveries: (await ctx.db.query('inboxDeliveries').collect()).length,
-			users: (await ctx.db.query('users').collect()).length
+			users: (await ctx.db.query('users').collect()).length,
+			inboxCounts: (await ctx.db.query('inboxCounts').collect()).length
 		}));
-		expect(left).toEqual({ deliveries: 0, users: 0 });
+		expect(left).toEqual({ deliveries: 0, users: 0, inboxCounts: 0 });
 	});
 
 	test('runs only where LOAD_TEST is on, and one at a time', async () => {
