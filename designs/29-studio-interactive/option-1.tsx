@@ -50,6 +50,14 @@ import { catalogEntry, scenes, useStudio, type PreviewMode, type Studio } from '
 type File = 'html' | 'css' | 'static';
 
 export default function AComponentsPanel() {
+	return <ComponentsPanelEditor />;
+}
+
+/**
+ * The option's editor. `editInPreview` adds option 3's outlines to the preview: clicking a
+ * component there opens it in the panel (the owner's pick, `chosen.tsx`).
+ */
+export function ComponentsPanelEditor({ editInPreview }: { editInPreview?: boolean }) {
 	const studio = useStudio();
 	const [views, setViews] = useState<string[]>(['code', 'preview']);
 	const [file, setFile] = useState<File>('html');
@@ -95,13 +103,13 @@ export default function AComponentsPanel() {
 								</ResizablePanel>
 								<ResizableHandle aria-label="Resize panels" className="bg-transparent" />
 								<ResizablePanel defaultSize="58" minSize="25">
-									<Canvas studio={studio} />
+									<Canvas studio={studio} editInPreview={editInPreview} />
 								</ResizablePanel>
 							</ResizablePanelGroup>
 						) : showCode ? (
 							<Code studio={studio} file={file} setFile={setFile} />
 						) : (
-							<Canvas studio={studio} />
+							<Canvas studio={studio} editInPreview={editInPreview} />
 						)}
 					</div>
 					<Inspector studio={studio} onFallback={() => setFile('static')} />
@@ -195,7 +203,7 @@ function Code({
 	);
 }
 
-function Canvas({ studio }: { studio: Studio }) {
+function Canvas({ studio, editInPreview }: { studio: Studio; editInPreview?: boolean }) {
 	return (
 		<div className="flex h-full flex-col gap-2 p-2 ps-1">
 			<div className="flex items-center justify-center gap-2">
@@ -226,10 +234,19 @@ function Canvas({ studio }: { studio: Studio }) {
 					<SnailIcon />
 					Reduced motion
 				</Toggle>
+				{editInPreview && studio.preview === 'interactive' ? (
+					<p className="rounded-full bg-sky-100 px-3 py-1 text-xs text-sky-900 max-xl:hidden dark:bg-sky-950 dark:text-sky-100">
+						Click a component to edit it
+					</p>
+				) : null}
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border bg-background shadow-sm">
 				<div className="mx-auto max-w-[600px]">
-					<Preview studio={studio} />
+					<Preview
+						studio={studio}
+						outline={editInPreview && studio.preview === 'interactive'}
+						onSelect={studio.setSelected}
+					/>
 				</div>
 			</div>
 			<RuntimeLine studio={studio} className="justify-center" />

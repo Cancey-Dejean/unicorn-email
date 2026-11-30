@@ -98,6 +98,7 @@ import ProductDetails from './28-accordion/option-3';
 import AComponentsPanel from './29-studio-interactive/option-1';
 import TabsBesideTheCode from './29-studio-interactive/option-2';
 import EditItInThePreview from './29-studio-interactive/option-3';
+import PanelWithEditingInThePreview from './29-studio-interactive/chosen';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -195,5 +196,6 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'28-accordion/option-3': ProductDetails,
 	'29-studio-interactive/option-1': AComponentsPanel,
 	'29-studio-interactive/option-2': TabsBesideTheCode,
-	'29-studio-interactive/option-3': EditItInThePreview
+	'29-studio-interactive/option-3': EditItInThePreview,
+	'29-studio-interactive/chosen': PanelWithEditingInThePreview
 };

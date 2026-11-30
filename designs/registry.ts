@@ -2651,6 +2651,31 @@ export const groups: DesignGroup[] = [
 							'An error bar along the bottom of the preview, “1 of 2” with arrows between problems.'
 					}
 				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1, editing in the preview from option 3',
+				chosen: true,
+				summary:
+					'Option 1’s components panel, with option 3’s outlines in the interactive preview: each component outlined with its name, and clicking one opens its props in the panel.',
+				mobbin: [
+					{
+						app: 'Subframe',
+						url: 'https://mobbin.com/screens/39e3a288-f9b4-4eb2-9136-8ded8eb1cfb4',
+						taken:
+							'A selected component’s properties down the right, one field per prop, by its name.'
+					},
+					{
+						app: 'MagicPath',
+						url: 'https://mobbin.com/screens/a2a58a42-bc0d-4ad2-9832-e3510ffbbc62',
+						taken: 'A visual edit mode over the preview, the chosen element outlined with its name.'
+					},
+					{
+						app: 'Framer',
+						url: 'https://mobbin.com/screens/582f59ab-0756-4e52-8fb1-34e79292d8f3',
+						taken: 'The component’s name in a small tab on its outline, in the canvas itself.'
+					}
+				]
 			}
 		]
 	}

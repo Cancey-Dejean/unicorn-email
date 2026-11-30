@@ -95,7 +95,8 @@ export const builtDesigns = [
 	'28-accordion/option-3',
 	'29-studio-interactive/option-1',
 	'29-studio-interactive/option-2',
-	'29-studio-interactive/option-3'
+	'29-studio-interactive/option-3',
+	'29-studio-interactive/chosen'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>
