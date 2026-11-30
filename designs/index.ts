@@ -95,6 +95,10 @@ import BigImageWithThumbnails from './27-carousel/option-3';
 import DividedRows from './28-accordion/option-1';
 import SeparateCards from './28-accordion/option-2';
 import ProductDetails from './28-accordion/option-3';
+import AComponentsPanel from './29-studio-interactive/option-1';
+import TabsBesideTheCode from './29-studio-interactive/option-2';
+import EditItInThePreview from './29-studio-interactive/option-3';
+import PanelWithEditingInThePreview from './29-studio-interactive/chosen';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -189,5 +193,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'27-carousel/option-3': BigImageWithThumbnails,
 	'28-accordion/option-1': DividedRows,
 	'28-accordion/option-2': SeparateCards,
-	'28-accordion/option-3': ProductDetails
+	'28-accordion/option-3': ProductDetails,
+	'29-studio-interactive/option-1': AComponentsPanel,
+	'29-studio-interactive/option-2': TabsBesideTheCode,
+	'29-studio-interactive/option-3': EditItInThePreview,
+	'29-studio-interactive/chosen': PanelWithEditingInThePreview
 };
