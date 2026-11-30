@@ -17,4 +17,7 @@ crons.hourly(
 	{}
 );
 
+// Operational rows that no longer do anything (issue 80, docs/retention.md).
+crons.daily('retention clean-up', { hourUTC: 4, minuteUTC: 30 }, internal.retention.purge, {});
+
 export default crons;

@@ -9,6 +9,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { requireUser } from './lib/auth';
+import { followersChanged } from './lib/followers';
 import { rateLimits, type RateLimitedAction } from './lib/rateLimits';
 import { applicationsBy } from './publishers';
 
@@ -255,6 +256,7 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 		.collect();
 	for (const subscription of active) {
 		await ctx.db.patch(subscription._id, { revokedAt: now, notify: undefined, muted: undefined });
+		await followersChanged(ctx, subscription.publisherId, -1);
 	}
 
 	// Inbox organization (issue 72): labels, what they were on, and saved views.
