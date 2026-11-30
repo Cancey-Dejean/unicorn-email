@@ -42,6 +42,21 @@ describe('load test', () => {
 			campaign: null
 		});
 
+		// Admin user search and first admin set-up find followers without reading them all.
+		const lookup = (args: { search?: string; email?: string }) =>
+			t.query(internal.loadTest.adminLookup, args);
+		const last = followers - 1;
+		expect(await lookup({})).toMatchObject({ found: 100, more: true });
+		expect(await lookup({ search: `load follower ${last}` })).toEqual({
+			found: 1,
+			more: false,
+			first: `Load Follower ${last}`
+		});
+		expect(await lookup({ search: 'follower' })).toMatchObject({ found: 100, more: true });
+		expect(await lookup({ email: `load-test-${last}@example.invalid` })).toMatchObject({
+			found: 1
+		});
+
 		await t.mutation(internal.loadTest.start, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		expect(await t.query(internal.loadTest.report, {})).toMatchObject({

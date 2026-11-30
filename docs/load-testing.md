@@ -32,7 +32,13 @@ It runs on a Convex deployment of its own, **never production and never the shar
    bun scripts/load-test.ts run --deployment <name>
    ```
 
-4. Record the result below, then delete everything it made and turn it off:
+4. Time admin user search and first admin set-up over the same users. Each follower has a name and email (`Load Follower <n>`, `load-test-<n>@example.invalid`), so there are 100,000 users to look through. It exits non-zero if the email lookup doesn't find exactly one.
+
+   ```bash
+   bun scripts/load-test.ts admin --deployment <name>
+   ```
+
+5. Record the result below, then delete everything it made and turn it off:
 
    ```bash
    bun scripts/load-test.ts teardown --deployment <name>
@@ -59,7 +65,22 @@ Both runs delivered to all 100,000 followers once, with no batch retried and not
 
 **If it needs to go faster still,** the batches run one after another, so the next step is several chains at once, each over its own range of subscriptions. Deliveries would stay at most once per follower (`by_campaign_subscriber`), but the campaign's `delivered` count would need adding up across chains.
 
+## Admin user search
+
+`admin.users` and first admin set-up (`admin.makeFirstSuperAdmin`) used to read every user, which Convex refuses past 16,384 documents in one query. They now use indexes (`convex/lib/userSearch.ts`):
+
+- **No search** lists the first 100 users by name from `by_deleted_name`.
+- **A search** reads the `search_text` search index over each user's name and email as lowercase words. A user matches when every search word starts one of their words, so `han oka` finds Hannah Okafor, and `alderandoak` finds an email at alderandoak.com. Unlike before, a search no longer matches from the middle of a word. Each word is looked up on its own, up to 512 users each, and the fewest candidates are filtered; when a word is too common to narrow it down, the page says there are more.
+- **First admin set-up** looks the email up in `by_email`.
+
+Users made before this need their search text written once per deployment (`users:backfillSearchText`, see `docs/production.md`).
+
+| Date       | Deployment      | Users   | No search | `load`             | `follower`         | `load follower 99999` | `99999`    | `nobody`   | Email lookup |
+| ---------- | --------------- | ------- | --------- | ------------------ | ------------------ | --------------------- | ---------- | ---------- | ------------ |
+| 2026-11-30 | `dev/load-test` | 100,001 | 0.71 s    | 2.47 s (100, more) | 1.79 s (100, more) | 1.35 s (1)            | 0.73 s (1) | 0.72 s (0) | 0.68 s (1)   |
+
+Times are wall-clock for each `bunx convex run`, so each includes about 0.7 s of CLI start-up: `nobody`, which reads nothing, took 0.72 s. Every lookup returned the right users, with `more` only where a word was too common to narrow it down. Before this, each of these read all 100,001 users, past Convex's limit of 16,384 documents per query, so none of them would have worked. Making the 100,000 users, now with names, emails and search text, took about two minutes.
+
 ## Known limits it doesn't cover
 
-- **Admin user search** (`admin.users`) and **first admin set-up** read every user. With 100,000 users they would fail the same way the follower count did. They need an index-backed search before the user count gets there.
 - **Inbox pagination at large row counts** is in the plan's performance tests and isn't part of this run.

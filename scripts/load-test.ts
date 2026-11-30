@@ -3,6 +3,7 @@
 //   bun scripts/load-test.ts setup 100000 --deployment <name>   make "Load test" and its followers
 //   bun scripts/load-test.ts run --deployment <name>            send a campaign, wait, print timings
 //   bun scripts/load-test.ts report --deployment <name>         where it is now
+//   bun scripts/load-test.ts admin --deployment <name>          time admin user search over them
 //   bun scripts/load-test.ts teardown --deployment <name>       delete everything it made
 //
 // The deployment must have LOAD_TEST=on (`bunx convex env set LOAD_TEST on --deployment <name>`)
@@ -86,6 +87,35 @@ switch (command) {
 	case 'report':
 		console.log(JSON.stringify(run('report'), null, '\t'));
 		break;
+	case 'admin': {
+		// Admin user search and first admin set-up (issue 80), over every follower `setup` made.
+		const { followers } = run('report') as Report;
+		const last = (followers ?? 1) - 1;
+		const lookups: [string, object][] = [
+			['everyone (no search)', {}],
+			['"load"', { search: 'load' }],
+			['"follower"', { search: 'follower' }],
+			[`"load follower ${last}"`, { search: `load follower ${last}` }],
+			[`"${last}"`, { search: String(last) }],
+			['"nobody"', { search: 'nobody' }],
+			[`email of follower ${last}`, { email: `load-test-${last}@example.invalid` }]
+		];
+		let failed = false;
+		for (const [label, args] of lookups) {
+			const began = Date.now();
+			const result = run('adminLookup', args) as {
+				found: number;
+				more: boolean;
+				first: string | null;
+			};
+			const ms = Date.now() - began;
+			console.log(
+				`${label}: ${result.found} found${result.more ? ', more' : ''}, first ${result.first}, ${ms} ms`
+			);
+			if ('email' in args && result.found !== 1) failed = true;
+		}
+		process.exit(failed ? 1 : 0);
+	}
 	case 'teardown': {
 		run('tearDown');
 		for (;;) {
@@ -99,7 +129,7 @@ switch (command) {
 	}
 	default:
 		console.error(
-			'Usage: bun scripts/load-test.ts setup <followers> | run | report | teardown --deployment <name>'
+			'Usage: bun scripts/load-test.ts setup <followers> | run | report | admin | teardown --deployment <name>'
 		);
 		process.exit(1);
 }

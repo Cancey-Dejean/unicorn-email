@@ -183,10 +183,18 @@ export default defineSchema({
 		name: v.optional(v.string()),
 		imageUrl: v.optional(v.string()),
 		/** When the person deleted their account (issue 57). The row stays, with nothing about them. */
-		deletedAt: v.optional(v.number())
+		deletedAt: v.optional(v.number()),
+		/**
+		 * Name and email as lowercase words, for admin user search (issue 80). Written with
+		 * name and email (convex/users.ts) and removed with them. See convex/lib/userSearch.ts.
+		 */
+		searchText: v.optional(v.string())
 	})
 		.index('by_token', ['tokenIdentifier'])
-		.index('by_clerk_id', ['clerkId']),
+		.index('by_clerk_id', ['clerkId'])
+		.index('by_email', ['email'])
+		.index('by_deleted_name', ['deletedAt', 'name'])
+		.searchIndex('search_text', { searchField: 'searchText' }),
 
 	/** Platform-wide roles. Having a row is what makes someone a SuperAdmin. */
 	platformRoles: defineTable({
