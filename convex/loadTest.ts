@@ -14,6 +14,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { followerCount, followersChanged } from './lib/followers';
+import { searchUsers, soleUserWithEmail, userSearchText } from './lib/userSearch';
 import { publishRevision, storeArtifact } from './promotions';
 
 export const loadTestSlug = 'load-test';
@@ -25,6 +26,9 @@ export const tearDownBatch = 1000;
 export const maxFollowers = 250_000;
 
 const followerId = (n: number) => `load-test-${n}`;
+/** Followers have a name and email, so admin user search has 100,000 users to look through. */
+export const followerName = (n: number) => `Load Follower ${n}`;
+export const followerEmail = (n: number) => `load-test-${n}@example.invalid`;
 
 function requireEnabled() {
 	if (process.env.LOAD_TEST !== 'on') {
@@ -90,9 +94,14 @@ export const seedFollowers = internalMutation({
 		const to = Math.min(from + seedBatch, total);
 		const now = Date.now();
 		for (let n = from; n < to; n++) {
+			const name = followerName(n);
+			const email = followerEmail(n);
 			const subscriberId = await ctx.db.insert('users', {
 				tokenIdentifier: `load-test|${n}`,
-				clerkId: followerId(n)
+				clerkId: followerId(n),
+				name,
+				email,
+				searchText: userSearchText(name, email)
 			});
 			await ctx.db.insert('subscriptions', {
 				subscriberId,
@@ -203,6 +212,24 @@ export const report = internalQuery({
 				lastError: job?.lastError ?? null
 			}
 		};
+	}
+});
+
+/**
+ * Admin user lookups over the load test's users (issue 80): `admin.users`' search, or first
+ * admin set-up's lookup by email. The script times each call.
+ */
+export const adminLookup = internalQuery({
+	args: { search: v.optional(v.string()), email: v.optional(v.string()) },
+	returns: v.object({ found: v.number(), more: v.boolean(), first: v.union(v.string(), v.null()) }),
+	handler: async (ctx, { search, email }) => {
+		requireEnabled();
+		if (email !== undefined) {
+			const user = await soleUserWithEmail(ctx, email);
+			return { found: user ? 1 : 0, more: false, first: user?.name ?? null };
+		}
+		const { users, more } = await searchUsers(ctx, search);
+		return { found: users.length, more, first: users[0]?.name ?? null };
 	}
 });
 

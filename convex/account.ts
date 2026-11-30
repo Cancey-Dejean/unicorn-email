@@ -325,6 +325,7 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 		email: undefined,
 		name: undefined,
 		imageUrl: undefined,
+		searchText: undefined,
 		deletedAt: now
 	});
 	await ctx.scheduler.runAfter(0, internal.account.eraseDeliveries, { subscriberId: user._id });

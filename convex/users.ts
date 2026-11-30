@@ -1,8 +1,10 @@
 import { v } from 'convex/values';
+import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, mutation, query } from './_generated/server';
 import { getUser, requireIdentity } from './lib/auth';
 import { tokenIdentifierFor } from './lib/clerk';
+import { userSearchText } from './lib/userSearch';
 
 // A Clerk user gets a `users` row from whichever arrives first: the Clerk webhook
 // (`upsertFromClerk`, via `http.ts`) or the app calling `ensureUser` after sign-in. Both look the
@@ -37,7 +39,7 @@ export async function upsertClerkUser(
 ): Promise<Id<'users'>> {
 	// Listed one by one: a missing argument arrives as an absent key, and only an explicit
 	// `undefined` makes `patch` remove the field.
-	const fields = { email, name, imageUrl };
+	const fields = { email, name, imageUrl, searchText: userSearchText(name, email) };
 	const existing = await ctx.db
 		.query('users')
 		.withIndex('by_clerk_id', (q) => q.eq('clerkId', clerkId))
@@ -86,7 +88,11 @@ export const ensureUser = mutation({
 		if (byClerkId) {
 			await ctx.db.patch(byClerkId._id, {
 				tokenIdentifier: identity.tokenIdentifier,
-				...fromToken
+				...fromToken,
+				searchText: userSearchText(
+					fromToken.name ?? byClerkId.name,
+					fromToken.email ?? byClerkId.email
+				)
 			});
 			return byClerkId._id;
 		}
@@ -94,7 +100,8 @@ export const ensureUser = mutation({
 		return await ctx.db.insert('users', {
 			tokenIdentifier: identity.tokenIdentifier,
 			clerkId: identity.subject,
-			...fromToken
+			...fromToken,
+			searchText: userSearchText(fromToken.name, fromToken.email)
 		});
 	}
 });
@@ -120,5 +127,38 @@ export const access = query({
 			.withIndex('by_user', (q) => q.eq('userId', user._id))
 			.first();
 		return { superAdmin: role?.role === 'superadmin', publisherMember: membership !== null };
+	}
+});
+
+/** Users updated per `backfillSearchText` mutation. */
+export const backfillBatch = 500;
+
+/**
+ * Writes `searchText` for users made before it existed (issue 80), a batch at a time, scheduling
+ * itself until every user has been seen. Run once on each deployment after deploying it:
+ * `bunx convex run users:backfillSearchText` (see docs/production.md). Safe to run again.
+ */
+export const backfillSearchText = internalMutation({
+	args: { cursor: v.optional(v.union(v.string(), v.null())) },
+	returns: v.object({ updated: v.number(), done: v.boolean() }),
+	handler: async (ctx, { cursor }) => {
+		const page = await ctx.db
+			.query('users')
+			.paginate({ cursor: cursor ?? null, numItems: backfillBatch });
+		let updated = 0;
+		for (const user of page.page) {
+			const searchText =
+				user.deletedAt === undefined ? userSearchText(user.name, user.email) : undefined;
+			if (user.searchText !== searchText) {
+				await ctx.db.patch(user._id, { searchText });
+				updated++;
+			}
+		}
+		if (!page.isDone) {
+			await ctx.scheduler.runAfter(0, internal.users.backfillSearchText, {
+				cursor: page.continueCursor
+			});
+		}
+		return { updated, done: page.isDone };
 	}
 });

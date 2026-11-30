@@ -160,6 +160,16 @@ bunx convex run publishers:verifyExisting '{"before": <the deploy time in ms>}'
 
 Done on development on 14 November 2026. Production had no publishers then, so it needed nothing.
 
+## User search
+
+Admin user search (issue 80) reads a search index over each user's `searchText`, their name and email as lowercase words. New and updated users get it as they're written. Users made before it reached a deployment don't show up in search until it's written for them, once, after the deploy:
+
+```bash
+bunx convex run --prod users:backfillSearchText
+```
+
+It works through every user in batches of 500, scheduling itself, and is safe to run again. Drop `--prod` for development.
+
 ## After the first deploy
 
 Check each of these on the live site:
