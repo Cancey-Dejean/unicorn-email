@@ -501,6 +501,24 @@ export default defineSchema({
 		.index('by_started_from', ['startedFrom']),
 
 	/**
+	 * The studio's interactive preview of a draft (ADR-004, issue 77): one row per template,
+	 * overwritten each time, holding exactly what `prepareInteractive` returns for the draft, so
+	 * sanitized and checked against the registry. Written only by `templates.preparePreview` and
+	 * served only on a preview link to the frames server. Never an artifact: it isn't in
+	 * `renderArtifacts`, so publishing can't pick it up.
+	 */
+	interactivePreviews: defineTable({
+		templateId: v.id('templates'),
+		publisherId: v.id('publishers'),
+		html: v.string(),
+		css: v.string(),
+		manifest: v.array(v.object({ name: v.string(), version: v.string(), props: v.any() })),
+		/** SHA-256 of what is stored, hex. A preview link names it, so an older link stops working. */
+		version: v.string(),
+		updatedAt: v.number()
+	}).index('by_template', ['templateId']),
+
+	/**
 	 * A snapshot of a template's working copy, for its history. Inserted once and never patched
 	 * or deleted: restoring an old one makes a new one.
 	 */

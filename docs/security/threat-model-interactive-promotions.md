@@ -22,7 +22,7 @@ Static promotions are safe mainly because nothing in the frame can run. Interact
 | Designer input      | Sanitized HTML and CSS                           | The same, plus a props manifest (JSON)                                       |
 | Sandbox             | `allow-popups allow-popups-to-escape-sandbox`    | The same plus `allow-scripts`, never `allow-same-origin`                     |
 | Origin              | The content origin (`*.convex.site`) or `srcdoc` | A third origin, separate from the app and the content origin. Never `srcdoc` |
-| Talking to the app  | Impossible                                       | A `postMessage` bridge with three message types                              |
+| Talking to the app  | Impossible                                       | A `postMessage` bridge with three message types, plus two in studio previews |
 | Per-promotion build | Tailwind compile in Convex                       | None. The registry is built once, in CI, by us                               |
 
 ## Assets
@@ -132,6 +132,7 @@ A hostile site, another frame, or the promotion itself sends messages the app tr
 - The parent never sends the frame anything sensitive. What it sends (theme, reduced-motion preference, width) is the same for every reader.
 - A frame that navigates itself to another page keeps the same `contentWindow`. The app removes the frame on its second load and accepts nothing more from it. Found while building the bridge (issue 76). A message the new page posts before its own load event can still arrive, but it is one of the three bounded types.
 - `navigate` is acted on only while the reader's click is still active, and at most once a second.
+- **Preview-only messages (issue 77).** A studio preview may also send `select` (a slot index, 0–19) and `status` (counts 0–20, or `refused`). Readers' hosts never accept them, and the studio's host does only for the frame it rendered, rate-limited, with the index checked against the components placed. They carry no free text, so a draft can't use them to put words in the studio. At worst a forged `select` opens a different component of the designer's own draft.
 - **Test:** messages from the wrong source, the wrong origin, with extra fields, with oversized or malformed values, and at a flood rate.
 
 ### T7. Engagement data that identifies a reader (information disclosure)
@@ -176,6 +177,17 @@ A library in the registry, or a tool in the build, is published in a malicious v
 - **Static fallback is required:** an interactive promotion can't be published without one, and it is what readers without JavaScript, readers with the tier off, and moderation's quick view see.
 - **Test:** with the flag off, the malicious component tests and the full static e2e suite pass, and no request reaches the third origin.
 
+### T12. Draft previews (spoofing, information disclosure)
+
+A draft runs in the studio before anyone reviews it, on a link that exists before publishing.
+
+- It is the same designer input as a published promotion, checked by `prepareInteractive`, served under the same sandbox and CSP, so T1–T5 and T8 apply unchanged.
+- The link is issued only to the publisher's members, lasts five to ten minutes, is signed for its own purpose (`interactive-preview`), so it isn't accepted as a reader's link or the other way round, and stops working when the draft changes.
+- The frames server answers it only as a frame (`Sec-Fetch-Dest: iframe`), and nothing caches it. `frame-ancestors` already limits embedding to the app.
+- The preview is never an artifact (it isn't in `renderArtifacts`), so publishing can't pick it up.
+- The flag and a withdrawn component switch previews off as they do for readers.
+- **Test:** `e2e/interactive/preview.spec.ts`, and the route's and mutation's unit tests (`convex/interactivePreview.test.ts`).
+
 ## How the malicious component tests are built (issue 76)
 
 `e2e/interactive/malicious.spec.ts` and `kill-switch.spec.ts` run in Chromium, Firefox and WebKit in CI, with no network. The frames document comes from the real frames server code with its real CSP and sandbox, and designer input goes through `prepareInteractive`, which is what `storeInteractiveArtifact` stores. Any request that leaves the frame, any WebSocket, new window or dialog fails the test. The test runtime records every CSP violation in the frame (`securitypolicyviolation`), in place of a report endpoint, so the tests show attempts were refused by policy and not by chance.
@@ -184,6 +196,7 @@ A library in the registry, or a tool in the build, is published in a malicious v
 - **T2:** every registry component that ships, and the fixtures, gets attack strings in every text and rich-text prop. Nothing may run, no component may draw a script, frame, handler attribute or `javascript:` URL, and a text prop must show as the same text.
 - **T3:** markup with an `id` and a `name` for every identifier the runtime, the bridge and the components use. Sanitized, the components work as normal. Served with `name` kept, as if the sanitizer failed, `name` clobbers `document`'s own methods and the runtime refuses; it never mounts anything other than what the manifest says.
 - **T6:** a component posting unlisted events, extra fields and an environment of its own (the rest is in `bridge.spec.ts`).
+- **T6 and T12 (issue 77):** `preview.spec.ts` runs the app's real `InteractivePromotionFrame` against the preview path: the studio hears the runtime's status and the slot clicked, hovering outlines a component, a reader's document sends neither message and draws no outline, and a preview opened as a page of its own is refused.
 - **T11:** with the `/interactive/` route answering `404` (flag off) or `410` (a component withdrawn, a promotion taken down), the frame gets no document and nothing runs. With no link, the app's real `PromotionView` draws only the static frame and nothing reaches the third origin.
 
 ## Residual risks

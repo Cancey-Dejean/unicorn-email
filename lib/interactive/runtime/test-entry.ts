@@ -9,7 +9,8 @@ import { components } from './components';
 import { fixtureComponents } from './fixtures';
 import { connectFrameHost } from './host';
 import { lockDown } from './lockdown';
-import { mountAll } from './mount';
+import { mountAll, type MountResult } from './mount';
+import { isPreviewDocument, reportToStudio } from './preview';
 
 const root = document.documentElement;
 const violations: string[] = [];
@@ -20,10 +21,12 @@ window.addEventListener('securitypolicyviolation', (event) => {
 	root.dataset.violations = JSON.stringify(violations);
 });
 lockDown(window);
-const host = connectFrameHost(window);
+const preview = isPreviewDocument(document);
+const host = connectFrameHost(window, { preview });
+let result: MountResult = { state: 'refused', reason: 'The runtime didn’t start' };
 let state = 'refused';
 try {
-	const result = mountAll({
+	result = mountAll({
 		document,
 		registry: [...registry, ...fixtureRegistry],
 		components: { ...components, ...fixtureComponents },
@@ -39,4 +42,5 @@ try {
 	root.dataset.unicornResult = JSON.stringify(result);
 } finally {
 	root.dataset.unicornRuntime = state;
+	if (preview) reportToStudio(window, host, result);
 }

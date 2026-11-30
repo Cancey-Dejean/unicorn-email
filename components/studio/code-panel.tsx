@@ -124,7 +124,10 @@ export function CodePanel({
 	const draft = editor.draft;
 	if (!draft) return null;
 
-	const interactive = draft.interactive;
+	// With the `interactivePromotions` flag off the studio shows none of its interactive tools
+	// (issue 77); the draft keeps its components and static version.
+	const interactive =
+		editor.template?.interactiveAvailable === true ? draft.interactive : undefined;
 	// A draft made static again shows its HTML.
 	const file: CodeFile = chosen === 'static' && !interactive ? 'html' : chosen;
 	const fallback = interactive?.fallbackHtml ?? '';

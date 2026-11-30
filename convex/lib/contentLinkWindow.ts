@@ -8,3 +8,14 @@ export const contentLinkWindowMs = 60 * 60 * 1000;
 export function linkWindowNow() {
 	return Math.floor(Date.now() / contentLinkWindowMs);
 }
+
+/**
+ * Studio preview links (ADR-004, issue 77) are issued per five minutes and last until the end of
+ * the next window, so five to ten minutes.
+ */
+export const previewLinkWindowMs = 5 * 60 * 1000;
+
+/** The current preview window on this clock, as `templates.interactivePreviewLink` takes it. */
+export function previewWindowNow() {
+	return Math.floor(Date.now() / previewLinkWindowMs);
+}

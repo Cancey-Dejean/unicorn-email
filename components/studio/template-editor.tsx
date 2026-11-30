@@ -9,11 +9,19 @@
 // Issue 77 adds interactive promotions (design 29): a badge, the components panel down the right,
 // the static version's tab, and Interactive / Static above the canvas, while the
 // `interactivePromotions` flag is on.
-import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon, PuzzleIcon } from 'lucide-react';
+import {
+	ChevronLeftIcon,
+	CodeXmlIcon,
+	EyeIcon,
+	FileXIcon,
+	PuzzleIcon,
+	SnailIcon
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StateMessage } from '@/components/inbox/states';
+import { InteractivePromotionFrame } from '@/components/interactive-promotion-frame';
 import { PromotionFrame } from '@/components/promotion-frame';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -27,7 +35,10 @@ import {
 } from '@/components/ui/dialog';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import type { Id } from '@/convex/_generated/dataModel';
+import { usesTailwind } from '@/convex/lib/tailwind';
 import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
 import { studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
@@ -36,6 +47,12 @@ import { ConflictBanner } from './conflict-banner';
 import { HistorySheet } from './history-sheet';
 import { ImagesSheet } from './images-sheet';
 import { ComponentsPanel } from './interactive/components-panel';
+import { RuntimeLine } from './interactive/runtime-line';
+import {
+	useInteractivePreview,
+	type InteractivePreviewState,
+	type RuntimeStatus
+} from './interactive/use-interactive-preview';
 import { useComponents } from './interactive/use-components';
 import { SnippetsSheet } from './snippets-sheet';
 import { PublishStatusLine } from './publish-flow';
@@ -131,7 +148,8 @@ function Canvas({
 	name,
 	width,
 	version,
-	onVersion
+	onVersion,
+	live
 }: {
 	promotion: LivePreview['promotion'];
 	name: string;
@@ -139,8 +157,20 @@ function Canvas({
 	/** Set for an interactive draft, with the switch between its two versions. */
 	version?: Version;
 	onVersion?: (version: Version) => void;
+	/** The Interactive version's preview on the frames server (issue 77). */
+	live?: {
+		state: InteractivePreviewState;
+		reducedMotion: boolean;
+		onReducedMotion: (on: boolean) => void;
+		onSelect: (slot: number) => void;
+		onStatus: (status: RuntimeStatus) => void;
+	};
 }) {
 	if (!promotion) return null;
+	const frame =
+		version === 'interactive' && live?.state.kind === 'frame' && live.state.status !== 'silent'
+			? live.state.url
+			: null;
 	return (
 		<div className="flex h-full flex-col gap-2 p-2 ps-1">
 			{version && onVersion ? (
@@ -163,6 +193,24 @@ function Canvas({
 							Static
 						</ToggleGroupItem>
 					</ToggleGroup>
+					{live ? (
+						<Toggle
+							size="sm"
+							variant="outline"
+							className="rounded-full bg-background"
+							pressed={live.reducedMotion}
+							onPressedChange={live.onReducedMotion}
+							disabled={version === 'static'}
+						>
+							<SnailIcon />
+							Reduced motion
+						</Toggle>
+					) : null}
+					{frame !== null ? (
+						<p className="rounded-full bg-sky-100 px-3 py-1 text-xs text-sky-900 max-xl:hidden dark:bg-sky-950 dark:text-sky-100">
+							Click a component to edit it
+						</p>
+					) : null}
 				</div>
 			) : null}
 			<div className="flex min-h-0 flex-1 justify-center-safe overflow-x-auto">
@@ -171,18 +219,26 @@ function Canvas({
 					className="box-content h-full max-w-none shrink-0 overflow-hidden rounded-2xl border bg-background shadow-sm"
 					style={{ width: width ? `${width}px` : '100%' }}
 				>
-					<PromotionFrame
-						promotion={promotion}
-						title={version === 'static' ? `Static version of ${name}` : `Live preview of ${name}`}
-					/>
+					{frame !== null && live ? (
+						<div className="h-full overflow-y-auto">
+							<InteractivePromotionFrame
+								src={frame}
+								title={`Interactive preview of ${name}`}
+								reducedMotion={live.reducedMotion || undefined}
+								onSelect={live.onSelect}
+								onStatus={live.onStatus}
+							/>
+						</div>
+					) : (
+						<PromotionFrame
+							promotion={promotion}
+							title={version === 'static' ? `Static version of ${name}` : `Live preview of ${name}`}
+						/>
+					)}
 				</div>
 			</div>
-			{version ? (
-				<p className="text-center text-xs text-muted-foreground">
-					{version === 'static'
-						? 'Static version: what readers see without script.'
-						: 'Components don’t show in the preview yet: their slots are left empty.'}
-				</p>
+			{version && live ? (
+				<RuntimeLine version={version} state={live.state} reducedMotion={live.reducedMotion} />
 			) : null}
 		</div>
 	);
@@ -211,9 +267,10 @@ function CodeCard({
 export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const editor = useTemplateEditor(templateId);
 	const [version, setVersion] = useState<Version>('interactive');
-	const interactive = editor.draft?.interactive;
-	// Missing from a deployment older than the editor, which then has none of this.
+	// Missing from a deployment older than the editor, which then has none of this. With the flag
+	// off the studio shows none of its interactive tools (issue 77); the draft keeps its parts.
 	const interactiveOn = editor.template?.interactiveAvailable === true;
+	const interactive = interactiveOn ? editor.draft?.interactive : undefined;
 	// An interactive draft previews either version; both share the CSS.
 	const html = editor.draft?.html;
 	const css = editor.draft?.css;
@@ -228,6 +285,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	);
 	// Runs whether or not the preview is showing, so Tailwind's problems reach the code too.
 	const preview = useLivePreview(source);
+	const [reducedMotion, setReducedMotion] = useState(false);
 	// Set while the code is showing, for the Images panel's Insert and the checks' Go to. A Go to
 	// with the code hidden shows it first and runs once the code panel is ready.
 	const controls = useRef<CodeControls | null>(null);
@@ -247,6 +305,33 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const showCode = views.includes('code');
 	const showPreview = views.includes('preview');
 	const components = useComponents(editor, controls);
+	// The Interactive version runs on the frames server, from the CSS as compiled for the preview.
+	const compiledCss =
+		css === undefined
+			? null
+			: !usesTailwind(css)
+				? css
+				: preview.tailwind.css === css
+					? preview.tailwind.compiled
+					: null;
+	const live = useInteractivePreview({
+		templateId: templateId as Id<'templates'>,
+		enabled: interactive !== undefined && !showStatic && showPreview,
+		html: html ?? '',
+		css: compiledCss,
+		manifest: interactive?.manifest ?? []
+	});
+	const liveCanvas = interactive
+		? {
+				state: live.state,
+				reducedMotion,
+				onReducedMotion: setReducedMotion,
+				onSelect: (slot: number) => {
+					if (slot < interactive.manifest.length) components.setSelected(slot);
+				},
+				onStatus: live.onStatus
+			}
+		: undefined;
 	// The panel shows for an interactive draft; for a static one, once the designer opens it.
 	const [panelOpen, setPanelOpen] = useState(false);
 	const showPanel = interactiveOn && (interactive !== undefined || panelOpen);
@@ -387,6 +472,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 									width={frameWidth}
 									version={interactive ? (showStatic ? 'static' : 'interactive') : undefined}
 									onVersion={setVersion}
+									live={liveCanvas}
 								/>
 							</ResizablePanel>
 						</ResizablePanelGroup>
@@ -403,6 +489,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 							width={frameWidth}
 							version={interactive ? (showStatic ? 'static' : 'interactive') : undefined}
 							onVersion={setVersion}
+							live={liveCanvas}
 						/>
 					)}
 				</div>

@@ -6,6 +6,7 @@ import {
 	maxFrameHeight,
 	parseAppMessage,
 	parseFrameMessage,
+	parsePreviewMessage,
 	rateLimiter,
 	wire
 } from './bridge';
@@ -105,5 +106,36 @@ describe('rateLimiter', () => {
 		expect([allow(0), allow(10), allow(20)]).toEqual([true, true, false]);
 		expect(allow(999)).toBe(false);
 		expect(allow(1_000)).toBe(true);
+	});
+});
+
+describe('parsePreviewMessage (issue 77)', () => {
+	test.each([
+		[{ type: 'select', slot: 0 }],
+		[{ type: 'select', slot: 19 }],
+		[{ type: 'status', state: 'mounted', mounted: 2, failed: 1 }],
+		[{ type: 'status', state: 'refused' }]
+	])('%j is accepted', (message) => {
+		expect(parsePreviewMessage(wire(message as never))).toEqual(message);
+	});
+
+	test.each([
+		[{ type: 'select', slot: 20 }],
+		[{ type: 'select', slot: -1 }],
+		[{ type: 'select', slot: 1.5 }],
+		[{ type: 'select', slot: '1' }],
+		[{ type: 'select', slot: 1, name: 'countdown' }],
+		[{ type: 'status', state: 'mounted', mounted: 21, failed: 0 }],
+		[{ type: 'status', state: 'mounted', mounted: 1 }],
+		[{ type: 'status', state: 'refused', reason: 'Sign in again' }],
+		[{ type: 'status', state: 'done' }]
+	])('%j is dropped', (message) => {
+		expect(parsePreviewMessage(wire(message as never))).toBeNull();
+	});
+
+	test('needs the bridge mark, and is never a reader’s message', () => {
+		expect(parsePreviewMessage({ type: 'select', slot: 0 })).toBeNull();
+		expect(parseFrameMessage(wire({ type: 'select', slot: 0 }))).toBeNull();
+		expect(parseFrameMessage(wire({ type: 'status', state: 'refused' }))).toBeNull();
 	});
 });

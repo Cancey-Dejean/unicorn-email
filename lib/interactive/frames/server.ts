@@ -11,7 +11,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 	// query are used.
 	const url = new URL(req.url ?? '/', 'https://frames.invalid');
 	const response = await handleFrameRequest(
-		new Request(url, { method: req.method ?? 'GET' }),
+		new Request(url, {
+			method: req.method ?? 'GET',
+			// The one request header the handler reads: previews are served only into a frame.
+			headers: { 'Sec-Fetch-Dest': String(req.headers['sec-fetch-dest'] ?? '') }
+		}),
 		__FRAMES_CONFIG__
 	);
 	res.statusCode = response.status;

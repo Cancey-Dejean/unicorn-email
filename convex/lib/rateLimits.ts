@@ -15,6 +15,8 @@ const hour = 60 * 60_000;
 export const rateLimits = {
 	/** Per member. */
 	autosave: { limit: 1200, window: hour },
+	/** Interactive previews written, unchanged ones not counted (issue 77). Per member. */
+	preview: { limit: 1200, window: hour },
 	/** Named saves and restores, which each add a revision. Per member. */
 	saveVersion: { limit: 120, window: hour },
 	/** New templates, copies and promotions. Per member. */

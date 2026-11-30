@@ -1,4 +1,4 @@
-import type { Doc } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { isEnabled } from '../featureFlags';
 import { registry } from '../../lib/interactive/registry';
@@ -76,4 +76,73 @@ export async function signedInteractiveLink(
 		s: await signContentLink(secret, claims, 'interactive')
 	});
 	return { url: `${origin}${framePathPrefix}${artifact._id}?${query}`, expires };
+}
+
+/** The path the frames server serves a studio preview at (issue 77), held to the handler's by a test. */
+export const previewFramePathPrefix = '/preview/';
+
+/**
+ * A preview link's claims, in the shape every signed link has: the template stands where a
+ * promotion would, and the preview's version where an artifact would. Signed for the
+ * `interactive-preview` purpose, so it reads as
+ * `interactive-preview-link:v1|<template ID>|<version>|<expires>` and no other route accepts it.
+ */
+export function previewClaims({
+	templateId,
+	version,
+	expires
+}: {
+	templateId: string;
+	version: string;
+	expires: number;
+}) {
+	return { promotionId: templateId, artifactId: version, expires };
+}
+
+/** Why the studio can't show a draft's interactive preview, for the line under the canvas. */
+export type PreviewUnavailable =
+	| { reason: 'off' }
+	| { reason: 'not-set-up' }
+	| { reason: 'none' }
+	| { reason: 'withdrawn'; component: string };
+
+/**
+ * A signed link to a template's interactive preview on the frames server (ADR-004, issue 77), or
+ * why there is none. The caller checks membership first.
+ */
+export async function signedPreviewLink(
+	ctx: QueryCtx,
+	{ templateId, expires }: { templateId: Id<'templates'>; expires: number }
+): Promise<{ url: string; expires: number; version: string } | PreviewUnavailable> {
+	if (!(await isEnabled(ctx, 'interactivePromotions'))) return { reason: 'off' };
+	const secret = process.env.CONTENT_SIGNING_SECRET;
+	const origin = framesOrigin();
+	if (!secret || !origin) return { reason: 'not-set-up' };
+	const preview = await ctx.db
+		.query('interactivePreviews')
+		.withIndex('by_template', (q) => q.eq('templateId', templateId))
+		.unique();
+	if (preview === null) return { reason: 'none' };
+	const gone = firstWithdrawn(preview.manifest);
+	if (gone !== null) return { reason: 'withdrawn', component: gone };
+	const query = new URLSearchParams({
+		v: preview.version,
+		e: String(expires),
+		s: await signContentLink(
+			secret,
+			previewClaims({ templateId, version: preview.version, expires }),
+			'interactive-preview'
+		)
+	});
+	return {
+		url: `${origin}${previewFramePathPrefix}${templateId}?${query}`,
+		expires,
+		version: preview.version
+	};
+}
+
+/** The first component, as `name@version`, that isn't live in the registry, or null. */
+export function firstWithdrawn(manifest: Manifest) {
+	const gone = manifest.find((component) => !manifestIsLive([component]));
+	return gone ? `${gone.name}@${gone.version}` : null;
 }
