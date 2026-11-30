@@ -1,0 +1,233 @@
+// The studio's side of an interactive draft (issue 77, design 29): where its slots are in the
+// HTML, putting one in and taking one out, and the problems the components panel lists. Pure
+// functions, so the panel and its tests share them.
+//
+// Problems come from the same code that checks a manifest when it's stored (`validateManifest`'s
+// `validateProps`, and the sanitizer's slot count), so the studio never passes something publish
+// would refuse, or the other way round.
+import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import type { Doc } from '@/convex/_generated/dataModel';
+import { maxManifestComponents } from '@/convex/lib/interactive/manifest';
+import { validateProps } from '@/convex/lib/interactive/props';
+import { sanitizeFragment, slotTag } from '@/convex/lib/sanitize/html';
+import type { RegistryEntry } from './registry';
+import { studioDocs } from './studio-docs';
+
+/** An interactive draft's components and static version, as `templates` stores them. */
+export type InteractiveDraft = NonNullable<Doc<'templates'>['interactive']>;
+export type PlacedComponent = InteractiveDraft['manifest'][number];
+
+/** An empty slot, as Insert writes it. */
+export const slotMarkup = `<${slotTag}></${slotTag}>`;
+
+type Node = DefaultTreeAdapterMap['childNode'] | DefaultTreeAdapterMap['parentNode'];
+
+/** Where each slot is in `html`, in document order: from its `<` to the end of its end tag. */
+export function slotRanges(html: string): { from: number; to: number }[] {
+	const ranges: { from: number; to: number }[] = [];
+	const walk = (node: Node) => {
+		if ('tagName' in node && node.tagName === slotTag && node.sourceCodeLocation) {
+			const { startOffset, endOffset } = node.sourceCodeLocation;
+			ranges.push({ from: startOffset, to: endOffset });
+		}
+		if ('childNodes' in node) for (const child of node.childNodes) walk(child);
+	};
+	walk(parseFragment(html, { sourceCodeLocationInfo: true }));
+	return ranges;
+}
+
+/** How many slots the sanitizer keeps in `html`: the count publish checks the manifest against. */
+export function slotCount(html: string) {
+	return sanitizeFragment(html, { slots: true }).slots;
+}
+
+/** The manifest index a slot written at `offset` in `html` takes: the slots before it. */
+export function slotIndexAt(html: string, offset: number) {
+	return slotRanges(html).filter((range) => range.from < offset).length;
+}
+
+/** `html` without its `index`th slot, and the line break after it if there is one. */
+export function removeSlot(html: string, index: number) {
+	const range = slotRanges(html)[index];
+	if (!range) return html;
+	const to = html[range.to] === '\n' ? range.to + 1 : range.to;
+	return html.slice(0, range.from) + html.slice(to);
+}
+
+/** A first static version: the interactive HTML with each slot marked for its text. */
+export function staticFromInteractive(html: string) {
+	let index = 0;
+	let out = '';
+	let at = 0;
+	for (const range of slotRanges(html)) {
+		index++;
+		out += `${html.slice(at, range.from)}<!-- Component ${index}: write it here as text -->`;
+		at = range.to;
+	}
+	return out + html.slice(at);
+}
+
+export type StudioProblem = {
+	id: string;
+	level: 'blocking' | 'warning';
+	title: string;
+	detail: string;
+	/** Where to look, e.g. "Component 2 · Accordion". */
+	where: string;
+	/** The placed component it belongs to, by index. */
+	component?: number;
+	/** The prop it belongs to, e.g. `items.2.title`. */
+	field?: string;
+};
+
+/** A component's title, or its registry name when the studio has no docs for it. */
+export const componentTitle = (name: string) => studioDocs[name]?.title ?? name;
+
+/** The label for the prop at `path` (`items.2.title` gives "Question 3"). */
+export function fieldLabel(name: string, path: string) {
+	const parts = path.split('.');
+	const key = parts.filter((part) => !/^\d+$/.test(part)).join('.');
+	const docs = studioDocs[name]?.fields[key];
+	// A list item by its number, e.g. "Question 3", for `items.2`.
+	const isItem = /^\d+$/.test(parts.at(-1) ?? '');
+	const label = (isItem ? docs?.item : undefined) ?? docs?.label ?? key.split('.').at(-1) ?? path;
+	const item = parts.findLast((part) => /^\d+$/.test(part));
+	return item === undefined ? label : `${label} ${Number(item) + 1}`;
+}
+
+/** `props.items[2].title is required` as the field `items.2.title` and `is required`. */
+export function parsePropProblem(problem: string): { field: string; message: string } {
+	const match = /^props((?:\.[A-Za-z0-9]+|\[\d+\])*) (.+)$/.exec(problem);
+	if (!match) return { field: '', message: problem };
+	const field = match[1]!.replace(/\[(\d+)\]/g, '.$1').replace(/^\./, '');
+	return { field, message: match[2]! };
+}
+
+const passThrough = (html: string) => html;
+
+/** The value at `path` (`items.2.title`) in `props`, or undefined. */
+function valueAt(props: unknown, path: string): unknown {
+	let value = props;
+	for (const key of path.split('.')) {
+		if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) return undefined;
+		value = (value as Record<string, unknown>)[key];
+	}
+	return value;
+}
+
+/**
+ * Everything wrong with an interactive draft, blocking ones first. A blocking problem is one
+ * publish would refuse; a warning is worth knowing but doesn't stop it.
+ */
+export function findProblems(
+	{ html, interactive }: { html: string; interactive: InteractiveDraft },
+	registry: readonly RegistryEntry[],
+	now = Date.now()
+): StudioProblem[] {
+	const problems: StudioProblem[] = [];
+	const { manifest, fallbackHtml } = interactive;
+	const slots = slotCount(html);
+
+	if (manifest.length === 0)
+		problems.push({
+			id: 'none',
+			level: 'blocking',
+			title: 'No components placed',
+			detail: 'Insert a component, or make the promotion static again.',
+			where: 'Components'
+		});
+	else if (manifest.length > maxManifestComponents)
+		problems.push({
+			id: 'too-many',
+			level: 'blocking',
+			title: `More than ${maxManifestComponents} components`,
+			detail: `A promotion can place up to ${maxManifestComponents}. Remove ${manifest.length - maxManifestComponents}.`,
+			where: 'Components'
+		});
+	if (manifest.length > 0 && slots !== manifest.length)
+		problems.push({
+			id: 'slots',
+			level: 'blocking',
+			title: 'Slots and components don’t match',
+			detail: `The HTML has ${slots} ${slots === 1 ? 'slot' : 'slots'} for ${manifest.length} ${manifest.length === 1 ? 'component' : 'components'}. Each component needs its own empty ${slotMarkup}, in the same order.`,
+			where: 'HTML'
+		});
+
+	manifest.forEach((item, index) => {
+		const where = `Component ${index + 1} · ${componentTitle(item.name)}`;
+		const entry = registry.find((e) => e.name === item.name && e.version === item.version);
+		if (!entry) {
+			problems.push({
+				id: `missing-${index}`,
+				level: 'blocking',
+				title: `${item.name}@${item.version} isn’t an approved component`,
+				detail: 'Remove it and insert an approved one.',
+				where,
+				component: index
+			});
+			return;
+		}
+		if (entry.withdrawn) {
+			problems.push({
+				id: `withdrawn-${index}`,
+				level: 'blocking',
+				title: `${item.name}@${item.version} was withdrawn`,
+				detail: `${entry.withdrawn.reason} Remove it, or insert a newer version once one is approved.`,
+				where,
+				component: index
+			});
+			return;
+		}
+		const result = validateProps(entry.props, item.props, passThrough);
+		if (!result.ok) {
+			result.problems.forEach((text, n) => {
+				const { field, message: said } = parsePropProblem(text);
+				const message =
+					said === 'must be at least 1 characters' || valueAt(item.props, field) === ''
+						? 'can’t be empty'
+						: said;
+				const label = field ? fieldLabel(item.name, field) : 'Its props';
+				problems.push({
+					id: `prop-${index}-${n}`,
+					level: 'blocking',
+					title: `${label} ${message}`,
+					detail: `${label} ${message}.`,
+					where: field ? `${where} · ${label}` : where,
+					component: index,
+					field: field || undefined
+				});
+			});
+		}
+		const endsAt = (item.props as { endsAt?: unknown } | null)?.endsAt;
+		if (item.name === 'countdown' && typeof endsAt === 'string' && Date.parse(endsAt) < now)
+			problems.push({
+				id: `ended-${index}`,
+				level: 'warning',
+				title: 'The countdown has already ended',
+				detail: 'Readers will see its “When it ends” text in place of the tiles.',
+				where: `${where} · ${fieldLabel(item.name, 'endsAt')}`,
+				component: index,
+				field: 'endsAt'
+			});
+	});
+
+	if (fallbackHtml.trim() === '')
+		problems.push({
+			id: 'static',
+			level: 'blocking',
+			title: 'Write a static version',
+			detail:
+				'Readers see it when script is off, when interactive promotions are switched off, or when a component is withdrawn.',
+			where: 'Static version'
+		});
+	else if (slotRanges(fallbackHtml).length > 0)
+		problems.push({
+			id: 'static-slots',
+			level: 'warning',
+			title: 'The static version has slots',
+			detail: 'It can’t hold components, so its slots are removed when it’s published.',
+			where: 'Static version'
+		});
+
+	return problems.sort((a, b) => Number(a.level === 'warning') - Number(b.level === 'warning'));
+}

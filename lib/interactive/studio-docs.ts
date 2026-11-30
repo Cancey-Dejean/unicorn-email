@@ -1,0 +1,213 @@
+// What the studio says about each registry component (issue 77, design 29): its title and a line
+// on what it does for Insert, a label and hint for each prop in its form, and the "For designers"
+// notes: custom properties, `::part()` names, a CSS sample and what to write in the static
+// version.
+//
+// Kept apart from `registry.ts` so the reviewed registry, and the runtime bundle built from it,
+// don't change for studio wording. `studio-docs.test.ts` checks every registry entry has docs, that
+// every prop documented is in its schema, and that every custom property and part named here is in
+// the component's code in `runtime/`.
+
+/** A name and a few words on what it styles or means. */
+export type DocRow = { name: string; note: string };
+
+/** How a prop shows in the props form. Keyed by its path, with list items unnumbered. */
+export type FieldDoc = {
+	label: string;
+	hint?: string;
+	/** For a list: what one of its items is called, e.g. "Question". */
+	item?: string;
+};
+
+export type ComponentDocs = {
+	title: string;
+	summary: string;
+	/** By path: `label`, `items.title` for each item's title. Unlisted fields use their name. */
+	fields: Readonly<Record<string, FieldDoc>>;
+	/** What a new one starts with, so it passes its schema straight away where it can. */
+	starter: () => unknown;
+	properties: readonly DocRow[];
+	parts: readonly DocRow[];
+	events: readonly DocRow[];
+	css: string;
+	/** What to write in the static version in its place. */
+	staticVersion: string;
+};
+
+/** A month from now at midnight, in the designer's own time zone, for a new countdown. */
+function aMonthFromNow() {
+	const date = new Date();
+	date.setMonth(date.getMonth() + 1);
+	date.setHours(23, 59, 0, 0);
+	return withOffset(date);
+}
+
+/** `date` as ISO 8601 in the browser's time zone, with its offset, e.g. `…T23:59:00-05:00`. */
+export function withOffset(date: Date) {
+	const pad = (n: number) => String(Math.abs(n)).padStart(2, '0');
+	const offset = -date.getTimezoneOffset();
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:00${offset < 0 ? '-' : '+'}${pad(Math.trunc(offset / 60))}:${pad(offset % 60)}`;
+}
+
+export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
+	countdown: {
+		title: 'Countdown',
+		summary: 'Days, hours, minutes and seconds to a time you set. Pauses off screen.',
+		fields: {
+			endsAt: {
+				label: 'Ends at',
+				hint: 'In your time zone. Readers see the time left, wherever they are.'
+			},
+			label: { label: 'Label', hint: 'Above the tiles, and what screen readers hear.' },
+			endedText: { label: 'When it ends', hint: 'Shown in place of the tiles.' },
+			units: { label: 'Smallest unit' },
+			unitLabels: {
+				label: 'Tile labels',
+				hint: 'For a promotion not in English. Leave out to use days, hours, minutes, seconds.'
+			},
+			'unitLabels.days': { label: 'Days' },
+			'unitLabels.hours': { label: 'Hours' },
+			'unitLabels.minutes': { label: 'Minutes' },
+			'unitLabels.seconds': { label: 'Seconds' }
+		},
+		starter: () => ({
+			endsAt: aMonthFromNow(),
+			label: 'Sale ends in',
+			endedText: 'The sale has ended.'
+		}),
+		properties: [
+			{ name: '--countdown-tile-bg', note: 'the tiles' },
+			{ name: '--countdown-tile-fg', note: 'the numbers' },
+			{ name: '--countdown-accent', note: 'the tiles in the last hour' },
+			{ name: '--countdown-radius', note: 'tile corners' },
+			{ name: '--countdown-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the label' },
+			{ name: 'unit', note: 'one tile' },
+			{ name: 'value', note: 'a number; also `final` in the last hour' },
+			{ name: 'label', note: 'the word under a number' },
+			{ name: 'ended', note: 'the text once it ends' }
+		],
+		events: [{ name: 'ended', note: 'it reached zero while the reader had it open' }],
+		css: 'unicorn-slot {\n  --countdown-tile-bg: #1c1917;\n  --countdown-accent: #b45309;\n}\nunicorn-slot::part(value final) {\n  font-weight: 700;\n}',
+		staticVersion: 'Write the end date and time as text, e.g. “Sale ends 31 December at midnight”.'
+	},
+	carousel: {
+		title: 'Carousel',
+		summary: 'A row of cards readers swipe, the next one peeking in. Never moves by itself.',
+		fields: {
+			label: { label: 'Label', hint: 'Above the cards, and what screen readers hear.' },
+			slides: { label: 'Cards', item: 'Card' },
+			'slides.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'slides.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			'slides.title': { label: 'Title' },
+			'slides.caption': { label: 'Caption' },
+			'slides.link': { label: 'Link', hint: 'Opens in a new tab. An absolute https: URL.' },
+			'slides.linkText': { label: 'Link text', hint: 'Without it, the title is the link.' },
+			aspect: { label: 'Image shape' },
+			perView: { label: 'Cards in view', hint: '“two” shows two and a bit on a wide screen.' }
+		},
+		starter: () => ({
+			label: 'The collection',
+			slides: [
+				{ image: '', alt: '', title: 'First card' },
+				{ image: '', alt: '', title: 'Second card' }
+			]
+		}),
+		properties: [
+			{ name: '--carousel-card-bg', note: 'the cards' },
+			{ name: '--carousel-control-bg', note: 'the arrows' },
+			{ name: '--carousel-control-fg', note: 'the arrows’ icons' },
+			{ name: '--carousel-radius', note: 'card corners' },
+			{ name: '--carousel-gap', note: 'space between cards' },
+			{ name: '--carousel-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the label' },
+			{ name: 'previous', note: 'the back arrow' },
+			{ name: 'next', note: 'the forward arrow' },
+			{ name: 'slide', note: 'one card' },
+			{ name: 'image', note: 'its image' },
+			{ name: 'title', note: 'its title' },
+			{ name: 'caption', note: 'its caption' },
+			{ name: 'link', note: 'its link' }
+		],
+		events: [
+			{ name: 'browsed', note: 'moved past the first card, once' },
+			{ name: 'opened', note: 'opened a card’s link' }
+		],
+		css: 'unicorn-slot {\n  --carousel-card-bg: #f5f5f4;\n}\nunicorn-slot::part(slide) {\n  border: 1px solid #d6d3d1;\n}',
+		staticVersion: 'Show the cards stacked, or just the first, each with an ordinary link.'
+	},
+	accordion: {
+		title: 'Accordion',
+		summary: 'Questions in separate cards, each opening to show its answer.',
+		fields: {
+			label: {
+				label: 'Label',
+				hint: 'A heading above the questions, and the name screen readers hear.'
+			},
+			items: { label: 'Questions', item: 'Question' },
+			'items.title': { label: 'Question' },
+			'items.body': { label: 'Answer', hint: 'Bold, italics, lists and links are kept.' },
+			openFirst: { label: 'Start with the first answer open' },
+			allowMultiple: { label: 'Let several answers be open at once' }
+		},
+		starter: () => ({
+			items: [
+				{ title: 'First question', body: 'Its answer.' },
+				{ title: 'Second question', body: 'Its answer.' }
+			]
+		}),
+		properties: [
+			{ name: '--accordion-card-bg', note: 'a closed card' },
+			{ name: '--accordion-open-bg', note: 'the open card’s tint' },
+			{ name: '--accordion-border', note: 'card borders' },
+			{ name: '--accordion-radius', note: 'card corners' },
+			{ name: '--accordion-gap', note: 'space between cards' },
+			{ name: '--accordion-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the label' },
+			{ name: 'item', note: 'one card' },
+			{ name: 'summary', note: 'the question' },
+			{ name: 'marker', note: 'the chevron' },
+			{ name: 'body', note: 'the answer' }
+		],
+		events: [{ name: 'expanded', note: 'the reader opened an answer, once; never which' }],
+		css: 'unicorn-slot {\n  --accordion-open-bg: #fef3c7;\n  --accordion-radius: 4px;\n}',
+		staticVersion: 'Write every question with its answer under it, all open.'
+	}
+};
+
+/** The general notes under "For designers", for every component. */
+export const designerNotes: readonly { label: string; text: string }[] = [
+	{
+		label: 'Only approved components',
+		text: 'You place components Unicorn Email has reviewed and set their props. No script you write ever runs.'
+	},
+	{
+		label: 'Slots',
+		text: 'Each component goes where an empty <unicorn-slot></unicorn-slot> is in your HTML, in order: the first component in the first slot. A slot keeps no attributes or content.'
+	},
+	{
+		label: 'The static version',
+		text: 'Required before you publish. Readers see it with script off, when interactive promotions are switched off, or when a component is withdrawn.'
+	},
+	{
+		label: 'Styling',
+		text: 'Your CSS can’t reach inside a component. Style it from the slot with its custom properties and ::part() names.'
+	},
+	{
+		label: 'Reduced motion',
+		text: 'Each component calms its own motion for readers who ask. Preview it with the Reduced motion switch.'
+	},
+	{
+		label: 'What’s reported',
+		text: 'Only the events a component lists, by name. Never what a reader typed or chose.'
+	}
+];

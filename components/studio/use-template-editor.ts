@@ -11,6 +11,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import type { InteractiveDraft } from '@/lib/interactive/studio';
 import { saveBlocker, type SaveBlocker } from '@/lib/template-source';
 
 /** How long typing has to pause before an autosave. */
@@ -18,7 +19,8 @@ const autosaveDelay = 800;
 /** How long to wait before trying again when a save fails for any other reason. */
 const retryDelay = 5000;
 
-export type Source = { html: string; css: string };
+/** The working copy. `interactive` is set for an interactive draft (issue 77). */
+export type Source = { html: string; css: string; interactive?: InteractiveDraft };
 
 /** The newer copy someone else saved, from a refused save. */
 export type Theirs = Source & { version: number; updatedAt: number; updatedByName?: string };
@@ -37,7 +39,26 @@ type Result = { status: 'saved'; version: number } | { status: 'conflict'; their
 /** How a save, a saved version or a restore went. */
 export type Outcome = 'saved' | 'conflict' | 'blocked' | 'failed';
 
-const same = (a: Source, b: Source) => a.html === b.html && a.css === b.css;
+const sameInteractive = (a?: InteractiveDraft, b?: InteractiveDraft) =>
+	a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: Source, b: Source) =>
+	a.html === b.html && a.css === b.css && sameInteractive(a.interactive, b.interactive);
+const copyOf = (source: Source): Source => ({
+	html: source.html,
+	css: source.css,
+	interactive: source.interactive
+});
+const blockerOf = (source: Source) => saveBlocker(source.html, source.css, source.interactive);
+
+/**
+ * What a write sends for `interactive`: left out while it is as last saved, so the server keeps
+ * its own, or the new value, with null for a draft made static again.
+ */
+function interactiveToSend(current: Source, saved: Source | null) {
+	return saved && sameInteractive(current.interactive, saved.interactive)
+		? undefined
+		: (current.interactive ?? null);
+}
 
 export function useTemplateEditor(templateId: string) {
 	const id = templateId as Id<'templates'>;
@@ -63,18 +84,20 @@ export function useTemplateEditor(templateId: string) {
 	};
 	const queue = useRef<Promise<unknown>>(Promise.resolve());
 	const draftRef = useRef(draft);
+	const savedRef = useRef(saved);
 	useEffect(() => {
 		draftRef.current = draft;
+		savedRef.current = saved;
 	});
 
 	const dirty = draft !== null && saved !== null && !same(draft, saved);
-	const blocker = dirty && draft ? saveBlocker(draft.html, draft.css) : null;
+	const blocker = dirty && draft ? blockerOf(draft) : null;
 
 	// Take the server's copy when it first loads, and whenever it moves past ours while there
 	// is nothing unsaved here to lose. Versions only grow, so an older copy still in flight from
 	// before our own save is never taken. Done while rendering, so the stale copy never shows.
 	if (server && !busy && !conflict && (draft === null || (!dirty && server.version > base))) {
-		const copy = { html: server.html, css: server.css };
+		const copy = copyOf(server);
 		setDraft(copy);
 		setSaved(copy);
 		setBaseState(server.version);
@@ -120,9 +143,17 @@ export function useTemplateEditor(templateId: string) {
 	/** Autosaves what is on screen now. */
 	const flush = useCallback(async (): Promise<Outcome> => {
 		const current = draftRef.current;
-		if (current === null || saveBlocker(current.html, current.css)) return 'blocked';
+		if (current === null || blockerOf(current)) return 'blocked';
+		const interactive = interactiveToSend(current, savedRef.current);
 		return await write(
-			(expectedVersion) => autosaveMutation({ templateId: id, expectedVersion, ...current }),
+			(expectedVersion) =>
+				autosaveMutation({
+					templateId: id,
+					expectedVersion,
+					html: current.html,
+					css: current.css,
+					interactive
+				}),
 			current
 		);
 	}, [autosaveMutation, id, write]);
@@ -152,15 +183,28 @@ export function useTemplateEditor(templateId: string) {
 		status,
 		setHtml: (html: string) => setDraft((d) => (d ? { ...d, html } : d)),
 		setCss: (css: string) => setDraft((d) => (d ? { ...d, css } : d)),
+		/** Changes the components and static version; returning undefined makes the draft static. */
+		setInteractive: (
+			change: (current: InteractiveDraft | undefined) => InteractiveDraft | undefined
+		) => setDraft((d) => (d ? { ...d, interactive: change(d.interactive) } : d)),
 		flush,
 
 		/** Saves what is on screen as a named revision in the history. */
 		saveVersion: async (note: string): Promise<Outcome> => {
 			const current = draftRef.current;
 			if (conflict) return 'conflict';
-			if (current === null || saveBlocker(current.html, current.css)) return 'blocked';
+			if (current === null || blockerOf(current)) return 'blocked';
+			const interactive = interactiveToSend(current, savedRef.current);
 			return await write(
-				(expectedVersion) => saveMutation({ templateId: id, expectedVersion, note, ...current }),
+				(expectedVersion) =>
+					saveMutation({
+						templateId: id,
+						expectedVersion,
+						note,
+						html: current.html,
+						css: current.css,
+						interactive
+					}),
 				current
 			);
 		},
@@ -181,7 +225,7 @@ export function useTemplateEditor(templateId: string) {
 		/** Conflict: drop the edits here and continue from their copy. */
 		loadTheirs: () => {
 			if (!conflict) return;
-			const copy = { html: conflict.html, css: conflict.css };
+			const copy = copyOf(conflict);
 			setDraft(copy);
 			setSaved(copy);
 			setBase(conflict.version);
@@ -191,7 +235,7 @@ export function useTemplateEditor(templateId: string) {
 		/** Conflict: keep the edits here; the next autosave writes them over their copy. */
 		keepMine: () => {
 			if (!conflict) return;
-			setSaved({ html: conflict.html, css: conflict.css });
+			setSaved(copyOf(conflict));
 			setBase(conflict.version);
 			setConflict(null);
 		}

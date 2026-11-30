@@ -718,6 +718,18 @@ describe('interactive drafts (issue 77)', () => {
 		).toEqual({ status: 'saved', version: 3 });
 	});
 
+	test('the editor is told whether interactive promotions are available', async () => {
+		const off = await withFlag(false);
+		expect(
+			(await off.owner.query(api.templates.get, { templateId: off.templateId }))
+				.interactiveAvailable
+		).toBe(false);
+		const on = await withFlag();
+		expect(
+			(await on.owner.query(api.templates.get, { templateId: on.templateId })).interactiveAvailable
+		).toBe(true);
+	});
+
 	test('saving keeps the components and static version with the draft and its history', async () => {
 		const { owner, templateId } = await withFlag();
 		await owner.mutation(api.templates.save, {
