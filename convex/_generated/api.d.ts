@@ -63,6 +63,7 @@ import type * as lib_tailwind_index from "../lib/tailwind/index.js";
 import type * as lib_team from "../lib/team.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as lib_verification from "../lib/verification.js";
+import type * as loadTest from "../loadTest.js";
 import type * as memberships from "../memberships.js";
 import type * as notificationSender from "../notificationSender.js";
 import type * as notifications from "../notifications.js";
@@ -143,6 +144,7 @@ declare const fullApi: ApiFromModules<{
   "lib/team": typeof lib_team;
   "lib/templateLimits": typeof lib_templateLimits;
   "lib/verification": typeof lib_verification;
+  loadTest: typeof loadTest;
   memberships: typeof memberships;
   notificationSender: typeof notificationSender;
   notifications: typeof notifications;

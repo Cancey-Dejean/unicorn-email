@@ -1,0 +1,85 @@
+// The fan-out load test (issue 80), at a size convex-test can run: it sets up, fans out through
+// the real fan-out, reports, and tears down everything it made.
+import { convexTest } from 'convex-test';
+import { ConvexError } from 'convex/values';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
+import { internal } from './_generated/api';
+import { batchSize } from './fanout';
+import { seedBatch } from './loadTest';
+import schema from './schema';
+import { modules } from './test.setup';
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.stubEnv('LOAD_TEST', 'on');
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+});
+
+const tables = [
+	'users',
+	'publishers',
+	'subscriptions',
+	'followerCounts',
+	'promotions',
+	'publicationRevisions',
+	'renderArtifacts',
+	'campaigns',
+	'deliveryJobs',
+	'inboxDeliveries'
+] as const;
+
+describe('load test', () => {
+	test('fans out to every follower, reports it, and tears down everything it made', async () => {
+		const t = convexTest(schema, modules);
+		const followers = seedBatch + batchSize + 3;
+		await t.mutation(internal.loadTest.setUp, { followers });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.query(internal.loadTest.report, {})).toMatchObject({
+			followers,
+			campaign: null
+		});
+
+		await t.mutation(internal.loadTest.start, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.query(internal.loadTest.report, {})).toMatchObject({
+			followers,
+			campaign: {
+				status: 'published',
+				audience: followers,
+				delivered: followers,
+				batches: Math.ceil(followers / batchSize),
+				attempts: 0,
+				lastError: null
+			}
+		});
+
+		await t.mutation(internal.loadTest.tearDown, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		const left = await t.run(async (ctx) =>
+			Object.fromEntries(
+				await Promise.all(
+					tables.map(async (table) => [table, (await ctx.db.query(table).collect()).length])
+				)
+			)
+		);
+		expect(left).toEqual(Object.fromEntries(tables.map((table) => [table, 0])));
+		expect(await t.query(internal.loadTest.report, {})).toEqual({ publisher: null });
+	});
+
+	test('runs only where LOAD_TEST is on, and one at a time', async () => {
+		const t = convexTest(schema, modules);
+		await t.mutation(internal.loadTest.setUp, { followers: 1 });
+		const code = (promise: Promise<unknown>) =>
+			promise.then(
+				() => null,
+				(e: ConvexError<{ code: string }>) => e.data.code
+			);
+		expect(await code(t.mutation(internal.loadTest.setUp, { followers: 1 }))).toBe('CONFLICT');
+		vi.stubEnv('LOAD_TEST', '');
+		expect(await code(t.mutation(internal.loadTest.start, {}))).toBe('NOT_AVAILABLE');
+		expect(await code(t.mutation(internal.loadTest.tearDown, {}))).toBe('NOT_AVAILABLE');
+	});
+});
