@@ -2574,7 +2574,7 @@ export const groups: DesignGroup[] = [
 		scope:
 			'Placing approved components in a promotion, setting their props, writing the static version, previewing both with and without reduced motion, and the problems and runtime diagnostics, in the studio editor (07, option 4).',
 		persona: 'designer',
-		status: 'draft',
+		status: 'reviewed',
 		issue: 77,
 		options: [
 			{
