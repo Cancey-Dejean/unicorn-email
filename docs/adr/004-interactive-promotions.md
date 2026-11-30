@@ -145,7 +145,7 @@ How they work (issue 76): neither is checked only once. `signedInteractiveLink` 
 2. #63, the external security review of the static boundary, done before the tier is on for anyone.
 3. #75: the third origin and the registry's CI build.
 4. #76: the runtime, the bridge, the first components, the malicious component tests and the kill switch.
-5. #77: studio design (the design gate applies, design 29), interactive drafts, the components panel, draft previews, and publishing with its checks; then the penetration test and supply-chain review as release gates.
+5. #77: studio design (the design gate applies, design 29), interactive drafts, the components panel, draft previews, and publishing with its checks; then the penetration test ([brief](../security/penetration-test-brief.md)) and the supply-chain review ([record](../security/supply-chain-review.md)) as release gates.
 
 ## Consequences
 
