@@ -75,8 +75,11 @@ Both runs delivered to all 100,000 followers once, with no batch retried and not
 
 Users made before this need their search text written once per deployment (`users:backfillSearchText`, see `docs/production.md`).
 
-| Date | Deployment | Users | No search | `load` | `load follower <last>` | Email lookup |
-| ---- | ---------- | ----- | --------- | ------ | ---------------------- | ------------ |
+| Date       | Deployment      | Users   | No search | `load`             | `follower`         | `load follower 99999` | `99999`    | `nobody`   | Email lookup |
+| ---------- | --------------- | ------- | --------- | ------------------ | ------------------ | --------------------- | ---------- | ---------- | ------------ |
+| 2026-11-30 | `dev/load-test` | 100,001 | 0.71 s    | 2.47 s (100, more) | 1.79 s (100, more) | 1.35 s (1)            | 0.73 s (1) | 0.72 s (0) | 0.68 s (1)   |
+
+Times are wall-clock for each `bunx convex run`, so each includes about 0.7 s of CLI start-up: `nobody`, which reads nothing, took 0.72 s. Every lookup returned the right users, with `more` only where a word was too common to narrow it down. Before this, each of these read all 100,001 users, past Convex's limit of 16,384 documents per query, so none of them would have worked. Making the 100,000 users, now with names, emails and search text, took about two minutes.
 
 ## Known limits it doesn't cover
 
