@@ -92,15 +92,13 @@ test('opening answers reports expanded once, and several stay open', async ({ pa
 	await summaries.nth(0).click();
 	await expect.poll(() => openStates(frame)).toEqual([true, false, true]);
 	await expect.poll(() => engagement(frame)).toBe('expanded;');
-	// The open card takes its tint.
-	const [closed, opened] = await Promise.all(
-		[1, 0].map((n) =>
-			inSlot(frame, '[part="item"]')
-				.nth(n)
-				.evaluate((card) => getComputedStyle(card).backgroundColor)
-		)
-	);
-	expect(opened).not.toBe(closed);
+	// The open card takes its tint, once its 200ms fade has run.
+	const background = (n: number) =>
+		inSlot(frame, '[part="item"]')
+			.nth(n)
+			.evaluate((card) => getComputedStyle(card).backgroundColor);
+	const closed = await background(1);
+	await expect.poll(() => background(0)).not.toBe(closed);
 });
 
 test('each question is a button the keyboard opens', async ({ page }) => {
