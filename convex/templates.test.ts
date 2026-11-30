@@ -5,7 +5,8 @@ import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 import { starters } from './lib/starters';
-import { maxPastPromotions, maxSourceLength } from './lib/templateLimits';
+import { maxManifestComponents } from './lib/interactive/manifest';
+import { maxDraftManifestLength, maxPastPromotions, maxSourceLength } from './lib/templateLimits';
 import { publishRevision, storeArtifact } from './promotions';
 import { modules } from './test.setup';
 
@@ -665,4 +666,259 @@ test('past promotions stop at the most recent few', async () => {
 	const past = await owner.query(api.templates.pastPromotions, { publisherId: alderOak });
 	expect(past).toHaveLength(maxPastPromotions);
 	expect(past[0]?.title).toBe(`Sent ${maxPastPromotions}`);
+});
+
+describe('interactive drafts (issue 77)', () => {
+	const countdown = {
+		name: 'countdown',
+		version: '1.0.0',
+		props: { label: 'Sale ends in', endsAt: '2026-12-31T23:59:00Z' }
+	};
+	const interactive = {
+		manifest: [countdown],
+		fallbackHtml: '<p>Sale ends 31 December.</p>'
+	};
+	const slotted = '<h1>Winter</h1><unicorn-slot></unicorn-slot>';
+
+	/** `withTemplate`, with the `interactivePromotions` flag on unless `flag` is false. */
+	async function withFlag(flag = true) {
+		const fixture = await withTemplate();
+		if (flag) {
+			await fixture.t.run((ctx) =>
+				ctx.db.insert('featureFlags', { name: 'interactivePromotions', enabled: true })
+			);
+		}
+		return fixture;
+	}
+
+	test('is refused while the flag is off, but making a draft static never is', async () => {
+		const { owner, templateId } = await withFlag(false);
+		const write = { templateId, html: slotted, css: '' };
+		expect(
+			await errorCode(
+				owner.mutation(api.templates.autosave, { ...write, expectedVersion: 2, interactive })
+			)
+		).toBe('NOT_AVAILABLE');
+		expect(
+			await errorCode(
+				owner.mutation(api.templates.save, {
+					...write,
+					expectedVersion: 2,
+					interactive,
+					note: 'Countdown'
+				})
+			)
+		).toBe('NOT_AVAILABLE');
+		expect(
+			await owner.mutation(api.templates.autosave, {
+				...write,
+				expectedVersion: 2,
+				interactive: null
+			})
+		).toEqual({ status: 'saved', version: 3 });
+	});
+
+	test('saving keeps the components and static version with the draft and its history', async () => {
+		const { owner, templateId } = await withFlag();
+		await owner.mutation(api.templates.save, {
+			templateId,
+			expectedVersion: 2,
+			html: slotted,
+			css: '',
+			interactive,
+			note: 'Countdown'
+		});
+		expect(await owner.query(api.templates.get, { templateId })).toMatchObject({
+			html: slotted,
+			interactive,
+			version: 3
+		});
+		const [latest] = await historyOf(owner, templateId);
+		expect(await owner.query(api.templates.revision, { revisionId: latest!._id })).toMatchObject({
+			html: slotted,
+			interactive
+		});
+	});
+
+	test('a write that leaves it out keeps it; null makes the draft static', async () => {
+		const { owner, templateId } = await withFlag();
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 2,
+			html: slotted,
+			css: '',
+			interactive
+		});
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 3,
+			html: `${slotted}<p>More</p>`,
+			css: ''
+		});
+		expect(await owner.query(api.templates.get, { templateId })).toMatchObject({
+			version: 4,
+			interactive
+		});
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 4,
+			html: '<h1>Winter</h1>',
+			css: '',
+			interactive: null
+		});
+		const draft = await owner.query(api.templates.get, { templateId });
+		expect(draft.version).toBe(5);
+		expect(draft.interactive).toBeUndefined();
+	});
+
+	test('a conflict returns their components with their source', async () => {
+		const { as, owner, templateId } = await withFlag();
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 2,
+			html: slotted,
+			css: '',
+			interactive
+		});
+		const result = await as('designer').mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 2,
+			html: '<h1>Mine</h1>',
+			css: '',
+			interactive: null
+		});
+		expect(result).toMatchObject({
+			status: 'conflict',
+			theirs: { version: 3, html: slotted, interactive }
+		});
+	});
+
+	test('restore brings a revision’s components back, and a static revision makes it static', async () => {
+		const { owner, templateId } = await withFlag();
+		await owner.mutation(api.templates.save, {
+			templateId,
+			expectedVersion: 2,
+			html: slotted,
+			css: '',
+			interactive,
+			note: 'Countdown'
+		});
+		const [countdownRevision, staticRevision] = await historyOf(owner, templateId);
+
+		await owner.mutation(api.templates.restore, {
+			templateId,
+			revisionId: staticRevision!._id,
+			expectedVersion: 3
+		});
+		const restored = await owner.query(api.templates.get, { templateId });
+		expect(restored).toMatchObject({ html: '<h1>Autumn</h1>', version: 4 });
+		expect(restored.interactive).toBeUndefined();
+
+		await owner.mutation(api.templates.restore, {
+			templateId,
+			revisionId: countdownRevision!._id,
+			expectedVersion: 4
+		});
+		expect(await owner.query(api.templates.get, { templateId })).toMatchObject({
+			html: slotted,
+			interactive,
+			version: 5
+		});
+		// Restoring it again changes nothing, components included.
+		expect(
+			await owner.mutation(api.templates.restore, {
+				templateId,
+				revisionId: countdownRevision!._id,
+				expectedVersion: 5
+			})
+		).toEqual({ status: 'saved', version: 5 });
+		expect(await historyOf(owner, templateId)).toHaveLength(5);
+	});
+
+	test('duplicating or starting a promotion copies the components', async () => {
+		const { owner, alderOak, templateId } = await withFlag();
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 2,
+			html: slotted,
+			css: '',
+			interactive
+		});
+		const copyId = await owner.mutation(api.templates.duplicate, { templateId });
+		expect(await owner.query(api.templates.get, { templateId: copyId })).toMatchObject({
+			interactive
+		});
+		const fromTemplate = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Winter sale',
+			from: { kind: 'template', templateId }
+		});
+		expect(
+			await owner.query(api.templates.get, { templateId: fromTemplate.templateId })
+		).toMatchObject({ interactive });
+		const fromPromotion = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Winter sale again',
+			from: { kind: 'promotion', promotionId: fromTemplate.promotionId }
+		});
+		expect(
+			await owner.query(api.templates.get, { templateId: fromPromotion.templateId })
+		).toMatchObject({ interactive });
+	});
+
+	test('oversized parts are refused', async () => {
+		const { owner, templateId } = await withFlag();
+		const write = (parts: typeof interactive) =>
+			errorCode(
+				owner.mutation(api.templates.autosave, {
+					templateId,
+					expectedVersion: 2,
+					html: slotted,
+					css: '',
+					interactive: parts
+				})
+			);
+		expect(await write({ ...interactive, fallbackHtml: 'x'.repeat(maxSourceLength + 1) })).toBe(
+			'TOO_LARGE'
+		);
+		expect(
+			await write({
+				...interactive,
+				manifest: Array.from({ length: maxManifestComponents + 1 }, () => countdown)
+			})
+		).toBe('TOO_MANY_COMPONENTS');
+		expect(
+			await write({
+				...interactive,
+				manifest: [
+					{ ...countdown, props: { ...countdown.props, label: 'x'.repeat(maxDraftManifestLength) } }
+				]
+			})
+		).toBe('TOO_LARGE');
+	});
+
+	test('an interactive draft can’t be published or sent as a test yet', async () => {
+		const { owner, alderOak } = await withFlag();
+		const { templateId } = await owner.mutation(api.templates.start, {
+			publisherId: alderOak,
+			title: 'Winter sale',
+			from: { kind: 'blank' }
+		});
+		await owner.mutation(api.templates.autosave, {
+			templateId,
+			expectedVersion: 1,
+			html: slotted,
+			css: '',
+			interactive
+		});
+		const message = { templateId, version: 2, subject: 'Winter sale', preheader: '' };
+		expect(
+			await errorCode(
+				owner.action(api.campaigns.publish, { ...message, idempotencyKey: 'winter-sale' })
+			)
+		).toBe('INTERACTIVE_NOT_SUPPORTED');
+		expect(await errorCode(owner.action(api.campaigns.sendTest, message))).toBe(
+			'INTERACTIVE_NOT_SUPPORTED'
+		);
+	});
 });

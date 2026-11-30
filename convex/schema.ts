@@ -160,6 +160,17 @@ export const inboxFolder = v.union(
 	v.literal('archive')
 );
 
+/**
+ * An interactive draft's parts beyond its HTML and CSS (ADR-004, issue 77): the components for
+ * its `<unicorn-slot>` elements, in slot order, and its static version, which shares the CSS.
+ * Untrusted designer input like the rest of the draft: nothing here is checked against the
+ * registry until a preview or publish runs it through `prepareInteractive`.
+ */
+export const interactiveDraft = v.object({
+	manifest: v.array(v.object({ name: v.string(), version: v.string(), props: v.any() })),
+	fallbackHtml: v.string()
+});
+
 // Clerk establishes identity; these tables establish permissions (PLAN.md, "Roles").
 export default defineSchema({
 	/** One row per Clerk user, created by the Clerk webhook or on the first authenticated call. */
@@ -470,6 +481,12 @@ export default defineSchema({
 		html: v.string(),
 		css: v.string(),
 		/**
+		 * Set when the draft is interactive (ADR-004, issue 77): the components for its
+		 * `<unicorn-slot>` elements and its static version. Part of the working copy, so the same
+		 * `version` covers it.
+		 */
+		interactive: v.optional(interactiveDraft),
+		/**
 		 * The concurrency token: bumped by every write to the working copy. A save names the
 		 * version it started from and is refused if someone else wrote since.
 		 */
@@ -510,6 +527,8 @@ export default defineSchema({
 		version: v.number(),
 		html: v.string(),
 		css: v.string(),
+		/** The template's `interactive` this snapshot captured; absent for a static draft. */
+		interactive: v.optional(interactiveDraft),
 		/** What changed, in the author's or the app's words: "New headline", "Restored revision 2". */
 		note: v.string(),
 		createdBy: v.id('users')

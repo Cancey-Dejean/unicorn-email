@@ -118,6 +118,7 @@ export const draftToPublish = internalQuery({
 		await requirePublisherMember(ctx, template.publisherId);
 		const existing =
 			idempotencyKey === undefined ? null : await byKey(ctx, template.publisherId, idempotencyKey);
+		if (existing === null) refuseInteractive(template);
 		return {
 			campaignId: existing?._id ?? null,
 			publisherId: template.publisherId,
@@ -206,7 +207,18 @@ async function promotionToSend(ctx: MutationCtx, template: Doc<'templates'>, ver
 	const publisher = (await ctx.db.get(template.publisherId))!;
 	if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
 	if (template.version !== version) throw new ConvexError({ code: 'CHANGED' });
+	refuseInteractive(template);
 	return { promotion, publisher };
+}
+
+/**
+ * Refuses an interactive draft (issue 77) until publishing stores both its artifacts, so a draft
+ * with components is never published as its interactive HTML with empty slots.
+ */
+function refuseInteractive(template: Doc<'templates'>) {
+	if (template.interactive !== undefined) {
+		throw new ConvexError({ code: 'INTERACTIVE_NOT_SUPPORTED' });
+	}
 }
 
 /** A campaign in one of these is under way; the promotion can't be published again meanwhile. */

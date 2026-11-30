@@ -74,7 +74,8 @@ const refusals: Record<string, string> = {
 	ALREADY_PUBLISHING: 'This promotion is already going out.',
 	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
 	INVALID: 'Check the subject, preheader and time, then try again.',
-	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.'
+	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.',
+	INTERACTIVE_NOT_SUPPORTED: 'Interactive promotions can’t be published or sent as a test yet.'
 };
 
 /** Why `error` refused the publish (`publish`) or the test send (`test`), for the panel. */
