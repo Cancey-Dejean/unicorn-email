@@ -59,7 +59,7 @@
 		"@playwright/test": "^1.65.0",
 		"@storybook/addon-a11y": "^10.6.7",
 		"@storybook/addon-themes": "^10.6.7",
-		"@storybook/nextjs-vite": "^10.6.7",
+		"@storybook/nextjs-vite": "^10.6.9",
 		"@tailwindcss/turbopack": "^4",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/css-tree": "^3.2.0",
