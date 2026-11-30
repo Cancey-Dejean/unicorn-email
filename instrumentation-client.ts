@@ -7,3 +7,8 @@ Sentry.init({
 	...sentryOptions,
 	integrations: [Sentry.captureConsoleIntegration({ levels: ['error'] })]
 });
+
+// Hands App Router navigations to Sentry from Next's own hook rather than its patched router, as
+// the SDK asks. Navigation spans start either way, but tracing is off (no sample rate in
+// `sentryOptions`), so none is ever sent.
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
