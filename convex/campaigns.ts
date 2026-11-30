@@ -14,6 +14,7 @@ import {
 import { assertPublishable, checkTemplate } from './checks';
 import type { Check } from './lib/checks';
 import { requirePublisherMember } from './lib/auth';
+import { followerCount } from './lib/followers';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
@@ -42,16 +43,7 @@ export const minScheduleAhead = minute;
 type Ctx = QueryCtx | MutationCtx;
 
 /** Active followers of a publisher, right now. */
-export async function followerCount(ctx: Ctx, publisherId: Id<'publishers'>) {
-	return (
-		await ctx.db
-			.query('subscriptions')
-			.withIndex('by_publisher_revoked', (q) =>
-				q.eq('publisherId', publisherId).eq('revokedAt', undefined)
-			)
-			.collect()
-	).length;
-}
+export { followerCount };
 
 async function byKey(ctx: Ctx, publisherId: Id<'publishers'>, idempotencyKey: string) {
 	return await ctx.db

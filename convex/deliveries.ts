@@ -1,5 +1,5 @@
 import { ConvexError } from 'convex/values';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { afterDelivery } from './notifications';
 import { activeSubscription } from './subscriptions';
@@ -34,11 +34,32 @@ export async function deliver(
 	const revision = await ctx.db.get(campaign.revisionId);
 	const publisher = await ctx.db.get(campaign.publisherId);
 	if (revision === null || publisher === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	return await insertDelivery(ctx, { campaign, revision, publisher, subscription });
+}
 
+/**
+ * Inserts the delivery, for a caller that has already checked it isn't there and that
+ * `subscription` is active, in this same transaction: the fan-out, which reads each batch's
+ * active subscriptions and its campaign, revision and publisher once (issue 80).
+ */
+export async function insertDelivery(
+	ctx: MutationCtx,
+	{
+		campaign,
+		revision,
+		publisher,
+		subscription
+	}: {
+		campaign: Doc<'campaigns'>;
+		revision: Doc<'publicationRevisions'>;
+		publisher: Doc<'publishers'>;
+		subscription: Doc<'subscriptions'>;
+	}
+): Promise<Id<'inboxDeliveries'>> {
 	const deliveryId = await ctx.db.insert('inboxDeliveries', {
-		subscriberId,
+		subscriberId: subscription.subscriberId,
 		publisherId: campaign.publisherId,
-		campaignId,
+		campaignId: campaign._id,
 		promotionId: campaign.promotionId,
 		revisionId: campaign.revisionId,
 		receivedAt: Date.now(),

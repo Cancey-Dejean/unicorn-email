@@ -3,6 +3,7 @@ import { sources } from '../designs/mock/promotions/sources.generated';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { deliver } from './deliveries';
+import { followersChanged } from './lib/followers';
 import {
 	adminTestPublisher,
 	coreFlowPublisher,
@@ -282,5 +283,9 @@ async function seedInbox(
 		await ctx.db.patch(campaignId, { audience: delivered, delivered });
 	}
 
-	for (const id of toRevoke) await ctx.db.patch(id, { revokedAt: now });
+	for (const id of toRevoke) {
+		const subscription = (await ctx.db.get(id))!;
+		await ctx.db.patch(id, { revokedAt: now });
+		await followersChanged(ctx, subscription.publisherId, -1);
+	}
 }

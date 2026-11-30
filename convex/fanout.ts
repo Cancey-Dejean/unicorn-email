@@ -1,8 +1,8 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation } from './_generated/server';
 import { followerCount } from './campaigns';
-import { deliver } from './deliveries';
+import { insertDelivery } from './deliveries';
 
 // The fan-out of a campaign (issues 48, 49 and 51). Each batch is one mutation over the next page
 // of the publisher's active subscriptions: it delivers to each, saves the cursor and schedules
@@ -13,8 +13,12 @@ import { deliver } from './deliveries';
 // unfollowed before their batch is skipped, and two runs of one job are serialized by the job
 // document they both write. A cron restarts jobs whose chain of batches was lost.
 
-/** Subscriptions per batch, well inside a mutation's read and write limits. */
-export const batchSize = 200;
+/**
+ * Subscriptions per batch, well inside a mutation's read and write limits: each follower is two
+ * reads (their subscription and whether they already have it) and one write. Raised from 200
+ * after the 100,000-follower load test (issue 80, docs/load-testing.md).
+ */
+export const batchSize = 500;
 /** Tries of one batch before the campaign is failed. */
 export const maxAttempts = 5;
 /** The wait before the next try after `attempts` failed ones: 1 s, 2 s, 4 s, 8 s, at most 1 min. */
@@ -65,19 +69,23 @@ export const batch = internalMutation({
 			)
 			.paginate({ cursor: job.cursor, numItems: batchSize });
 
+		// The same for every follower in the batch, so read once (issue 80).
+		const revision = await ctx.db.get(campaign.revisionId);
+		if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		let delivered = 0;
-		for (const { subscriberId } of page.page) {
+		for (const subscription of page.page) {
 			// Already delivered: someone who unfollowed and followed again mid fan-out is listed
-			// twice, and a resumed job may see a page again. Count them once.
+			// twice, and a resumed job may see a page again. Count them once. Each subscription
+			// in the page is active as of this transaction, which is the consent check.
 			const already = await ctx.db
 				.query('inboxDeliveries')
 				.withIndex('by_campaign_subscriber', (q) =>
-					q.eq('campaignId', campaign._id).eq('subscriberId', subscriberId)
+					q.eq('campaignId', campaign._id).eq('subscriberId', subscription.subscriberId)
 				)
 				.unique();
-			if (already === null && (await deliver(ctx, { campaignId: campaign._id, subscriberId }))) {
-				delivered++;
-			}
+			if (already !== null) continue;
+			await insertDelivery(ctx, { campaign, revision, publisher, subscription });
+			delivered++;
 		}
 
 		const now = Date.now();

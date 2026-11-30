@@ -283,7 +283,10 @@ export default defineSchema({
 		key: v.string(),
 		/** When the allowance is back to full. */
 		fullAt: v.number()
-	}).index('by_key', ['key']),
+	})
+		.index('by_key', ['key'])
+		// For the retention clean-up (issue 80): a row whose allowance is full again is no row.
+		.index('by_full_at', ['fullAt']),
 
 	/** Append-only record of SuperAdmin actions. Never updated or deleted. */
 	/**
@@ -319,7 +322,10 @@ export default defineSchema({
 		/** Clerk's session ID, the session token's `sid`. */
 		sid: v.string(),
 		verifiedAt: v.number()
-	}).index('by_sid', ['sid']),
+	})
+		.index('by_sid', ['sid'])
+		// For the retention clean-up (issue 80).
+		.index('by_verified_at', ['verifiedAt']),
 
 	/**
 	 * A publisher's appeal of an admin's decision about them (issue 66): a takedown or a suspension,
@@ -419,6 +425,15 @@ export default defineSchema({
 		.index('by_subscriber_revoked', ['subscriberId', 'revokedAt'])
 		.index('by_publisher_revoked', ['publisherId', 'revokedAt']),
 
+	/**
+	 * A publisher's active followers, kept as each follow and unfollow happens (issue 80), so
+	 * nothing has to read every subscription to count them: see `convex/lib/followers.ts`.
+	 */
+	followerCounts: defineTable({
+		publisherId: v.id('publishers'),
+		count: v.number()
+	}).index('by_publisher', ['publisherId']),
+
 	/** A publisher's promotion. Its content lives in immutable `publicationRevisions`. */
 	promotions: defineTable({
 		publisherId: v.id('publishers'),
@@ -516,7 +531,10 @@ export default defineSchema({
 		/** SHA-256 of what is stored, hex. A preview link names it, so an older link stops working. */
 		version: v.string(),
 		updatedAt: v.number()
-	}).index('by_template', ['templateId']),
+	})
+		.index('by_template', ['templateId'])
+		// For the retention clean-up (issue 80).
+		.index('by_updated_at', ['updatedAt']),
 
 	/**
 	 * A snapshot of a template's working copy, for its history. Inserted once and never patched

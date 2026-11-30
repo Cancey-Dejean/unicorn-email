@@ -1,0 +1,303 @@
+// The fan-out load test (issue 80, docs/load-testing.md). It makes a publisher, "Load test", with
+// as many followers as asked, sends it a campaign through the real fan-out (`fanout.run`), and
+// reports how long the fan-out took. Then it deletes everything it made.
+//
+// Internal functions only, run from the CLI (`scripts/load-test.ts`), and only on a deployment
+// whose `LOAD_TEST` environment variable is `on`. Never set that on production.
+import { ConvexError, v } from 'convex/values';
+import { internal } from './_generated/api';
+import type { Id } from './_generated/dataModel';
+import {
+	internalMutation,
+	internalQuery,
+	type MutationCtx,
+	type QueryCtx
+} from './_generated/server';
+import { followerCount, followersChanged } from './lib/followers';
+import { publishRevision, storeArtifact } from './promotions';
+
+export const loadTestSlug = 'load-test';
+/** Followers made per mutation: two documents each. */
+export const seedBatch = 500;
+/** Documents deleted per mutation when tearing down. */
+export const tearDownBatch = 1000;
+/** The largest audience it will make. */
+export const maxFollowers = 250_000;
+
+const followerId = (n: number) => `load-test-${n}`;
+
+function requireEnabled() {
+	if (process.env.LOAD_TEST !== 'on') {
+		throw new ConvexError({
+			code: 'NOT_AVAILABLE',
+			message: 'Set LOAD_TEST=on on this deployment first. Never on production.'
+		});
+	}
+}
+
+async function loadTestPublisher(ctx: QueryCtx | MutationCtx) {
+	return await ctx.db
+		.query('publishers')
+		.withIndex('by_slug', (q) => q.eq('slug', loadTestSlug))
+		.unique();
+}
+
+/** Makes the publisher and its owner, and starts making `followers` followers in batches. */
+export const setUp = internalMutation({
+	args: { followers: v.number() },
+	returns: v.id('publishers'),
+	handler: async (ctx, { followers }) => {
+		requireEnabled();
+		if (!Number.isInteger(followers) || followers < 1 || followers > maxFollowers) {
+			throw new ConvexError({ code: 'INVALID', field: 'followers', max: maxFollowers });
+		}
+		if (await loadTestPublisher(ctx)) {
+			throw new ConvexError({ code: 'CONFLICT', message: 'Tear down the last load test first.' });
+		}
+		const ownerId = await ctx.db.insert('users', {
+			tokenIdentifier: 'load-test|owner',
+			clerkId: 'load-test-owner'
+		});
+		const publisherId = await ctx.db.insert('publishers', {
+			name: 'Load test',
+			slug: loadTestSlug,
+			status: 'approved',
+			category: 'Other',
+			description: 'Made by the fan-out load test (issue 80). Torn down after.',
+			createdBy: ownerId,
+			verifiedAt: Date.now()
+		});
+		await ctx.db.insert('promotions', {
+			publisherId,
+			title: 'Load test',
+			createdBy: ownerId,
+			status: 'active'
+		});
+		await ctx.scheduler.runAfter(0, internal.loadTest.seedFollowers, {
+			publisherId,
+			from: 0,
+			total: followers
+		});
+		return publisherId;
+	}
+});
+
+export const seedFollowers = internalMutation({
+	args: { publisherId: v.id('publishers'), from: v.number(), total: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { publisherId, from, total }) => {
+		requireEnabled();
+		const to = Math.min(from + seedBatch, total);
+		const now = Date.now();
+		for (let n = from; n < to; n++) {
+			const subscriberId = await ctx.db.insert('users', {
+				tokenIdentifier: `load-test|${n}`,
+				clerkId: followerId(n)
+			});
+			await ctx.db.insert('subscriptions', {
+				subscriberId,
+				publisherId,
+				consentedAt: now,
+				source: 'seed'
+			});
+		}
+		await followersChanged(ctx, publisherId, to - from);
+		if (to < total) {
+			await ctx.scheduler.runAfter(0, internal.loadTest.seedFollowers, {
+				publisherId,
+				from: to,
+				total
+			});
+		}
+		return null;
+	}
+});
+
+/**
+ * Sends a campaign to every follower through the real fan-out, as `campaigns.start` does for a
+ * send that goes out now. Its duration is `finishedAt - startedAt`.
+ */
+export const start = internalMutation({
+	args: {},
+	returns: v.id('campaigns'),
+	handler: async (ctx) => {
+		requireEnabled();
+		const publisher = await loadTestPublisher(ctx);
+		if (publisher === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const promotion = (await ctx.db
+			.query('promotions')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisher._id))
+			.first())!;
+		const now = Date.now();
+		const artifactId = await storeArtifact(ctx, {
+			publisherId: publisher._id,
+			html: `<h1>Load test</h1><p>Sent ${new Date(now).toISOString()}.</p>`,
+			css: 'h1 { font-size: 24px; }'
+		});
+		const revisionId = await publishRevision(ctx, {
+			promotionId: promotion._id,
+			artifactId,
+			title: 'Load test',
+			preheader: '',
+			publishedBy: publisher.createdBy
+		});
+		const campaignId = await ctx.db.insert('campaigns', {
+			publisherId: publisher._id,
+			promotionId: promotion._id,
+			revisionId,
+			createdBy: publisher.createdBy,
+			status: 'publishing',
+			idempotencyKey: `load-test-${now}`,
+			audience: await followerCount(ctx, publisher._id),
+			delivered: 0,
+			startedAt: now
+		});
+		const jobId = await ctx.db.insert('deliveryJobs', {
+			campaignId,
+			status: 'running',
+			cursor: null,
+			batches: 0,
+			attempts: 0,
+			updatedAt: now
+		});
+		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
+		return campaignId;
+	}
+});
+
+/** Where the load test is: followers made so far, and the latest campaign's fan-out. */
+export const report = internalQuery({
+	args: {},
+	returns: v.any(),
+	handler: async (ctx) => {
+		const publisher = await loadTestPublisher(ctx);
+		if (publisher === null) return { publisher: null };
+		const campaign = await ctx.db
+			.query('campaigns')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisher._id))
+			.order('desc')
+			.first();
+		const job =
+			campaign &&
+			(await ctx.db
+				.query('deliveryJobs')
+				.withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+				.unique());
+		const durationMs =
+			campaign?.finishedAt !== undefined ? campaign.finishedAt - campaign.startedAt : null;
+		return {
+			followers: await followerCount(ctx, publisher._id),
+			campaign: campaign && {
+				status: campaign.status,
+				audience: campaign.audience,
+				delivered: campaign.delivered,
+				startedAt: campaign.startedAt,
+				finishedAt: campaign.finishedAt ?? null,
+				durationMs,
+				perSecond:
+					durationMs && durationMs > 0
+						? Math.round((campaign.delivered / durationMs) * 1000)
+						: null,
+				batches: job?.batches ?? null,
+				attempts: job?.attempts ?? null,
+				lastError: job?.lastError ?? null
+			}
+		};
+	}
+});
+
+async function deleteSome(
+	ctx: MutationCtx,
+	ids: Id<'inboxDeliveries' | 'deliveryJobs' | 'campaigns'>[]
+) {
+	for (const id of ids) await ctx.db.delete(id);
+	return ids.length;
+}
+
+/**
+ * Deletes everything the load test made, a batch at a time, scheduling itself until it's gone:
+ * deliveries, campaigns and their jobs, followers and their subscriptions, revisions, artifacts,
+ * the promotion, the count, the publisher and its owner.
+ */
+export const tearDown = internalMutation({
+	args: {},
+	returns: v.object({ deleted: v.number(), done: v.boolean() }),
+	handler: async (ctx) => {
+		requireEnabled();
+		const publisher = await loadTestPublisher(ctx);
+		if (publisher === null) return { deleted: 0, done: true };
+		const publisherId = publisher._id;
+		let deleted = 0;
+		const room = () => tearDownBatch - deleted;
+
+		const campaigns = await ctx.db
+			.query('campaigns')
+			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+			.collect();
+		for (const campaign of campaigns) {
+			if (room() <= 0) break;
+			const deliveries = await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaign._id))
+				.take(room());
+			deleted += await deleteSome(
+				ctx,
+				deliveries.map((d) => d._id)
+			);
+			if (deliveries.length === 0) {
+				const jobs = await ctx.db
+					.query('deliveryJobs')
+					.withIndex('by_campaign', (q) => q.eq('campaignId', campaign._id))
+					.collect();
+				deleted += await deleteSome(ctx, [...jobs.map((j) => j._id), campaign._id]);
+			}
+		}
+
+		if (room() > 0) {
+			const subscriptions = await ctx.db
+				.query('subscriptions')
+				.withIndex('by_publisher_revoked', (q) => q.eq('publisherId', publisherId))
+				.take(Math.floor(room() / 2));
+			for (const subscription of subscriptions) {
+				const user = await ctx.db.get(subscription.subscriberId);
+				if (user?.clerkId.startsWith('load-test-')) await ctx.db.delete(user._id);
+				await ctx.db.delete(subscription._id);
+				deleted += 2;
+			}
+		}
+
+		const done = deleted === 0;
+		if (done) {
+			// Nothing left that points at these, so the rest goes in one step.
+			for (const promotion of await ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()) {
+				for (const revision of await ctx.db
+					.query('publicationRevisions')
+					.withIndex('by_promotion_number', (q) => q.eq('promotionId', promotion._id))
+					.collect()) {
+					await ctx.db.delete(revision._id);
+				}
+				await ctx.db.delete(promotion._id);
+			}
+			for (const artifact of await ctx.db
+				.query('renderArtifacts')
+				.withIndex('by_publisher_hash', (q) => q.eq('publisherId', publisherId))
+				.collect()) {
+				await ctx.db.delete(artifact._id);
+			}
+			for (const count of await ctx.db
+				.query('followerCounts')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect()) {
+				await ctx.db.delete(count._id);
+			}
+			await ctx.db.delete(publisherId);
+			await ctx.db.delete(publisher.createdBy);
+		} else {
+			await ctx.scheduler.runAfter(0, internal.loadTest.tearDown, {});
+		}
+		return { deleted, done };
+	}
+});

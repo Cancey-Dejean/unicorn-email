@@ -3,6 +3,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { unfollowWindowMs } from './lib/analytics';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { followersChanged } from './lib/followers';
 import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
@@ -43,12 +44,14 @@ export async function recordConsent(
 ): Promise<Id<'subscriptions'>> {
 	const existing = await activeSubscription(ctx, subscriberId, publisherId);
 	if (existing) return existing._id;
-	return await ctx.db.insert('subscriptions', {
+	const id = await ctx.db.insert('subscriptions', {
 		subscriberId,
 		publisherId,
 		source,
 		consentedAt: Date.now()
 	});
+	await followersChanged(ctx, publisherId, 1);
+	return id;
 }
 
 /** Where a follow button may say the consent came from. `seed` is for the seed only. */
@@ -99,6 +102,7 @@ export const unfollow = mutation({
 		if (subscription === null) return null;
 		const now = Date.now();
 		await ctx.db.patch(subscription._id, { revokedAt: now });
+		await followersChanged(ctx, publisherId, -1);
 		// Counts against the promotions that arrived in the last week (issue 67), once each.
 		const recent = await ctx.db
 			.query('inboxDeliveries')
