@@ -239,6 +239,11 @@ export const get = query({
 		html: v.string(),
 		css: v.string(),
 		interactive: v.optional(interactiveDraft),
+		/**
+		 * Whether the studio offers interactive promotions: the `interactivePromotions` flag
+		 * (issue 77). Read with the template, so an editor ahead of its deployment sees it off.
+		 */
+		interactiveAvailable: v.boolean(),
 		version: v.number(),
 		updatedAt: v.number(),
 		updatedByName: v.optional(v.string())
@@ -256,6 +261,7 @@ export const get = query({
 			html: template.html,
 			css: template.css,
 			interactive: template.interactive,
+			interactiveAvailable: await isEnabled(ctx, 'interactivePromotions'),
 			version: template.version,
 			updatedAt: template.updatedAt,
 			updatedByName: await nameOf(ctx, template.updatedBy)

@@ -9,7 +9,6 @@
 // Issue 77 adds interactive promotions (design 29): a badge, the components panel down the right,
 // the static version's tab, and Interactive / Static above the canvas, while the
 // `interactivePromotions` flag is on.
-import { useQuery } from 'convex/react';
 import { ChevronLeftIcon, CodeXmlIcon, EyeIcon, FileXIcon, PuzzleIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,7 +29,6 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
-import { api } from '@/convex/_generated/api';
 import { studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { CodePanel, type CodeControls } from './code-panel';
@@ -212,9 +210,10 @@ function CodeCard({
 
 export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 	const editor = useTemplateEditor(templateId);
-	const interactiveOn = useQuery(api.featureFlags.interactiveStudio, {}) === true;
 	const [version, setVersion] = useState<Version>('interactive');
 	const interactive = editor.draft?.interactive;
+	// Missing from a deployment older than the editor, which then has none of this.
+	const interactiveOn = editor.template?.interactiveAvailable === true;
 	// An interactive draft previews either version; both share the CSS.
 	const html = editor.draft?.html;
 	const css = editor.draft?.css;
