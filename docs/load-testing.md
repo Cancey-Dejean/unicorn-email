@@ -46,16 +46,18 @@ It runs on a Convex deployment of its own, **never production and never the shar
 
 ## Results
 
-| Date       | Deployment      | Followers | Fan-out time | Per second | Batches | Retries | Target met          |
-| ---------- | --------------- | --------- | ------------ | ---------- | ------- | ------- | ------------------- |
-| 2026-11-30 | `dev/load-test` | 100,000   | 17 min 15 s  | 97         | 501     | 0       | No: 2 min 15 s over |
+| Date       | Deployment      | Followers | Batch size | Fan-out time | Per second | Batches | Retries | Target met          |
+| ---------- | --------------- | --------- | ---------- | ------------ | ---------- | ------- | ------- | ------------------- |
+| 2026-11-30 | `dev/load-test` | 100,000   | 200        | 17 min 15 s  | 97         | 501     | 0       | No: 2 min 15 s over |
+| 2026-11-30 | `dev/load-test` | 100,000   | 500        | 6 min 40 s   | 250        | 201     | 0       | Yes                 |
 
-**What it showed.** Every follower got the promotion exactly once, with no batch retried and nothing stalled. The time is steady at about 2.1 seconds per batch of 200 from the first batch to the last, so it grows in a straight line with the audience: about 10 seconds per 1,000 followers. Seeding the 100,000 followers took about 90 seconds.
+Both runs delivered to all 100,000 followers once, with no batch retried and nothing stalled. Seeding the followers took about 90 seconds each time.
 
-**Meeting the target.** The batches run one after another, so the fan-out's speed is one mutation's. Two ways to go faster, each a change to `convex/fanout.ts` to measure with this test:
+**The first run** took about 2.1 seconds per batch of 200, steady from the first batch to the last, so the time grew in a straight line with the audience. Each follower cost about seven reads: the batch and `deliver` both checked for an existing delivery, and `deliver` read the campaign, revision, publisher and subscription again for every follower.
 
-- **Larger batches.** 400 followers a batch halves the number of batches. Each batch still has to fit a mutation's read and write limits: several reads and one write per follower today.
-- **Several chains at once.** Split the subscriptions into ranges and fan each out separately. Deliveries stay at most once per follower (`by_campaign_subscriber`), but the campaign's `delivered` count would need to be added up across chains.
+**The second run** reads the revision once per batch and passes each subscription from the page, which is already the consent check, to `insertDelivery`: two reads and one write per follower. With batches of 500 that's about 2 seconds per batch, 2.5 times as fast overall, and about 4 seconds per 1,000 followers.
+
+**If it needs to go faster still,** the batches run one after another, so the next step is several chains at once, each over its own range of subscriptions. Deliveries would stay at most once per follower (`by_campaign_subscriber`), but the campaign's `delivered` count would need adding up across chains.
 
 ## Known limits it doesn't cover
 
