@@ -2,9 +2,14 @@
 //
 //   GET /p/<artifact ID>?p=<promotion ID>&e=<expires>&s=<signature>
 //
-// It passes the reader's signed link to the Convex site's `/interactive/` route, which checks it
-// and returns the promotion's sanitized content, then builds the document around it with the
-// runtime bundle. It holds no secret and sets or reads no cookie.
+// and, for the studio (issue 77), a draft's preview:
+//
+//   GET /preview/<template ID>?v=<version>&e=<expires>&s=<signature>
+//
+// It passes the signed link to the Convex site's `/interactive/` route, which checks it and
+// returns the sanitized content, then builds the document around it with the runtime bundle. It
+// holds no secret and sets or reads no cookie. A preview is served only into a frame
+// (`Sec-Fetch-Dest: iframe`), never cached, and marked so the runtime draws its outlines.
 import { buildInteractiveDocument, interactiveResponseHeaders } from './document';
 
 export type FramesConfig = {
@@ -19,6 +24,7 @@ export type FramesConfig = {
 };
 
 export const framePathPrefix = '/p/';
+export const previewFramePathPrefix = '/preview/';
 
 const convexId = /^[a-z0-9]{10,64}$/;
 
@@ -44,24 +50,36 @@ export async function handleFrameRequest(
 		return text('Method not allowed', 405, { Allow: 'GET, HEAD' });
 	}
 	const url = new URL(request.url);
-	const artifactId = url.pathname.startsWith(framePathPrefix)
+	const preview = url.pathname.startsWith(previewFramePathPrefix);
+	const id = url.pathname.startsWith(framePathPrefix)
 		? url.pathname.slice(framePathPrefix.length)
-		: '';
-	const promotionId = url.searchParams.get('p') ?? '';
+		: preview
+			? url.pathname.slice(previewFramePathPrefix.length)
+			: '';
 	const expires = url.searchParams.get('e') ?? '';
 	const signature = url.searchParams.get('s') ?? '';
 	// Checked here only so nothing odd reaches the Convex URL; Convex checks the signature.
-	if (!convexId.test(artifactId)) return text('Not found', 404);
+	if (!convexId.test(id)) return text('Not found', 404);
+	// A draft is shown only inside the studio's frame, never opened as a page of its own.
+	if (preview && request.headers.get('Sec-Fetch-Dest') !== 'iframe') {
+		return text('Previews open only in the studio', 403);
+	}
+	const named = preview ? (url.searchParams.get('v') ?? '') : (url.searchParams.get('p') ?? '');
 	if (
-		!convexId.test(promotionId) ||
+		!(preview ? /^[0-9a-f]{64}$/.test(named) : convexId.test(named)) ||
 		!/^\d{1,16}$/.test(expires) ||
 		!/^[0-9a-f]{64}$/.test(signature)
 	) {
 		return text('This link has expired or is not valid', 403);
 	}
 
-	const upstream = new URL(`/interactive/${artifactId}`, config.convexSite);
-	upstream.search = new URLSearchParams({ p: promotionId, e: expires, s: signature }).toString();
+	const upstream = new URL(
+		preview ? `/interactive/preview/${id}` : `/interactive/${id}`,
+		config.convexSite
+	);
+	upstream.search = new URLSearchParams(
+		preview ? { v: named, e: expires, s: signature } : { p: named, e: expires, s: signature }
+	).toString();
 	let response: Response;
 	try {
 		response = await fetchContent(upstream, {
@@ -88,14 +106,15 @@ export async function handleFrameRequest(
 	}
 	// The manifest was checked when it was stored; the runtime checks it again before mounting.
 	const { html, css, manifest } = content as { html: string; css: string; manifest: unknown[] };
-	const body = buildInteractiveDocument({ html, css, manifest }, config.runtime);
-	return new Response(request.method === 'HEAD' ? null : body, {
-		headers: interactiveResponseHeaders({
-			assetOrigin: config.convexSite,
-			frameAncestors: config.frameAncestors,
-			scriptHash: config.scriptHash,
-			expires: Number(expires),
-			now
-		})
+	const body = buildInteractiveDocument({ html, css, manifest }, config.runtime, { preview });
+	const headers = interactiveResponseHeaders({
+		assetOrigin: config.convexSite,
+		frameAncestors: config.frameAncestors,
+		scriptHash: config.scriptHash,
+		expires: Number(expires),
+		now
 	});
+	// A draft changes with every edit, and its link with it: nothing keeps a copy.
+	if (preview) headers['Cache-Control'] = 'no-store';
+	return new Response(request.method === 'HEAD' ? null : body, { headers });
 }

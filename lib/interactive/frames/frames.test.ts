@@ -6,8 +6,16 @@ import {
 	interactiveContentSecurityPolicy,
 	interactiveFrameSandbox
 } from './document';
-import { framePathPrefix as linkedPrefix } from '@/convex/lib/interactiveLinks';
-import { framePathPrefix, handleFrameRequest, type FramesConfig } from './handler';
+import {
+	framePathPrefix as linkedPrefix,
+	previewFramePathPrefix as linkedPreviewPrefix
+} from '@/convex/lib/interactiveLinks';
+import {
+	framePathPrefix,
+	handleFrameRequest,
+	previewFramePathPrefix,
+	type FramesConfig
+} from './handler';
 
 const runtime = '(function(){document.documentElement.dataset.unicornRuntime=`started`})();';
 const scriptHash = `'sha256-${createHash('sha256').update(runtime).digest('base64')}'`;
@@ -192,6 +200,72 @@ describe('the frames server', () => {
 	});
 });
 
-test('serves the path the app’s interactive links use', () => {
+test('serves the paths the app’s interactive and preview links use', () => {
 	expect(framePathPrefix).toBe(linkedPrefix);
+	expect(previewFramePathPrefix).toBe(linkedPreviewPrefix);
+});
+
+describe('studio previews (issue 77)', () => {
+	const template = 'k17abcdefghij0123456789';
+	const version = 'b'.repeat(64);
+	const previewUrl = (
+		query: Record<string, string> = { v: version, e: String(now + 600_000), s: signature },
+		id = template
+	) => `https://unicorn-email-frames.vercel.app/preview/${id}?${new URLSearchParams(query)}`;
+	const inFrame = (url = previewUrl(), method = 'GET') =>
+		new Request(url, { method, headers: { 'Sec-Fetch-Dest': 'iframe' } });
+	const content = () => upstream(Response.json({ html: '<h1>Draft</h1>', css: '', manifest: [] }));
+
+	test('passes the link to the preview route and serves a marked, uncached document', async () => {
+		const fetchContent = content();
+		const response = await handleFrameRequest(inFrame(), config, fetchContent, now);
+		expect(response.status).toBe(200);
+		expect((fetchContent.mock.calls[0][0] as URL).href).toBe(
+			`https://test-site.convex.site/interactive/preview/${template}?v=${version}&e=${now + 600_000}&s=${signature}`
+		);
+		const body = await response.text();
+		expect(body).toMatch(/<head>\n<meta name="unicorn-preview">\n<meta charset="utf-8">/);
+		expect(response.headers.get('Cache-Control')).toBe('no-store');
+		// The same CSP and sandbox as a reader's document.
+		expect(response.headers.get('Content-Security-Policy')).toBe(
+			interactiveContentSecurityPolicy({
+				assetOrigin: config.convexSite,
+				frameAncestors: config.frameAncestors,
+				scriptHash
+			})
+		);
+	});
+
+	test('is served only into a frame', async () => {
+		const fetchContent = content();
+		for (const dest of [undefined, 'document', 'empty', 'script']) {
+			const request = new Request(
+				previewUrl(),
+				dest === undefined ? {} : { headers: { 'Sec-Fetch-Dest': dest } }
+			);
+			expect((await handleFrameRequest(request, config, fetchContent, now)).status).toBe(403);
+		}
+		expect(fetchContent).not.toHaveBeenCalled();
+	});
+
+	test('a reader’s document is never marked', async () => {
+		const response = await handleFrameRequest(new Request(frameUrl()), config, content(), now);
+		expect(await response.text()).not.toContain('unicorn-preview');
+	});
+
+	test('odd parameters never reach Convex', async () => {
+		const fetchContent = content();
+		const statuses = [];
+		for (const url of [
+			previewUrl(undefined, '..%2Fx'),
+			previewUrl({ v: 'nothex', e: '1', s: signature }),
+			previewUrl({ p: ids.promotion, e: '1', s: signature }),
+			previewUrl({ v: version, e: 'soon', s: signature }),
+			previewUrl({ v: version, e: '1', s: 'zz' })
+		]) {
+			statuses.push((await handleFrameRequest(inFrame(url), config, fetchContent, now)).status);
+		}
+		expect(statuses).toEqual([404, 403, 403, 403, 403]);
+		expect(fetchContent).not.toHaveBeenCalled();
+	});
 });

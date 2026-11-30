@@ -5,9 +5,11 @@ import {
 	isNavigableUrl,
 	parseAppMessage,
 	parseFrameMessage,
+	parsePreviewMessage,
 	wire,
 	type AppMessage,
-	type FrameMessage
+	type FrameMessage,
+	type PreviewMessage
 } from '../bridge';
 
 export type Environment = Omit<AppMessage, 'type'>;
@@ -18,6 +20,11 @@ export type FrameHost = {
 	navigate: (url: string) => void;
 	environment: () => Environment;
 	onEnvironment: (listener: (environment: Environment) => void) => void;
+	/**
+	 * Sends one of a studio preview's two messages (issue 77). Dropped unless this host was
+	 * connected for a preview document.
+	 */
+	preview: (message: PreviewMessage) => void;
 };
 
 /**
@@ -26,12 +33,17 @@ export type FrameHost = {
  * it sends (a height, a URL the reader chose, an event name) is the same for every reader.
  * `frame-ancestors` is what keeps other sites from framing it.
  */
-export function connectFrameHost(window: Window): FrameHost {
+export function connectFrameHost(
+	window: Window,
+	{ preview = false }: { preview?: boolean } = {}
+): FrameHost {
 	const parent = window.parent;
-	const send = (message: FrameMessage) => {
+	const send = (message: FrameMessage | PreviewMessage) => {
 		const posted = wire(message);
 		// Never sends what the app would drop, so a bug here shows in the tests, not in silence.
-		if (parent !== window && parseFrameMessage(posted) !== null) parent.postMessage(posted, '*');
+		const valid =
+			parseFrameMessage(posted) !== null || (preview && parsePreviewMessage(posted) !== null);
+		if (parent !== window && valid) parent.postMessage(posted, '*');
 	};
 	let environment: Environment = {
 		theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
@@ -86,6 +98,9 @@ export function connectFrameHost(window: Window): FrameHost {
 		environment: () => environment,
 		onEnvironment: (listener) => {
 			listeners.push(listener);
+		},
+		preview: (message) => {
+			if (preview) send(message);
 		}
 	};
 }

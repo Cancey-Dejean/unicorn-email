@@ -57,20 +57,30 @@ export function manifestText(manifest: unknown) {
 }
 
 /**
+ * The name of the `<meta>` that marks a studio preview (issue 77). The frames server puts it first
+ * in `<head>`, where designer content never is, and only on its preview path; the runtime then
+ * draws outlines and sends the two preview messages. Designer markup is in `<body>`, where a
+ * `<meta>` stays even if the sanitizer kept one, so the runtime only looks in `<head>`.
+ */
+export const previewMarkerName = 'unicorn-preview';
+
+/**
  * Wraps an interactive artifact's sanitized content, its manifest and the runtime in the complete
  * document. This doesn't sanitize or check: `html`, `css` and `manifest` must be a stored
- * interactive artifact. The manifest goes first in `<head>`, where designer content never is, and
- * the runtime reads it from there (ADR-004).
+ * interactive artifact or a prepared preview. The manifest goes first in `<head>`, after the
+ * preview marker when there is one, where designer content never is, and the runtime reads it
+ * from there (ADR-004).
  */
 export function buildInteractiveDocument(
 	{ html, css, manifest }: PromotionSource & { manifest: unknown },
-	runtime: string
+	runtime: string,
+	{ preview = false }: { preview?: boolean } = {}
 ) {
 	assertInlineable(runtime);
 	return `<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+${preview ? `<meta name="${previewMarkerName}">\n` : ''}<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base target="_blank">
 <script type="${manifestType}">${manifestText(manifest)}</script>

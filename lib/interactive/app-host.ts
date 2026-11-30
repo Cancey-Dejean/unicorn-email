@@ -5,7 +5,15 @@
 // identified by `event.source`: it must be the `contentWindow` of the one frame this host was made
 // for. Anything else, and anything that isn't exactly one of the three types, is dropped with no
 // reply. Each type is rate-limited, and what is accepted is still bounded here.
-import { maxFrameHeight, parseFrameMessage, rateLimiter, wire, type AppMessage } from './bridge';
+import {
+	maxFrameHeight,
+	parseFrameMessage,
+	parsePreviewMessage,
+	rateLimiter,
+	wire,
+	type AppMessage,
+	type PreviewMessage
+} from './bridge';
 
 /** The shortest the frame is drawn, whatever it asks for. */
 export const minFrameHeight = 80;
@@ -24,6 +32,15 @@ export type AppHostOptions = {
 	 * stops listening, and the frame should be removed (threat model T5 and T6).
 	 */
 	onLeft: () => void;
+	/**
+	 * Only the studio passes this (issue 77): it accepts a preview's two extra messages from this
+	 * frame, the slot clicked and what the runtime did. Without it, as in every reader view, they
+	 * are dropped like any unknown message.
+	 */
+	preview?: {
+		onSelect: (slot: number) => void;
+		onStatus: (status: Extract<PreviewMessage, { type: 'status' }>) => void;
+	};
 	now?: () => number;
 };
 
@@ -42,19 +59,23 @@ export function connectAppHost({
 		window.open(url, '_blank', 'noopener,noreferrer');
 	},
 	onLeft,
+	preview,
 	now = () => Date.now()
 }: AppHostOptions): AppHost {
 	const allow = {
 		height: rateLimiter(30, 1_000),
 		navigate: rateLimiter(1, 1_000),
-		engagement: rateLimiter(10, 1_000)
+		engagement: rateLimiter(10, 1_000),
+		select: rateLimiter(10, 1_000),
+		status: rateLimiter(2, 1_000)
 	};
 	const reported = new Set<string>();
 
 	const listener = (event: MessageEvent) => {
 		const frame = iframe.contentWindow;
 		if (frame === null || event.source !== frame) return;
-		const message = parseFrameMessage(event.data);
+		const message =
+			parseFrameMessage(event.data) ?? (preview ? parsePreviewMessage(event.data) : null);
 		if (message === null || !allow[message.type](now())) return;
 		switch (message.type) {
 			case 'height':
@@ -72,6 +93,12 @@ export function connectAppHost({
 				if (reported.has(message.event)) return;
 				reported.add(message.event);
 				onEngagement(message.event);
+				return;
+			case 'select':
+				preview?.onSelect(message.slot);
+				return;
+			case 'status':
+				preview?.onStatus(message);
 				return;
 		}
 	};

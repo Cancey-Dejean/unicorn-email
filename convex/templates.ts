@@ -1,9 +1,20 @@
 import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import {
+	internalQuery,
+	mutation,
+	query,
+	type MutationCtx,
+	type QueryCtx
+} from './_generated/server';
 import { isEnabled } from './featureFlags';
 import { requirePublisherMember } from './lib/auth';
+import { previewLinkExpiry } from './lib/contentLinks';
+import { prepareInteractive } from './lib/interactive/prepare';
+import { signedPreviewLink } from './lib/interactiveLinks';
+import { sha256 } from './lib/sha256';
+import { registry } from '../lib/interactive/registry';
 import { maxManifestComponents } from './lib/interactive/manifest';
 import { starterById } from './lib/starters';
 import { spendRate } from './lib/rateLimits';
@@ -659,5 +670,118 @@ export const restore = mutation({
 		);
 		if (written) await snapshot(ctx, written, `Restored revision ${old.number}`, user._id);
 		return result;
+	}
+});
+
+/**
+ * Prepares the draft's interactive preview (ADR-004, issue 77): runs `prepareInteractive` on the
+ * HTML, the CSS and the components, exactly what publishing would store, and overwrites the
+ * template's one `interactivePreviews` row with the result. The studio sends the CSS Tailwind
+ * compiled in the browser; it is sanitized here like everything else. Nothing is written when the
+ * result hasn't changed. Refused with `NOT_AVAILABLE` while the flag is off. A draft that doesn't
+ * pass gets its problems back and leaves the row as it was, and the link query then names an
+ * older version, which the studio doesn't load.
+ */
+export const preparePreview = mutation({
+	args: {
+		templateId: v.id('templates'),
+		html: v.string(),
+		css: v.string(),
+		manifest: interactiveDraft.fields.manifest
+	},
+	returns: v.union(
+		v.object({ ok: v.literal(true), version: v.string() }),
+		v.object({ ok: v.literal(false), problems: v.array(v.string()) })
+	),
+	handler: async (ctx, { templateId, html, css, manifest }) => {
+		const template = await getTemplate(ctx, templateId);
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		if (!(await isEnabled(ctx, 'interactivePromotions'))) {
+			throw new ConvexError({ code: 'NOT_AVAILABLE' });
+		}
+		checkSource({ html, css, interactive: { manifest, fallbackHtml: '' } });
+		const prepared = prepareInteractive({ html, css, manifest }, registry);
+		if (!prepared.ok) {
+			return {
+				ok: false as const,
+				problems: prepared.code === 'TOO_LARGE' ? [prepared.message] : prepared.problems
+			};
+		}
+		const version = await sha256(
+			JSON.stringify(['preview', prepared.html, prepared.css, prepared.manifest])
+		);
+		const existing = await ctx.db
+			.query('interactivePreviews')
+			.withIndex('by_template', (q) => q.eq('templateId', templateId))
+			.unique();
+		if (existing?.version === version) return { ok: true as const, version };
+		await spendRate(ctx, 'preview', user._id);
+		const row = {
+			templateId,
+			publisherId: template.publisherId,
+			html: prepared.html,
+			css: prepared.css,
+			manifest: prepared.manifest,
+			version,
+			updatedAt: Date.now()
+		};
+		if (existing) await ctx.db.replace(existing._id, row);
+		else await ctx.db.insert('interactivePreviews', row);
+		return { ok: true as const, version };
+	}
+});
+
+/**
+ * A short-lived link to the draft's interactive preview on the frames server (ADR-004, issue 77),
+ * for members only, or why there is none. Live, so a new preview, the flag or a withdrawal reaches
+ * the studio at once. `window` is the member's `previewWindowNow()`.
+ */
+export const interactivePreviewLink = query({
+	args: { templateId: v.id('templates'), window: v.number() },
+	returns: v.union(
+		v.object({ url: v.string(), expires: v.number(), version: v.string() }),
+		v.object({
+			reason: v.union(
+				v.literal('off'),
+				v.literal('not-set-up'),
+				v.literal('none'),
+				v.literal('clock')
+			)
+		}),
+		v.object({ reason: v.literal('withdrawn'), component: v.string() })
+	),
+	handler: async (ctx, { templateId, window }) => {
+		const template = await getTemplate(ctx, templateId);
+		await requirePublisherMember(ctx, template.publisherId);
+		const expires = previewLinkExpiry(window, Date.now());
+		if (expires === null) return { reason: 'clock' as const };
+		return await signedPreviewLink(ctx, { templateId, expires });
+	}
+});
+
+/**
+ * The preview the `/interactive/preview/` route serves, when `version` is still the template's
+ * latest (issue 77). The route has checked the link's signature; this takes the template ID as
+ * text from the URL.
+ */
+export const servablePreview = internalQuery({
+	args: { templateId: v.string(), version: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			html: v.string(),
+			css: v.string(),
+			manifest: interactiveDraft.fields.manifest
+		})
+	),
+	handler: async (ctx, args) => {
+		const templateId = ctx.db.normalizeId('templates', args.templateId);
+		if (templateId === null) return null;
+		const preview = await ctx.db
+			.query('interactivePreviews')
+			.withIndex('by_template', (q) => q.eq('templateId', templateId))
+			.unique();
+		if (preview === null || preview.version !== args.version) return null;
+		return { html: preview.html, css: preview.css, manifest: preview.manifest };
 	}
 });

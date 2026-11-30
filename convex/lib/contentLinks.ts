@@ -1,7 +1,7 @@
 import { v } from 'convex/values';
 import type { QueryCtx } from '../_generated/server';
 import { isEnabled } from '../featureFlags';
-import { contentLinkWindowMs } from './contentLinkWindow';
+import { contentLinkWindowMs, previewLinkWindowMs } from './contentLinkWindow';
 
 // Signed links to the content origin (issue 61, ADR-002). A promotion's published document is
 // served by the Convex site (`/content/…`), a different site from the app, so the browser never
@@ -9,7 +9,7 @@ import { contentLinkWindowMs } from './contentLinkWindow';
 // only issued to someone allowed to read that promotion: a link copied out of the page stops
 // working, and an unpublished or private promotion can't be read by guessing IDs.
 
-export { contentLinkWindowMs };
+export { contentLinkWindowMs, previewLinkWindowMs };
 
 /** A link stays valid for one to two hours: until the end of the hour after it was issued. */
 const windowsValid = 2;
@@ -37,10 +37,23 @@ export function linkExpiry(window: number, now: number): number | null {
 }
 
 /**
- * What a link is for. The purpose is part of what is signed, so a link to the static content
- * origin can't be used on the interactive one (ADR-004), or the other way round.
+ * When a studio preview link issued for the member's preview `window`
+ * (`Math.floor(Date.now() / previewLinkWindowMs)`) expires, or null when that window isn't the
+ * current one, give or take one. As with `linkExpiry`, the client sends the window so the query
+ * stays cached for it.
  */
-export type LinkPurpose = 'content' | 'interactive';
+export function previewLinkExpiry(window: number, now: number): number | null {
+	if (!Number.isInteger(window)) return null;
+	if (Math.abs(window - Math.floor(now / previewLinkWindowMs)) > 1) return null;
+	return (window + windowsValid) * previewLinkWindowMs;
+}
+
+/**
+ * What a link is for. The purpose is part of what is signed, so a link to the static content
+ * origin can't be used on the interactive one (ADR-004), or the other way round, and a studio
+ * preview link (`interactive-preview`, issue 77) is accepted by neither.
+ */
+export type LinkPurpose = 'content' | 'interactive' | 'interactive-preview';
 
 const message = (purpose: LinkPurpose, { promotionId, artifactId, expires }: ContentLinkClaims) =>
 	`${purpose}-link:v1|${promotionId}|${artifactId}|${expires}`;
@@ -89,7 +102,8 @@ export async function verifyContentLink(
 	purpose: LinkPurpose = 'content'
 ) {
 	if (!Number.isSafeInteger(claims.expires) || claims.expires <= now) return false;
-	if (claims.expires > now + windowsValid * contentLinkWindowMs + clockSkewMs) return false;
+	const windowMs = purpose === 'interactive-preview' ? previewLinkWindowMs : contentLinkWindowMs;
+	if (claims.expires > now + windowsValid * windowMs + clockSkewMs) return false;
 	const bytes = fromHex(signature);
 	if (bytes === null) return false;
 	const key = await hmacKey(secret, 'verify');
@@ -110,6 +124,13 @@ export const contentPathPrefix = '/content/';
  * server on the third origin (ADR-004), which builds the document around it.
  */
 export const interactivePathPrefix = '/interactive/';
+
+/**
+ * Where, under `interactivePathPrefix`, a studio preview's content is served (issue 77):
+ * `/interactive/preview/<template ID>`. A Convex ID never contains `/`, so it can't be mistaken
+ * for an artifact's.
+ */
+export const interactivePreviewPathPrefix = `${interactivePathPrefix}preview/`;
 
 /**
  * A signed link to a promotion's document on the content origin, or null when the

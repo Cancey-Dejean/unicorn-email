@@ -1,10 +1,15 @@
 import { httpRouter } from 'convex/server';
 import { internal } from './_generated/api';
-import { httpAction } from './_generated/server';
+import { httpAction, type ActionCtx } from './_generated/server';
 import { profileFromClerk, verifyClerkWebhook } from './lib/clerk';
-import { contentPathPrefix, interactivePathPrefix, verifyContentLink } from './lib/contentLinks';
+import {
+	contentPathPrefix,
+	interactivePathPrefix,
+	interactivePreviewPathPrefix,
+	verifyContentLink
+} from './lib/contentLinks';
 import { contentResponseHeaders } from './lib/contentOrigin';
-import { manifestIsLive } from './lib/interactiveLinks';
+import { framesOrigin, manifestIsLive, previewClaims } from './lib/interactiveLinks';
 import { unsubscribePath } from './lib/notifications';
 import { buildPromotionDocument } from './lib/promotionDocument';
 
@@ -145,6 +150,9 @@ http.route({
 			return new Response('Not found', { status: 404, headers: noStore });
 		}
 		const url = new URL(request.url);
+		if (url.pathname.startsWith(interactivePreviewPathPrefix)) {
+			return await servePreview(ctx, url, secret);
+		}
 		const claims = {
 			artifactId: url.pathname.slice(interactivePathPrefix.length),
 			promotionId: url.searchParams.get('p') ?? '',
@@ -185,6 +193,37 @@ http.route({
 		);
 	})
 });
+
+/**
+ * A studio preview (ADR-004, issue 77): a draft's prepared content, at
+ * `<site URL>/interactive/preview/<template ID>?v=<version>&e=<expires>&s=<signature>`, for the
+ * frames server's preview path. The link was issued by `templates.interactivePreviewLink` to a
+ * member, signed for the `interactive-preview` purpose, and names the preview's version, so it
+ * stops working as soon as the draft's preview changes. Never cached. The flag is checked by the
+ * caller; this also needs `FRAMES_ORIGIN`, since a preview is only ever shown on the frames
+ * server.
+ */
+async function servePreview(ctx: ActionCtx, url: URL, secret: string) {
+	const noStore = { 'Cache-Control': 'no-store' };
+	if (framesOrigin() === null) return new Response('Not found', { status: 404, headers: noStore });
+	const templateId = url.pathname.slice(interactivePreviewPathPrefix.length);
+	const version = url.searchParams.get('v') ?? '';
+	const expires = Number(url.searchParams.get('e'));
+	const signature = url.searchParams.get('s') ?? '';
+	const claims = previewClaims({ templateId, version, expires });
+	if (!(await verifyContentLink(secret, claims, signature, Date.now(), 'interactive-preview'))) {
+		return new Response('This link has expired or is not valid', { status: 403, headers: noStore });
+	}
+	const preview = await ctx.runQuery(internal.templates.servablePreview, { templateId, version });
+	if (preview === null) return new Response('Not found', { status: 404, headers: noStore });
+	if (!manifestIsLive(preview.manifest)) {
+		return new Response('A component was withdrawn', { status: 410, headers: noStore });
+	}
+	return Response.json(
+		{ html: preview.html, css: preview.css, manifest: preview.manifest },
+		{ headers: { ...noStore, 'X-Content-Type-Options': 'nosniff' } }
+	);
+}
 
 /** A small page for the digest's unsubscribe link. Publishers never see it. */
 function digestPage(heading: string, body: string, form?: string) {

@@ -18,6 +18,19 @@ export type FrameMessage =
 	| { type: 'navigate'; url: string }
 	| { type: 'engagement'; event: string };
 
+/** The most components a manifest may hold (`maxManifestComponents`), so the most slots. */
+export const maxPreviewSlots = 20;
+
+/**
+ * What a studio preview may also send (issue 77): the slot the designer clicked, and what the
+ * runtime did. Only a preview document sends them, and only the studio's host accepts them; every
+ * reader view drops them as it drops any unknown message. No free text.
+ */
+export type PreviewMessage =
+	| { type: 'select'; slot: number }
+	| { type: 'status'; state: 'mounted'; mounted: number; failed: number }
+	| { type: 'status'; state: 'refused' };
+
 /** What the app sends the frame: only what is the same for every reader. */
 export type AppMessage = {
 	type: 'environment';
@@ -79,6 +92,36 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
 	return null;
 }
 
+const count = (value: unknown, max: number): value is number =>
+	typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+
+/** A studio preview's message if it is exactly one of the two preview types, or null. */
+export function parsePreviewMessage(data: unknown): PreviewMessage | null {
+	if (plainWithKeys(data, [bridgeKey, 'slot', 'type'].sort()) && data.type === 'select') {
+		return data[bridgeKey] === 1 && count(data.slot, maxPreviewSlots - 1)
+			? { type: 'select', slot: data.slot }
+			: null;
+	}
+	if (
+		plainWithKeys(data, [bridgeKey, 'failed', 'mounted', 'state', 'type'].sort()) &&
+		data.type === 'status'
+	) {
+		const { mounted, failed } = data;
+		return data[bridgeKey] === 1 &&
+			data.state === 'mounted' &&
+			count(mounted, maxPreviewSlots) &&
+			count(failed, maxPreviewSlots)
+			? { type: 'status', state: 'mounted', mounted, failed }
+			: null;
+	}
+	if (plainWithKeys(data, [bridgeKey, 'state', 'type'].sort()) && data.type === 'status') {
+		return data[bridgeKey] === 1 && data.state === 'refused'
+			? { type: 'status', state: 'refused' }
+			: null;
+	}
+	return null;
+}
+
 /** The app's message if it is exactly the environment, or null. */
 export function parseAppMessage(data: unknown): AppMessage | null {
 	if (!plainWithKeys(data, [bridgeKey, 'reducedMotion', 'theme', 'type', 'width'].sort()))
@@ -93,7 +136,9 @@ export function parseAppMessage(data: unknown): AppMessage | null {
 }
 
 /** A message as it is posted: the type's fields plus the bridge's mark. */
-export function wire<T extends FrameMessage | AppMessage>(message: T): T & { [bridgeKey]: 1 } {
+export function wire<T extends FrameMessage | PreviewMessage | AppMessage>(
+	message: T
+): T & { [bridgeKey]: 1 } {
 	return { ...message, [bridgeKey]: 1 };
 }
 

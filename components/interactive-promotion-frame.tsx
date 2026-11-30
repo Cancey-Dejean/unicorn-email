@@ -11,10 +11,13 @@
 // The app sends it only the theme, reduced motion and its width.
 //
 // It draws no UI of its own: callers decide when to show it, and show the static fallback in
-// `PromotionFrame` when there is no interactive link (issue 76).
+// `PromotionFrame` when there is no interactive link (issue 76). The studio also uses it for a
+// draft's preview (issue 77), passing `onSelect` and `onStatus` to accept the preview's two extra
+// messages, and `reducedMotion` for its Reduced motion switch.
 import { useTheme } from 'next-themes';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { connectAppHost, minFrameHeight, type AppHost } from '@/lib/interactive/app-host';
+import type { PreviewMessage } from '@/lib/interactive/bridge';
 import { interactiveFrameSandbox } from '@/lib/interactive/sandbox';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +38,15 @@ type InteractivePromotionFrameProps = {
 	onEngagement?: (event: string) => void;
 	/** The frame navigated itself away from the promotion; show the static fallback instead. */
 	onLeft?: () => void;
+	/**
+	 * Sends the frame reduced motion whatever the reader's setting, for the studio's switch. It can
+	 * only add reduced motion: components also follow the system's own setting.
+	 */
+	reducedMotion?: true;
+	/** Studio previews only: the designer clicked the component in slot `slot`. */
+	onSelect?: (slot: number) => void;
+	/** Studio previews only: what the runtime did. */
+	onStatus?: (status: Extract<PreviewMessage, { type: 'status' }>) => void;
 	className?: string;
 };
 
@@ -43,6 +55,9 @@ export function InteractivePromotionFrame({
 	title,
 	onEngagement,
 	onLeft,
+	reducedMotion: forceReducedMotion,
+	onSelect,
+	onStatus,
 	className
 }: InteractivePromotionFrameProps) {
 	const iframe = useRef<HTMLIFrameElement>(null);
@@ -52,16 +67,19 @@ export function InteractivePromotionFrame({
 	const [left, setLeft] = useState(false);
 	const { resolvedTheme } = useTheme();
 	const theme = resolvedTheme === 'dark' ? 'dark' : 'light';
-	const reducedMotion = useSyncExternalStore(
+	const systemReducedMotion = useSyncExternalStore(
 		subscribeReducedMotion,
 		() => window.matchMedia(reducedMotionQuery).matches,
 		() => false
 	);
+	const reducedMotion = forceReducedMotion === true || systemReducedMotion;
+	// Decided when the bridge connects: only a studio preview accepts the preview messages.
+	const preview = onSelect !== undefined || onStatus !== undefined;
 
 	// The latest callbacks, so a new function from the parent doesn't reconnect the bridge.
-	const callbacks = useRef({ onEngagement, onLeft });
+	const callbacks = useRef({ onEngagement, onLeft, onSelect, onStatus });
 	useEffect(() => {
-		callbacks.current = { onEngagement, onLeft };
+		callbacks.current = { onEngagement, onLeft, onSelect, onStatus };
 	});
 
 	useEffect(() => {
@@ -75,7 +93,13 @@ export function InteractivePromotionFrame({
 			onLeft: () => {
 				setLeft(true);
 				callbacks.current.onLeft?.();
-			}
+			},
+			preview: preview
+				? {
+						onSelect: (slot) => callbacks.current.onSelect?.(slot),
+						onStatus: (status) => callbacks.current.onStatus?.(status)
+					}
+				: undefined
 		});
 		host.current = connected;
 		const resize = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
@@ -85,7 +109,7 @@ export function InteractivePromotionFrame({
 			connected.disconnect();
 			host.current = null;
 		};
-	}, [src]);
+	}, [src, preview]);
 
 	const environment = { theme, reducedMotion, width } as const;
 	// Only when it changes: a height change re-renders, and resending then could loop.
