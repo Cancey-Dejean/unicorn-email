@@ -4,11 +4,15 @@
 // (issue 47): subject, preheader, one Checks row with a count, opened by Review checks, and
 // Continue, which stays disabled while anything must be fixed or the draft isn't saved.
 // Continue carries on in the same panel through when, confirm and status (design 08, option 3;
-// issue 48). Publishing runs the checks again on the server, from the saved draft.
+// issue 48). Publishing runs the checks again on the server, from the saved draft. An
+// interactive draft (issue 77, design 29) gets three rows above the checks: Components, Static
+// version, and HTML and CSS, from the same pure checks the server runs.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
+	CheckIcon,
 	ChevronRightIcon,
+	CircleAlertIcon,
 	CircleCheckIcon,
 	OctagonXIcon,
 	TriangleAlertIcon,
@@ -29,8 +33,10 @@ import {
 	type CheckLevel,
 	type CheckPlace
 } from '@/convex/lib/checks';
+import { interactivePrepublishChecks } from '@/convex/lib/interactive/publishChecks';
 import { usesTailwind } from '@/convex/lib/tailwind';
 import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimits';
+import { registry } from '@/lib/interactive/registry';
 import { atLabel, rateLimitRefusal } from '@/lib/rate-limits';
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
@@ -75,7 +81,8 @@ const refusals: Record<string, string> = {
 	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
 	INVALID: 'Check the subject, preheader and time, then try again.',
 	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.',
-	INTERACTIVE_NOT_SUPPORTED: 'Interactive promotions can’t be published or sent as a test yet.'
+	NOT_AVAILABLE:
+		'Interactive promotions are switched off, so this draft can’t be published or sent as a test.'
 };
 
 /** Why `error` refused the publish (`publish`) or the test send (`test`), for the panel. */
@@ -101,7 +108,13 @@ function placeLabel(place: CheckPlace) {
 	return `Go to ${where}: ${place.what}`;
 }
 
-function ChecksList({ checks, onGoTo }: { checks: Check[]; onGoTo: (place: CheckPlace) => void }) {
+function ChecksList({
+	checks,
+	onGoTo
+}: {
+	checks: Check[];
+	onGoTo: (place: CheckPlace, check: Check) => void;
+}) {
 	return (
 		<div className="space-y-4">
 			{levelOrder.map((level) => {
@@ -129,7 +142,7 @@ function ChecksList({ checks, onGoTo }: { checks: Check[]; onGoTo: (place: Check
 														size="sm"
 														className="h-auto max-w-full justify-start truncate p-0 text-xs"
 														disabled={place.from === null}
-														onClick={() => onGoTo(place)}
+														onClick={() => onGoTo(place, check)}
 													>
 														{placeLabel(place)}
 													</Button>
@@ -157,7 +170,8 @@ export function PublishPanel({
 	tailwind,
 	templateId,
 	publisherId,
-	onGoTo
+	onGoTo,
+	onShowStatic
 }: {
 	editor: TemplateEditor;
 	tailwind: LivePreview['tailwind'];
@@ -165,6 +179,8 @@ export function PublishPanel({
 	publisherId: Id<'publishers'>;
 	/** Selects a check's place in the code. */
 	onGoTo: (place: CheckPlace) => void;
+	/** Shows the static version's code, for a check about it (issue 77). */
+	onShowStatic: () => void;
 }) {
 	const [open, setOpen] = useState(false);
 	const [checksOpen, setChecksOpen] = useState(false);
@@ -185,7 +201,7 @@ export function PublishPanel({
 	// connection can't publish twice.
 	const idempotencyKey = useRef<string | null>(null);
 	// A Go to waits for the panel to finish closing, so the code can take focus.
-	const goingTo = useRef<CheckPlace | null>(null);
+	const goingTo = useRef<CheckPlace | 'static' | null>(null);
 	const assets = useQuery(api.assets.list, open ? { publisherId } : 'skip');
 	const info = useQuery(api.campaigns.forDraft, { templateId });
 	const publish = useAction(api.campaigns.publish);
@@ -199,16 +215,25 @@ export function PublishPanel({
 
 	// Checks need the publisher's images, and Tailwind's result for the CSS as it is now.
 	const tailwindPending = draft !== null && usesTailwind(draft.css) && tailwind.css !== draft.css;
-	const checks =
+	// With the flag off the studio shows nothing interactive (issue 77); publishing then refuses.
+	const interactive =
+		editor.template?.interactiveAvailable === true ? draft?.interactive : undefined;
+	const checkInputs =
 		open && draft && assets && !tailwindPending
-			? prepublishChecks({
+			? {
 					html: draft.html,
 					css: draft.css,
 					compiledCss: tailwind.compiled,
 					tailwindProblems: tailwind.problems,
 					assets: { origin: assetOrigin, ids: new Set(assets.map((a) => a._id)) }
-				})
+				}
 			: null;
+	const checks =
+		checkInputs === null
+			? null
+			: interactive
+				? interactivePrepublishChecks({ ...checkInputs, interactive, registry })
+				: prepublishChecks(checkInputs);
 	const count = checks ? countChecks(checks) : null;
 	const saved = editor.status.kind === 'saved';
 	const subjectText = subject ?? info?.subject ?? '';
@@ -314,7 +339,8 @@ export function PublishPanel({
 			}}
 			onOpenChangeComplete={(isOpen) => {
 				if (isOpen || !goingTo.current) return;
-				onGoTo(goingTo.current);
+				if (goingTo.current === 'static') onShowStatic();
+				else onGoTo(goingTo.current);
 				goingTo.current = null;
 			}}
 		>
@@ -435,7 +461,15 @@ export function PublishPanel({
 				) : (
 					<>
 						<div className="grid gap-4 p-4">
-							<h2 className="text-base font-semibold">Publish this promotion</h2>
+							<div className="grid gap-1">
+								<h2 className="text-base font-semibold">Publish this promotion</h2>
+								{interactive ? (
+									<p className="text-sm text-muted-foreground">
+										Readers get the interactive version where it can run, and the static version
+										everywhere else.
+									</p>
+								) : null}
+							</div>
 							{latest?.status === 'canceled' ? (
 								<p className="text-sm text-muted-foreground">{stoppedNote(latest)}</p>
 							) : null}
@@ -463,6 +497,7 @@ export function PublishPanel({
 								</>
 							) : null}
 						</div>
+						{interactive && checks ? <InteractiveRows checks={checks} /> : null}
 						<div className="border-t">
 							<button
 								type="button"
@@ -485,8 +520,9 @@ export function PublishPanel({
 								<div className="max-h-72 overflow-y-auto border-t px-4 py-3">
 									<ChecksList
 										checks={checks}
-										onGoTo={(place) => {
-											goingTo.current = place;
+										onGoTo={(place, check) => {
+											// A static version check's places are in that file.
+											goingTo.current = check.id === 'static-version' ? 'static' : place;
 											setOpen(false);
 										}}
 									/>
@@ -516,5 +552,69 @@ export function PublishPanel({
 				)}
 			</PopoverContent>
 		</Popover>
+	);
+}
+
+/**
+ * An interactive draft's three rows (design 29): Components, Static version, and everything else
+ * as HTML and CSS. A row that blocks is counted in the Checks badge too.
+ */
+function InteractiveRows({ checks }: { checks: Check[] }) {
+	const components = checks.find((c) => c.id === 'components');
+	const staticVersion = checks.find((c) => c.id === 'static-version');
+	const rest = checks.filter((c) => c.id !== 'components' && c.id !== 'static-version');
+	const restCount = countChecks(rest);
+	const rows = [
+		{
+			label: 'Components',
+			level: components?.level ?? 'pass',
+			text: components?.level === 'pass' ? components.title : (components?.title ?? '')
+		},
+		{
+			label: 'Static version',
+			level: staticVersion?.level ?? 'pass',
+			text:
+				staticVersion?.level === 'blocking' && staticVersion.title === 'Write a static version'
+					? 'Required before publishing'
+					: (staticVersion?.title ?? '')
+		},
+		{
+			label: 'HTML and CSS',
+			level: restCount.blocking ? 'blocking' : restCount.warning ? 'warning' : 'pass',
+			text: restCount.blocking
+				? `${restCount.blocking} to fix`
+				: restCount.warning
+					? `${restCount.warning} worth fixing`
+					: 'Sanitized with no changes'
+		}
+	] as const;
+	return (
+		<ul aria-label="Interactive checks" className="grid gap-2 border-t px-4 py-3">
+			{rows.map((row) => (
+				<li key={row.label} className="flex items-center gap-2 text-sm">
+					{row.level === 'pass' ? (
+						<CheckIcon aria-hidden className="size-4 shrink-0 text-emerald-600" />
+					) : row.level === 'warning' ? (
+						<TriangleAlertIcon
+							aria-hidden
+							className="size-4 shrink-0 text-amber-700 dark:text-amber-400"
+						/>
+					) : (
+						<CircleAlertIcon aria-hidden className="size-4 shrink-0 text-destructive" />
+					)}
+					<span className="font-medium">{row.label}</span>
+					<span className="sr-only">
+						{row.level === 'pass'
+							? 'passed'
+							: row.level === 'warning'
+								? 'worth fixing'
+								: 'must fix'}
+					</span>
+					<span className="ms-auto truncate text-end text-xs text-muted-foreground">
+						{row.text}
+					</span>
+				</li>
+			))}
+		</ul>
 	);
 }

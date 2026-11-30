@@ -445,6 +445,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 							const { language, from, to } = place;
 							withCode((c) => c.reveal(language, from, to));
 						}}
+						onShowStatic={() => withCode((c) => c.showFile('static'))}
 					/>
 				</div>
 			</header>

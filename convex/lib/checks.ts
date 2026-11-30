@@ -25,7 +25,18 @@ export type CheckPlace = {
 };
 
 export type Check = {
-	id: 'markup' | 'links' | 'images' | 'styles' | 'tailwind' | 'assets' | 'alt' | 'size';
+	id:
+		| 'markup'
+		| 'links'
+		| 'images'
+		| 'styles'
+		| 'tailwind'
+		| 'assets'
+		| 'alt'
+		| 'size'
+		// An interactive draft's own (issue 77, `convex/lib/interactive/publishChecks.ts`).
+		| 'components'
+		| 'static-version';
 	level: CheckLevel;
 	title: string;
 	detail: string;
@@ -161,17 +172,20 @@ export function prepublishChecks({
 	css,
 	compiledCss,
 	tailwindProblems,
-	assets
+	assets,
+	slots = false
 }: {
 	html: string;
 	css: string;
 	compiledCss: string | null;
 	tailwindProblems: TailwindProblem[];
 	assets: { origin: string; ids: ReadonlySet<string> };
+	/** An interactive draft's HTML (issue 77): its `<unicorn-slot>` elements are kept, not reported. */
+	slots?: boolean;
 }): Check[] {
 	const tailwind = usesTailwind(css);
 	const designerCss = tailwind ? withoutTailwindImport(css) : css;
-	const checked = sanitizePromotion({ html, css: designerCss });
+	const checked = sanitizePromotion({ html, css: designerCss }, { slots });
 	const removals = checked.ok ? checked.removed : [];
 	const of = (kind: Removal['kind']) => removals.filter((r) => r.kind === kind);
 	const checks: Check[] = [];

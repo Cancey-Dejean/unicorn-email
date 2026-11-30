@@ -33,7 +33,8 @@ export const compileForPublish = internalAction({
 	returns: compileResult,
 	handler: async (ctx, { publisherId, html, css }): Promise<Infer<typeof compileResult>> => {
 		if (!usesTailwind(css)) return { ok: true, css };
-		if (html.length > maxSourceLength || css.length > maxSourceLength) {
+		// An interactive draft compiles over both its versions' HTML (issue 77), each up to the limit.
+		if (html.length > maxSourceLength * 2 + 1 || css.length > maxSourceLength) {
 			return {
 				ok: false,
 				problems: [

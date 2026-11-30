@@ -6,10 +6,10 @@
 // `validateProps`, and the sanitizer's slot count), so the studio never passes something publish
 // would refuse, or the other way round.
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
-import type { Doc } from '@/convex/_generated/dataModel';
-import { maxManifestComponents } from '@/convex/lib/interactive/manifest';
-import { validateProps } from '@/convex/lib/interactive/props';
-import { sanitizeFragment, slotTag } from '@/convex/lib/sanitize/html';
+import type { Doc } from '../../convex/_generated/dataModel';
+import { maxManifestComponents } from '../../convex/lib/interactive/manifest';
+import { validateProps } from '../../convex/lib/interactive/props';
+import { sanitizeFragment, slotTag } from '../../convex/lib/sanitize/html';
 import type { RegistryEntry } from './registry';
 import { studioDocs } from './studio-docs';
 
