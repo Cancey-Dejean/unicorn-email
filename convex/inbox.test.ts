@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
-import { maxUpdate } from './inbox';
+import { inboxChanged, noCounts } from './lib/inboxCounts';
+import { maxPlace, maxUpdate } from './inbox';
 import { publishRevision, storeArtifact } from './promotions';
 import schema from './schema';
 import { recordConsent } from './subscriptions';
@@ -432,6 +433,79 @@ describe('counts', () => {
 	});
 });
 
+describe('stored counts (issue 80)', () => {
+	/** Each folder counted from the deliveries themselves, the way `counts` used to. */
+	async function recounted(t: Awaited<ReturnType<typeof seed>>['t'], subscriberId: Id<'users'>) {
+		return await t.run(async (ctx) => {
+			const all = await ctx.db
+				.query('inboxDeliveries')
+				.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', subscriberId))
+				.collect();
+			const shown = all.filter((d) => !d.hidden);
+			return {
+				inbox: shown.filter((d) => !d.archived).length,
+				unread: shown.filter((d) => !d.archived && !d.read).length,
+				favorites: shown.filter((d) => d.favorite).length,
+				archive: shown.filter((d) => d.archived).length
+			};
+		});
+	}
+	const stored = (t: Awaited<ReturnType<typeof seed>>['t'], subscriberId: Id<'users'>) =>
+		t.run((ctx) =>
+			ctx.db
+				.query('inboxCounts')
+				.withIndex('by_subscriber', (q) => q.eq('subscriberId', subscriberId))
+				.unique()
+		);
+
+	test('follow every delivery that arrives and every change, in bulk too', async () => {
+		const { t, as, sent, subscriber } = await seed();
+		expect(await stored(t, subscriber)).toMatchObject(await recounted(t, subscriber));
+		const me = as('subscriber');
+		const changes = [
+			{ deliveryIds: [sent['Oak table'], sent['Walnut chair']], archived: true },
+			{ deliveryIds: [sent['Oak table'], sent['Brewing guide']], read: true, favorite: true },
+			{ deliveryIds: [sent['Oak table']], archived: false },
+			// Setting what's already set changes nothing.
+			{ deliveryIds: [sent['Brewing guide']], read: true },
+			{ deliveryIds: [sent['Ethiopia roast']], hidden: true as const }
+		];
+		for (const change of changes) {
+			await me.mutation(api.inbox.update, change);
+			expect(await stored(t, subscriber)).toMatchObject(await recounted(t, subscriber));
+		}
+		expect(await me.query(api.inbox.counts, {})).toEqual(await recounted(t, subscriber));
+	});
+
+	test('an inbox with no stored counts yet is counted from its deliveries, then stored', async () => {
+		const { t, as, sent, subscriber } = await seed();
+		await t.run(async (ctx) => {
+			for (const row of await ctx.db.query('inboxCounts').collect()) await ctx.db.delete(row._id);
+		});
+		const me = as('subscriber');
+		expect(await me.query(api.inbox.counts, {})).toEqual(await recounted(t, subscriber));
+		await me.mutation(api.inbox.update, { deliveryIds: [sent['Oak table']], read: true });
+		expect(await stored(t, subscriber)).toMatchObject(await recounted(t, subscriber));
+	});
+
+	test('leave out taken-down promotions, and count them again once restored', async () => {
+		const { t, as, sent } = await seed();
+		const me = as('subscriber');
+		const promotionId = await t.run(
+			async (ctx) => (await ctx.db.get(sent['Oak table']))!.promotionId
+		);
+		await t.run((ctx) => ctx.db.patch(promotionId, { status: 'removed' }));
+		expect(await me.query(api.inbox.counts, {})).toEqual({
+			inbox: 3,
+			unread: 3,
+			favorites: 0,
+			archive: 0
+		});
+		await t.run((ctx) => ctx.db.patch(promotionId, { status: 'active' }));
+		expect((await me.query(api.inbox.counts, {})).inbox).toBe(4);
+	});
+});
+
 describe('neighbors', () => {
 	test('places a delivery in its folder with previous and next', async () => {
 		const { as, sent } = await seed();
@@ -477,6 +551,81 @@ describe('neighbors', () => {
 				publisherId: alderOak
 			})
 		).toEqual({ position: 1, total: 2, previousId: null, nextId: sent['Oak table'] });
+	});
+
+	test(`stops counting its place past ${maxPlace}, but previous and next still work`, async () => {
+		const { t, as, sent, subscriber, alderOak } = await seed();
+		// Many newer deliveries above Brewing guide, the newest of the four.
+		const newer = await t.run(async (ctx) => {
+			const template = (await ctx.db.get(sent['Brewing guide']))!;
+			const { _id, _creationTime, ...fields } = template;
+			const ids: Id<'inboxDeliveries'>[] = [];
+			for (let n = 1; n <= maxPlace + 5; n++) {
+				ids.push(
+					await ctx.db.insert('inboxDeliveries', {
+						...fields,
+						campaignId: undefined,
+						publisherId: alderOak,
+						receivedAt: template.receivedAt + n
+					})
+				);
+			}
+			await inboxChanged(ctx, subscriber, { ...noCounts, inbox: ids.length, unread: ids.length });
+			return ids;
+		});
+		const me = as('subscriber');
+		expect(
+			await me.query(api.inbox.neighbors, { deliveryId: sent['Brewing guide'], folder: 'inbox' })
+		).toEqual({
+			position: null,
+			total: 4 + maxPlace + 5,
+			previousId: newer[0],
+			nextId: sent['Ethiopia roast']
+		});
+		// A filtered view counts its total the same way, so past the limit it's unknown too.
+		expect(
+			await me.query(api.inbox.neighbors, {
+				deliveryId: sent['Walnut chair'],
+				folder: 'inbox',
+				publisherId: alderOak
+			})
+		).toEqual({
+			position: null,
+			total: null,
+			previousId: newer[0],
+			nextId: sent['Oak table']
+		});
+		// Near the top, its place is known.
+		expect(
+			await me.query(api.inbox.neighbors, { deliveryId: newer[maxPlace], folder: 'inbox' })
+		).toMatchObject({ position: 5, previousId: newer[maxPlace + 1], nextId: newer[maxPlace - 1] });
+	});
+
+	test('orders deliveries received at the same moment as the list does', async () => {
+		const { t, as, sent } = await seed();
+		const same = await t.run(async (ctx) => {
+			const template = (await ctx.db.get(sent['Brewing guide']))!;
+			const { _id, _creationTime, ...fields } = template;
+			const ids = [
+				await ctx.db.insert('inboxDeliveries', { ...fields, campaignId: undefined }),
+				await ctx.db.insert('inboxDeliveries', { ...fields, campaignId: undefined })
+			];
+			await inboxChanged(ctx, fields.subscriberId, { ...noCounts, inbox: 2, unread: 2 });
+			return ids;
+		});
+		const me = as('subscriber');
+		const listed = (
+			await me.query(api.inbox.list, { folder: 'inbox', paginationOpts: firstPage })
+		).page.map((r) => r._id);
+		for (const [i, id] of listed.entries()) {
+			expect(await me.query(api.inbox.neighbors, { deliveryId: id, folder: 'inbox' })).toEqual({
+				position: i + 1,
+				total: listed.length,
+				previousId: listed[i - 1] ?? null,
+				nextId: listed[i + 1] ?? null
+			});
+		}
+		expect(listed).toContain(same[0]);
 	});
 
 	test('another subscriber’s delivery is not found', async () => {

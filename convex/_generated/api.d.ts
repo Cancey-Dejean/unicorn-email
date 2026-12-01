@@ -37,6 +37,7 @@ import type * as lib_contentLinkWindow from "../lib/contentLinkWindow.js";
 import type * as lib_contentLinks from "../lib/contentLinks.js";
 import type * as lib_contentOrigin from "../lib/contentOrigin.js";
 import type * as lib_followers from "../lib/followers.js";
+import type * as lib_inboxCounts from "../lib/inboxCounts.js";
 import type * as lib_interactive_manifest from "../lib/interactive/manifest.js";
 import type * as lib_interactive_prepare from "../lib/interactive/prepare.js";
 import type * as lib_interactive_props from "../lib/interactive/props.js";
@@ -119,6 +120,7 @@ declare const fullApi: ApiFromModules<{
   "lib/contentLinks": typeof lib_contentLinks;
   "lib/contentOrigin": typeof lib_contentOrigin;
   "lib/followers": typeof lib_followers;
+  "lib/inboxCounts": typeof lib_inboxCounts;
   "lib/interactive/manifest": typeof lib_interactive_manifest;
   "lib/interactive/prepare": typeof lib_interactive_prepare;
   "lib/interactive/props": typeof lib_interactive_props;

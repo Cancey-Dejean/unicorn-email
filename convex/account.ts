@@ -10,6 +10,7 @@ import {
 } from './_generated/server';
 import { requireUser } from './lib/auth';
 import { followersChanged } from './lib/followers';
+import { forgetInbox } from './lib/inboxCounts';
 import { rateLimits, type RateLimitedAction } from './lib/rateLimits';
 import { applicationsBy } from './publishers';
 
@@ -377,6 +378,8 @@ export const eraseDeliveries = internalMutation({
 		for (const delivery of deliveries) await ctx.db.delete(delivery._id);
 		if (deliveries.length === eraseBatch) {
 			await ctx.scheduler.runAfter(0, internal.account.eraseDeliveries, { subscriberId });
+		} else {
+			await forgetInbox(ctx, subscriberId);
 		}
 		return null;
 	}

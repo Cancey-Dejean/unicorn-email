@@ -3,6 +3,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { afterDelivery } from './notifications';
 import { activeSubscription } from './subscriptions';
+import { change, inboxChanged } from './lib/inboxCounts';
 
 /**
  * Delivers a campaign to one subscriber, at most once. Convex has no unique constraints, so
@@ -56,6 +57,12 @@ export async function insertDelivery(
 		subscription: Doc<'subscriptions'>;
 	}
 ): Promise<Id<'inboxDeliveries'>> {
+	const flags = {
+		read: false,
+		favorite: false,
+		archived: subscription.muted === true,
+		hidden: false
+	};
 	const deliveryId = await ctx.db.insert('inboxDeliveries', {
 		subscriberId: subscription.subscriberId,
 		publisherId: campaign.publisherId,
@@ -73,6 +80,7 @@ export async function insertDelivery(
 		archived: subscription.muted === true,
 		hidden: false
 	});
+	await inboxChanged(ctx, subscription.subscriberId, change(null, flags));
 	// A browser notification, if they chose one for this publisher (issue 71) and haven't muted it.
 	await afterDelivery(ctx, subscription, deliveryId);
 	return deliveryId;

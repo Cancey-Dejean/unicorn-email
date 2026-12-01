@@ -6,7 +6,7 @@
 // whose `LOAD_TEST` environment variable is `on`. Never set that on production.
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import {
 	internalMutation,
 	internalQuery,
@@ -14,6 +14,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { followerCount, followersChanged } from './lib/followers';
+import { change, forgetInbox, inboxChanged, noCounts, type FolderCounts } from './lib/inboxCounts';
 import { searchUsers, soleUserWithEmail, userSearchText } from './lib/userSearch';
 import { publishRevision, storeArtifact } from './promotions';
 
@@ -133,30 +134,9 @@ export const start = internalMutation({
 		requireEnabled();
 		const publisher = await loadTestPublisher(ctx);
 		if (publisher === null) throw new ConvexError({ code: 'NOT_FOUND' });
-		const promotion = (await ctx.db
-			.query('promotions')
-			.withIndex('by_publisher', (q) => q.eq('publisherId', publisher._id))
-			.first())!;
 		const now = Date.now();
-		const artifactId = await storeArtifact(ctx, {
-			publisherId: publisher._id,
-			html: `<h1>Load test</h1><p>Sent ${new Date(now).toISOString()}.</p>`,
-			css: 'h1 { font-size: 24px; }'
-		});
-		const revisionId = await publishRevision(ctx, {
-			promotionId: promotion._id,
-			artifactId,
-			title: 'Load test',
-			preheader: '',
-			publishedBy: publisher.createdBy
-		});
-		const campaignId = await ctx.db.insert('campaigns', {
-			publisherId: publisher._id,
-			promotionId: promotion._id,
-			revisionId,
-			createdBy: publisher.createdBy,
+		const campaignId = await newCampaign(ctx, publisher, {
 			status: 'publishing',
-			idempotencyKey: `load-test-${now}`,
 			audience: await followerCount(ctx, publisher._id),
 			delivered: 0,
 			startedAt: now
@@ -171,6 +151,139 @@ export const start = internalMutation({
 		});
 		await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
 		return campaignId;
+	}
+});
+
+/** A campaign of the load test's promotion, with a new revision to send. */
+async function newCampaign(
+	ctx: MutationCtx,
+	publisher: Doc<'publishers'>,
+	fields: Pick<Doc<'campaigns'>, 'status' | 'audience' | 'delivered' | 'startedAt' | 'finishedAt'>
+) {
+	const promotion = (await ctx.db
+		.query('promotions')
+		.withIndex('by_publisher', (q) => q.eq('publisherId', publisher._id))
+		.first())!;
+	const now = Date.now();
+	const artifactId = await storeArtifact(ctx, {
+		publisherId: publisher._id,
+		html: `<h1>Load test</h1><p>Sent ${new Date(now).toISOString()}.</p>`,
+		css: 'h1 { font-size: 24px; }'
+	});
+	const revisionId = await publishRevision(ctx, {
+		promotionId: promotion._id,
+		artifactId,
+		title: 'Load test',
+		preheader: '',
+		publishedBy: publisher.createdBy
+	});
+	return await ctx.db.insert('campaigns', {
+		publisherId: publisher._id,
+		promotionId: promotion._id,
+		revisionId,
+		createdBy: publisher.createdBy,
+		idempotencyKey: `load-test-${now}`,
+		...fields
+	});
+}
+
+// The inbox load test (docs/load-testing.md): one follower's inbox with as many deliveries as
+// asked, for timing the inbox's own functions as that follower. Run `setUp` with one follower
+// first. Every delivery belongs to one finished campaign, so `tearDown` deletes them with it.
+
+/** Deliveries made per `seedInbox` mutation. */
+export const inboxBatch = 1000;
+/** The largest inbox it will make. */
+export const maxInbox = 250_000;
+
+/** The inbox's owner, follower 0. Its identity is `{ issuer: 'load-test', subject: '0' }`. */
+async function inboxOwner(ctx: QueryCtx | MutationCtx) {
+	return await ctx.db
+		.query('users')
+		.withIndex('by_clerk_id', (q) => q.eq('clerkId', followerId(0)))
+		.unique();
+}
+
+/** Makes the campaign the deliveries come from, and starts making `deliveries` of them. */
+export const setUpInbox = internalMutation({
+	args: { deliveries: v.number() },
+	returns: v.id('campaigns'),
+	handler: async (ctx, { deliveries }) => {
+		requireEnabled();
+		if (!Number.isInteger(deliveries) || deliveries < 1 || deliveries > maxInbox) {
+			throw new ConvexError({ code: 'INVALID', field: 'deliveries', max: maxInbox });
+		}
+		const publisher = await loadTestPublisher(ctx);
+		const owner = await inboxOwner(ctx);
+		if (publisher === null || owner === null) {
+			throw new ConvexError({ code: 'NOT_FOUND', message: 'Run setUp with 1 follower first.' });
+		}
+		const now = Date.now();
+		const campaignId = await newCampaign(ctx, publisher, {
+			status: 'published',
+			audience: deliveries,
+			delivered: 0,
+			startedAt: now,
+			finishedAt: now
+		});
+		await ctx.scheduler.runAfter(0, internal.loadTest.seedInbox, {
+			campaignId,
+			from: 0,
+			total: deliveries
+		});
+		return campaignId;
+	}
+});
+
+/**
+ * One batch of the inbox. Delivery n arrived n seconds after the first, so the newest is the
+ * last made. Every 3rd is read, every 10th archived and every 50th a favorite.
+ */
+export const seedInbox = internalMutation({
+	args: { campaignId: v.id('campaigns'), from: v.number(), total: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { campaignId, from, total }) => {
+		requireEnabled();
+		const campaign = (await ctx.db.get(campaignId))!;
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		const owner = (await inboxOwner(ctx))!;
+		const to = Math.min(from + inboxBatch, total);
+		let delta: FolderCounts = noCounts;
+		for (let n = from; n < to; n++) {
+			const title = `Load test ${n}`;
+			const flags = {
+				read: n % 3 === 0,
+				favorite: n % 50 === 0,
+				archived: n % 10 === 0,
+				hidden: false
+			};
+			const d = change(null, flags);
+			delta = {
+				inbox: delta.inbox + d.inbox,
+				unread: delta.unread + d.unread,
+				favorites: delta.favorites + d.favorites,
+				archive: delta.archive + d.archive
+			};
+			await ctx.db.insert('inboxDeliveries', {
+				subscriberId: owner._id,
+				publisherId: publisher._id,
+				campaignId,
+				promotionId: campaign.promotionId,
+				revisionId: campaign.revisionId,
+				receivedAt: campaign.startedAt + n * 1000,
+				title,
+				preheader: '',
+				publisherName: publisher.name,
+				searchText: `${title} ${publisher.name}`,
+				...flags
+			});
+		}
+		await inboxChanged(ctx, owner._id, delta);
+		await ctx.db.patch(campaignId, { delivered: to });
+		if (to < total) {
+			await ctx.scheduler.runAfter(0, internal.loadTest.seedInbox, { campaignId, from: to, total });
+		}
+		return null;
 	}
 });
 
@@ -213,6 +326,13 @@ export const report = internalQuery({
 			}
 		};
 	}
+});
+
+/** The load test publisher, for filtering the inbox by publisher. */
+export const inboxPublisher = internalQuery({
+	args: {},
+	returns: v.object({ publisherId: v.union(v.id('publishers'), v.null()) }),
+	handler: async (ctx) => ({ publisherId: (await loadTestPublisher(ctx))?._id ?? null })
 });
 
 /**
@@ -287,7 +407,10 @@ export const tearDown = internalMutation({
 				.take(Math.floor(room() / 2));
 			for (const subscription of subscriptions) {
 				const user = await ctx.db.get(subscription.subscriberId);
-				if (user?.clerkId.startsWith('load-test-')) await ctx.db.delete(user._id);
+				if (user?.clerkId.startsWith('load-test-')) {
+					await forgetInbox(ctx, user._id);
+					await ctx.db.delete(user._id);
+				}
 				await ctx.db.delete(subscription._id);
 				deleted += 2;
 			}

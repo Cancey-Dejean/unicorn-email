@@ -21,6 +21,7 @@ import { publishRevision, storeArtifact } from './promotions';
 import { recordConsent } from './subscriptions';
 import { insertTemplate } from './templates';
 import { upsertClerkUser } from './users';
+import { change, inboxChanged } from './lib/inboxCounts';
 
 /** The Clerk user ID of each seed person. */
 const clerkIds = v.object({
@@ -271,7 +272,9 @@ async function seedInbox(
 			if (already) continue;
 			const deliveryId = await deliver(ctx, { campaignId, subscriberId });
 			if (deliveryId === null) continue;
+			const fresh = (await ctx.db.get(deliveryId))!;
 			await ctx.db.patch(deliveryId, { receivedAt: now - hoursAgo * 3_600_000, ...state });
+			await inboxChanged(ctx, subscriberId, change(fresh, { ...fresh, ...state }));
 		}
 		// Totals as the fan-out would have counted them.
 		const delivered = (
