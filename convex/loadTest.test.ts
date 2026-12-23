@@ -31,58 +31,65 @@ const tables = [
 	'inboxDeliveries'
 ] as const;
 
+/** Over a thousand followers made, sent to and deleted: about a second here, five or more on CI. */
+const slowTest = 30_000;
+
 describe('load test', () => {
-	test('fans out to every follower, reports it, and tears down everything it made', async () => {
-		const t = convexTest(schema, modules);
-		const followers = seedBatch + batchSize + 3;
-		await t.mutation(internal.loadTest.setUp, { followers });
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await t.query(internal.loadTest.report, {})).toMatchObject({
-			followers,
-			campaign: null
-		});
+	test(
+		'fans out to every follower, reports it, and tears down everything it made',
+		async () => {
+			const t = convexTest(schema, modules);
+			const followers = seedBatch + batchSize + 3;
+			await t.mutation(internal.loadTest.setUp, { followers });
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await t.query(internal.loadTest.report, {})).toMatchObject({
+				followers,
+				campaign: null
+			});
 
-		// Admin user search and first admin set-up find followers without reading them all.
-		const lookup = (args: { search?: string; email?: string }) =>
-			t.query(internal.loadTest.adminLookup, args);
-		const last = followers - 1;
-		expect(await lookup({})).toMatchObject({ found: 100, more: true });
-		expect(await lookup({ search: `load follower ${last}` })).toEqual({
-			found: 1,
-			more: false,
-			first: `Load Follower ${last}`
-		});
-		expect(await lookup({ search: 'follower' })).toMatchObject({ found: 100, more: true });
-		expect(await lookup({ email: `load-test-${last}@example.invalid` })).toMatchObject({
-			found: 1
-		});
+			// Admin user search and first admin set-up find followers without reading them all.
+			const lookup = (args: { search?: string; email?: string }) =>
+				t.query(internal.loadTest.adminLookup, args);
+			const last = followers - 1;
+			expect(await lookup({})).toMatchObject({ found: 100, more: true });
+			expect(await lookup({ search: `load follower ${last}` })).toEqual({
+				found: 1,
+				more: false,
+				first: `Load Follower ${last}`
+			});
+			expect(await lookup({ search: 'follower' })).toMatchObject({ found: 100, more: true });
+			expect(await lookup({ email: `load-test-${last}@example.invalid` })).toMatchObject({
+				found: 1
+			});
 
-		await t.mutation(internal.loadTest.start, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		expect(await t.query(internal.loadTest.report, {})).toMatchObject({
-			followers,
-			campaign: {
-				status: 'published',
-				audience: followers,
-				delivered: followers,
-				batches: Math.ceil(followers / batchSize),
-				attempts: 0,
-				lastError: null
-			}
-		});
+			await t.mutation(internal.loadTest.start, {});
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await t.query(internal.loadTest.report, {})).toMatchObject({
+				followers,
+				campaign: {
+					status: 'published',
+					audience: followers,
+					delivered: followers,
+					batches: Math.ceil(followers / batchSize),
+					attempts: 0,
+					lastError: null
+				}
+			});
 
-		await t.mutation(internal.loadTest.tearDown, {});
-		await t.finishAllScheduledFunctions(vi.runAllTimers);
-		const left = await t.run(async (ctx) =>
-			Object.fromEntries(
-				await Promise.all(
-					tables.map(async (table) => [table, (await ctx.db.query(table).collect()).length])
+			await t.mutation(internal.loadTest.tearDown, {});
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			const left = await t.run(async (ctx) =>
+				Object.fromEntries(
+					await Promise.all(
+						tables.map(async (table) => [table, (await ctx.db.query(table).collect()).length])
+					)
 				)
-			)
-		);
-		expect(left).toEqual(Object.fromEntries(tables.map((table) => [table, 0])));
-		expect(await t.query(internal.loadTest.report, {})).toEqual({ publisher: null });
-	});
+			);
+			expect(left).toEqual(Object.fromEntries(tables.map((table) => [table, 0])));
+			expect(await t.query(internal.loadTest.report, {})).toEqual({ publisher: null });
+		},
+		slowTest
+	);
 
 	test("fills follower 0's inbox, which it can page through, and tears it down", async () => {
 		const t = convexTest(schema, modules);
