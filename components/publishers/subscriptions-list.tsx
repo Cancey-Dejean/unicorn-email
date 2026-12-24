@@ -52,7 +52,10 @@ export function SubscriptionsList() {
 		if (wantsBrowser && !browser.subscribed) {
 			if (browser.permission === 'granted') {
 				const result = await browser.enable();
-				if (result === 'on') return void (await save(publisherId, choice));
+				if (result === 'on') {
+					await save(publisherId, choice);
+					return;
+				}
 			}
 			return setAsking({ publisherId, name, choice });
 		}
