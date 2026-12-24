@@ -9,6 +9,7 @@ import {
 	EyeOffIcon,
 	HourglassIcon,
 	FilePenIcon,
+	FlaskConicalIcon,
 	LoaderCircleIcon,
 	type LucideIcon
 } from 'lucide-react';
@@ -52,14 +53,23 @@ export const statusInfo: Record<
 	removed: { label: 'Taken down', icon: EyeOffIcon, className: 'text-destructive' }
 };
 
+/** Going out, while two subjects are tried on part of the followers (issue 79). */
+const testingInfo = { ...statusInfo.publishing, label: 'Testing', icon: FlaskConicalIcon };
+
 export function StatusBadge({
 	status,
+	testing = false,
 	className
 }: {
 	status: PublicationStatus;
+	/** It is testing two subjects, which shows only while it is `publishing`. */
+	testing?: boolean;
 	className?: string;
 }) {
-	const info = statusInfo[status];
+	const info =
+		testing && status === 'publishing'
+			? { ...testingInfo, iconClassName: undefined }
+			: statusInfo[status];
 	return (
 		<Badge variant="outline" className={cn('gap-1', info.className, className)}>
 			<info.icon className={info.iconClassName} />

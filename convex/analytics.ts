@@ -3,6 +3,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { analyticsSince, minimumCohort, shownCount } from './lib/analytics';
 import { requirePublisherMember } from './lib/auth';
+import { opensOf } from './lib/subjectTests';
 import { publisherCount } from './lib/topics';
 
 // A promotion's report (issue 67, design 19 option 2, "A report per promotion"): delivered,
@@ -104,6 +105,78 @@ export const sent = query({
 	}
 });
 
+const testOfSend = v.object({
+	campaignId: v.id('campaigns'),
+	/** A then B: how many got each, and opened it, until one was chosen. */
+	subjects: v.array(
+		v.object({
+			title: v.string(),
+			delivered: v.union(v.number(), v.null()),
+			opened: v.union(v.number(), v.null())
+		})
+	),
+	/** Followers who get the subject chosen. */
+	rest: v.number(),
+	hours: v.number(),
+	/** Its copies going out, opens being counted, paused in either, stopped, or one chosen. */
+	state: v.union(
+		v.literal('sending'),
+		v.literal('waiting'),
+		v.literal('paused'),
+		v.literal('stopped'),
+		v.literal('chosen')
+	),
+	endsAt: v.optional(v.number()),
+	chosen: v.optional(v.union(v.literal(0), v.literal(1))),
+	how: v.optional(v.union(v.literal('opened'), v.literal('close'), v.literal('picked'))),
+	chosenAt: v.optional(v.number())
+});
+
+/** The promotion's latest subject test (issue 79), as totals fit to show, or undefined. */
+async function testOf(ctx: QueryCtx, sends: Doc<'campaigns'>[]) {
+	const campaign = sends.findLast((c) => c.subjectTest !== undefined);
+	const test = campaign?.subjectTest;
+	if (!campaign || !test) return undefined;
+	const { result } = test;
+	const opened = await opensOf(ctx, campaign);
+	const inTest = test.delivered[0] + test.delivered[1];
+	return {
+		campaignId: campaign._id,
+		subjects: await Promise.all(
+			test.revisionIds.map(async (id, i) => {
+				const delivered = publisherCount(campaign, test.delivered[i]);
+				return {
+					title: (await ctx.db.get(id))!.title,
+					delivered: shownCount(delivered),
+					opened: shownCount(Math.min(opened[i], delivered))
+				};
+			})
+		),
+		// Those counted at the start, or, once everyone has it, those who really got it.
+		rest: publisherCount(
+			campaign,
+			Math.max(
+				0,
+				(campaign.status === 'published' ? campaign.delivered : campaign.audience) - inTest
+			)
+		),
+		hours: test.hours,
+		state: result
+			? ('chosen' as const)
+			: campaign.status === 'paused' || campaign.status === 'failed'
+				? ('paused' as const)
+				: campaign.status === 'canceled'
+					? ('stopped' as const)
+					: test.endsAt === undefined
+						? ('sending' as const)
+						: ('waiting' as const),
+		endsAt: test.endsAt,
+		chosen: result?.chosen,
+		how: result?.how,
+		chosenAt: result?.at
+	};
+}
+
 /**
  * A promotion's report, and the publisher's usual over its three previous sends. Members only.
  * `countingSince` is set when the promotion went out before opens and the rest were counted.
@@ -117,7 +190,8 @@ export const report = query({
 		totals,
 		/** Summed over up to three earlier sends to enough people, for "usually". */
 		usual: v.union(totals, v.null()),
-		countingSince: v.optional(v.number())
+		countingSince: v.optional(v.number()),
+		test: v.optional(testOfSend)
 	}),
 	handler: async (ctx, args) => {
 		const promotionId = ctx.db.normalizeId('promotions', args.promotionId);
@@ -157,7 +231,8 @@ export const report = query({
 			sentAt,
 			totals: shown(await rawTotals(ctx, promotionId, sends)),
 			usual: counted ? shown(sum) : null,
-			countingSince: sentAt < analyticsSince ? analyticsSince : undefined
+			countingSince: sentAt < analyticsSince ? analyticsSince : undefined,
+			test: await testOf(ctx, sends)
 		};
 	}
 });

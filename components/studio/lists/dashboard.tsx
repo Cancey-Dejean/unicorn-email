@@ -32,7 +32,7 @@ function Row({ promotion }: { promotion: StudioPromotion }) {
 			<div className="min-w-0 flex-1">
 				<p className="flex flex-wrap items-center gap-2">
 					<span className="truncate font-medium">{promotion.title}</span>
-					<StatusBadge status={promotion.status} />
+					<StatusBadge status={promotion.status} testing={promotion.testing} />
 				</p>
 				<p className="mt-0.5 truncate text-muted-foreground">
 					Saved {formatReceived(promotion.updatedAt)}

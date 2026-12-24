@@ -117,7 +117,7 @@ export function PromotionsList() {
 									<span className="block truncate font-medium">{promotion.title}</span>
 								</TableCell>
 								<TableCell>
-									<StatusBadge status={promotion.status} />
+									<StatusBadge status={promotion.status} testing={promotion.testing} />
 									{promotion.removedReason ? (
 										<span className="mt-1 block text-xs text-muted-foreground">
 											{promotion.removedReason}

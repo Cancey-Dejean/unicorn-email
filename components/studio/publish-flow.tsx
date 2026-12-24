@@ -14,11 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { eachOf } from '@/convex/lib/subjects';
 import { listed } from '@/convex/lib/topics';
 import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './lists/status-badge';
+import { hoursLabel } from './subject-test';
 
 export type Publishing = NonNullable<FunctionReturnType<typeof api.campaigns.forDraft>>;
 export type Campaign = NonNullable<Publishing['latest']>;
@@ -195,28 +197,32 @@ export function TestSend({ onSend }: { onSend: () => Promise<string | null> }) {
 }
 
 /** The confirm step's title, which names the action. */
-export const confirmTitle = (at: number | null) =>
-	at === null ? 'Publish now?' : `Schedule for ${atLabel(at)}?`;
+export const confirmTitle = (at: number | null, testing = false) =>
+	at === null ? (testing ? 'Start the test?' : 'Publish now?') : `Schedule for ${atLabel(at)}?`;
 
 /** States plainly what cannot be undone. `at` is the time chosen with Later, or null for now. */
 export function ConfirmText({
 	audience,
 	at,
+	test,
 	isPublic = false
 }: {
 	audience: Audience;
 	at: number | null;
+	/** Two subjects are tried on part of them first (issue 79). */
+	test?: { share: number; hours: number };
 	/** It will also show on the publisher's public brand page. */
 	isPublic?: boolean;
 }) {
 	const total = <span className="font-medium tabular-nums">{followersOf(audience)}</span>;
 	const { topics } = audience;
+	const each = test && eachOf(audience.followers, test.share);
 	return (
 		<div>
 			<p className="text-sm">
 				{at === null ? (
 					<>
-						This starts delivering straight away to {total}
+						This starts {test ? 'going out' : 'delivering'} straight away to {total}
 						{topics ? `: those who chose ${listed(topics)}, and those who get everything` : null}.
 					</>
 				) : (
@@ -228,6 +234,14 @@ export function ConfirmText({
 						{total}.
 					</>
 				)}
+				{test && each !== undefined ? (
+					<>
+						{' '}
+						About {formatCount(each)} of them get subject A and about {formatCount(each)} get
+						subject B first. In {hoursLabel(test.hours)}, the one opened more goes to the other{' '}
+						{formatCount(audience.followers - each * 2)} or so.
+					</>
+				) : null}
 				{isPublic
 					? at === null
 						? ' It also shows on your public brand page, where anyone can read it.'
@@ -317,12 +331,23 @@ const backToPromotions = (
 	</Link>
 );
 
+/** What the status says while two subjects are being tested (issue 79). */
+const testing = ({ hours, endsAt }: NonNullable<Campaign['test']>) => ({
+	title: 'Testing two subjects',
+	text: endsAt
+		? `The one opened more goes to everyone else ${atLabel(endsAt)}. You can leave this page.`
+		: `The test’s copies are going out. ${hoursLabel(hours)} after that, the one opened more goes to everyone else.`
+});
+
 /** What happened after publishing, with the one action that matters. Never for a cancelled one. */
 export function CampaignStatus({
 	campaign,
+	reportHref,
 	actions
 }: {
 	campaign: Campaign;
+	/** Its report, which a subject test links to. */
+	reportHref: string;
 	actions: CampaignActions;
 }) {
 	if (campaign.status === 'canceled') return null;
@@ -401,12 +426,14 @@ export function CampaignStatus({
 	const copy = {
 		scheduled: {
 			title: `Scheduled for ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`,
-			text: 'Nothing has gone out yet. You can change or cancel it until it starts.'
+			text: `${campaign.test ? 'It tests two subjects first. ' : ''}Nothing has gone out yet. You can change or cancel it until it starts.`
 		},
-		publishing: {
-			title: `Publishing to ${followersOf(audienceOfCampaign(campaign))}`,
-			text: 'You can leave this page. Publishing carries on without you.'
-		},
+		publishing: campaign.test
+			? testing(campaign.test)
+			: {
+					title: `Publishing to ${followersOf(audienceOfCampaign(campaign))}`,
+					text: 'You can leave this page. Publishing carries on without you.'
+				},
 		paused: {
 			title: 'Paused',
 			text: 'Followers who already have it keep it. Resume to deliver to the rest, or leave it here.'
@@ -419,7 +446,7 @@ export function CampaignStatus({
 
 	return (
 		<output className="block">
-			<StatusBadge status={campaign.status} />
+			<StatusBadge status={campaign.status} testing={campaign.test !== undefined} />
 			<h2 className="mt-2 font-semibold">{copy.title}</h2>
 			{campaign.status !== 'scheduled' ? (
 				<>
@@ -445,7 +472,19 @@ export function CampaignStatus({
 						/>
 					</>
 				) : campaign.status === 'publishing' ? (
-					<ActionButton label="Pause" busyLabel="Pausing…" run={actions.pause} />
+					<>
+						{campaign.test?.endsAt ? (
+							<Link href={reportHref} className={buttonVariants()}>
+								See the test
+							</Link>
+						) : null}
+						<ActionButton
+							variant={campaign.test?.endsAt ? 'ghost' : 'default'}
+							label="Pause"
+							busyLabel="Pausing…"
+							run={actions.pause}
+						/>
+					</>
 				) : campaign.status === 'paused' ? (
 					<>
 						<ActionButton label="Resume" busyLabel="Resuming…" run={actions.resume} />
@@ -482,7 +521,11 @@ export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> 
 	if (!campaign || campaign.status === 'canceled') return null;
 	return (
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
-			<StatusBadge status={campaign.status} className="bg-background" />
+			<StatusBadge
+				status={campaign.status}
+				testing={campaign.test !== undefined}
+				className="bg-background"
+			/>
 			<span className="text-muted-foreground tabular-nums">
 				{campaign.status === 'review'
 					? 'Waiting for Unicorn Email to approve it'

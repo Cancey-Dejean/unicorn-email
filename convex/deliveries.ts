@@ -43,7 +43,8 @@ export async function deliver(
 /**
  * Inserts the delivery, for a caller that has already checked it isn't there and that
  * `subscription` is active and wants the campaign's topics, in this same transaction: the fan-out, which reads each batch's
- * active subscriptions and its campaign, revision and publisher once (issue 80).
+ * active subscriptions and its campaign, revision and publisher once (issue 80). `revision` is the
+ * campaign's, or, while it tests two subjects (issue 79), the one this subscriber tests.
  */
 export async function insertDelivery(
 	ctx: MutationCtx,
@@ -70,7 +71,7 @@ export async function insertDelivery(
 		publisherId: campaign.publisherId,
 		campaignId: campaign._id,
 		promotionId: campaign.promotionId,
-		revisionId: campaign.revisionId,
+		revisionId: revision._id,
 		receivedAt: Date.now(),
 		title: revision.title,
 		preheader: revision.preheader,

@@ -144,7 +144,9 @@ export function PromotionActions({
 						</DropdownMenuItem>
 					) : null}
 					<DropdownMenuItem onClick={() => setPreviewing(true)}>Preview</DropdownMenuItem>
-					{promotion.status === 'published' || promotion.status === 'removed' ? (
+					{promotion.status === 'published' ||
+					promotion.status === 'removed' ||
+					promotion.testing ? (
 						<DropdownMenuItem render={<Link href={`/studio/report/${promotion._id}`} />}>
 							Report
 						</DropdownMenuItem>

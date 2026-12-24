@@ -64,6 +64,7 @@ const answers = {
 		subject: 'The autumn table',
 		preheader: '',
 		visibility: 'subscribers',
+		promotionId: 'promotion',
 		latest: null
 	},
 	'notifications:settings': { digest: false, frequency: 'daily', browser: false }

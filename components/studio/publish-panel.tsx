@@ -7,7 +7,8 @@
 // issue 48). Publishing runs the checks again on the server, from the saved draft. An
 // interactive draft (issue 77, design 29) gets three rows above the checks: Components, Static
 // version, and HTML and CSS, from the same pure checks the server runs. A publisher that lists
-// topics is first asked who it is for (issue 79, design 33): everyone, or by topic.
+// topics is first asked who it is for (issue 79, design 33): everyone, or by topic. A second
+// subject turns the send into a test of the two (issue 79, design 34).
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
@@ -38,7 +39,8 @@ import {
 } from '@/convex/lib/checks';
 import { interactivePrepublishChecks } from '@/convex/lib/interactive/publishChecks';
 import { usesTailwind } from '@/convex/lib/tailwind';
-import { maxPreheaderLength, maxSubjectLength } from '@/convex/lib/templateLimits';
+import { eachOf, minimumEach, sameSubject } from '@/convex/lib/subjects';
+import { maxPreheaderLength } from '@/convex/lib/templateLimits';
 import { registry } from '@/lib/interactive/registry';
 import { atLabel, rateLimitRefusal } from '@/lib/rate-limits';
 import { assetOrigin } from '@/lib/studio';
@@ -59,6 +61,7 @@ import {
 	type Audience,
 	type When
 } from './publish-flow';
+import { SubjectFields, type SubjectTest } from './subject-test';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 import { VisibilityChoice, type Visibility } from './visibility';
@@ -89,6 +92,7 @@ const refusals: Record<string, string> = {
 	TOPICS_CHANGED: 'Your publisher’s topics changed meanwhile. Go back and check who it’s for.',
 	GROUP_TOO_SMALL:
 		'It would now reach fewer than 10 people. Go back and add a topic, or choose Everyone.',
+	TEST_TOO_SMALL: `Fewer than ${minimumEach} people would get each subject now. Go back and test on more followers, or send one subject.`,
 	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.',
 	NOT_AVAILABLE:
 		'Interactive promotions are switched off, so this draft can’t be published or sent as a test.'
@@ -198,6 +202,8 @@ export function PublishPanel({
 	const [again, setAgain] = useState(false);
 	// Null until edited: the panel starts from the last published subject and preheader.
 	const [subject, setSubject] = useState<string | null>(null);
+	/** The second subject being tested, and how (issue 79); null for one subject. */
+	const [test, setTest] = useState<SubjectTest | null>(null);
 	const [preheader, setPreheader] = useState<string | null>(null);
 	const [when, setWhen] = useState<When>(defaultWhen);
 	// Null until chosen: the panel starts from the promotion's current choice.
@@ -279,6 +285,14 @@ export function PublishPanel({
 				: { followers: info?.followers ?? 0 };
 	/** The topics picked were all removed, or its count dropped, since the who step. */
 	const audienceGone = rescheduling === null && byTopic && !reach?.total;
+	/** The subject test this send starts with; a reschedule keeps the one frozen with it. */
+	const testing = rescheduling !== null ? latest?.test : (test ?? undefined);
+	/** By topic it reaches fewer, perhaps too few on each subject. */
+	const testTooSmall =
+		rescheduling === null &&
+		test !== null &&
+		!audienceGone &&
+		eachOf(audience.followers, test.share) < minimumEach;
 	/** Why Continue can't go on from the when step yet. */
 	const [whenWhy, setWhenWhy] = useState<string | null>(null);
 	const incomplete = when.when === 'later' && at === null;
@@ -305,7 +319,11 @@ export function PublishPanel({
 						? 'Continue once your changes are saved.'
 						: !subjectText.trim()
 							? 'Add a subject to continue.'
-							: null;
+							: test && !test.subject.trim()
+								? 'Write subject B to continue, or remove it.'
+								: test && sameSubject(test.subject, subjectText)
+									? 'The two subjects are the same.'
+									: null;
 
 	/** The test send: null once it is in the designer's inbox, otherwise why not. */
 	const sendTestToMe = async () => {
@@ -339,10 +357,14 @@ export function PublishPanel({
 					idempotencyKey: idempotencyKey.current,
 					scheduledFor: at ?? undefined,
 					visibility: visibilityChoice,
-					topics: byTopic ? aboutIds : undefined
+					topics: byTopic ? aboutIds : undefined,
+					test: test ?? undefined
 				});
 				idempotencyKey.current = null;
 				setAgain(false);
+				// The next send starts from what this one said.
+				setSubject(null);
+				setTest(null);
 				setVisibility(null);
 				setByTopic(false);
 				setPickedTopics([]);
@@ -385,7 +407,7 @@ export function PublishPanel({
 			<PopoverContent
 				align="end"
 				sideOffset={8}
-				className="w-96 max-w-[calc(100vw-1rem)] p-0"
+				className="max-h-[calc(100svh-5rem)] w-96 max-w-[calc(100vw-1rem)] overflow-y-auto p-0"
 				// After a Go to, focus goes to the code rather than back to Publish.
 				finalFocus={() => goingTo.current === null}
 			>
@@ -393,6 +415,7 @@ export function PublishPanel({
 					<div className="p-4">
 						<CampaignStatus
 							campaign={latest}
+							reportHref={`/studio/report/${info!.promotionId}`}
 							actions={{
 								publishChanges: () => {
 									setAgain(true);
@@ -466,8 +489,8 @@ export function PublishPanel({
 							{/* A reschedule sends what was frozen when it was scheduled, not the draft. */}
 							{rescheduling ? <span /> : <TestSend onSend={sendTestToMe} />}
 							<Button
-								disabled={incomplete || audienceGone}
-								aria-describedby={whenWhy ? 'publish-when-why' : undefined}
+								disabled={incomplete || audienceGone || testTooSmall}
+								aria-describedby={whenWhy || testTooSmall ? 'publish-when-why' : undefined}
 								onClick={() => {
 									// The server refuses a time this soon too; say so before confirming.
 									if (at !== null && at < Date.now() + 60_000) {
@@ -478,7 +501,12 @@ export function PublishPanel({
 								Continue
 							</Button>
 						</div>
-						{whenWhy ? (
+						{testTooSmall ? (
+							<p id="publish-when-why" className="text-xs text-muted-foreground">
+								With these topics, fewer than {minimumEach} people would get each subject. Go back
+								and test on more followers, add a topic, or send one subject.
+							</p>
+						) : whenWhy ? (
 							<p id="publish-when-why" role="alert" className="text-xs text-destructive">
 								{whenWhy}
 							</p>
@@ -486,10 +514,11 @@ export function PublishPanel({
 					</div>
 				) : stage === 'confirm' && info ? (
 					<div className="grid gap-4 p-4">
-						<h2 className="text-base font-semibold">{confirmTitle(at)}</h2>
+						<h2 className="text-base font-semibold">{confirmTitle(at, testing !== undefined)}</h2>
 						<ConfirmText
 							audience={audience}
 							at={at}
+							test={testing}
 							isPublic={!rescheduling && visibilityChoice === 'public'}
 						/>
 						{refusal ? (
@@ -508,11 +537,18 @@ export function PublishPanel({
 							>
 								Back
 							</Button>
-							<Button disabled={publishing || audienceGone} onClick={() => void confirm()}>
+							<Button
+								disabled={publishing || audienceGone || testTooSmall}
+								onClick={() => void confirm()}
+							>
 								{at === null
 									? publishing
-										? 'Publishing…'
-										: 'Publish now'
+										? testing
+											? 'Starting…'
+											: 'Publishing…'
+										: testing
+											? 'Start the test'
+											: 'Publish now'
 									: publishing
 										? 'Scheduling…'
 										: 'Schedule'}
@@ -536,15 +572,13 @@ export function PublishPanel({
 							) : null}
 							{info ? (
 								<>
-									<div className="grid gap-1.5">
-										<Label htmlFor="publish-subject">Subject</Label>
-										<Input
-											id="publish-subject"
-											value={subjectText}
-											maxLength={maxSubjectLength}
-											onChange={(event) => setSubject(event.target.value)}
-										/>
-									</div>
+									<SubjectFields
+										subject={subjectText}
+										onSubject={setSubject}
+										test={test}
+										onTest={setTest}
+										followers={info.followers}
+									/>
 									<div className="grid gap-1.5">
 										<Label htmlFor="publish-preheader">Preheader</Label>
 										<Input

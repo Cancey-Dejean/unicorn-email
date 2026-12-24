@@ -9,6 +9,7 @@ const campaign: Campaign = {
 	audience: 12480,
 	delivered: 5200,
 	topics: undefined,
+	test: undefined,
 	revisionNumber: 1,
 	draftChanged: false,
 	startedAt,
@@ -22,6 +23,7 @@ const meta = {
 	component: CampaignStatus,
 	args: {
 		campaign,
+		reportHref: '/studio/report/promotion',
 		actions: {
 			publishChanges: () => {},
 			reschedule: () => {},

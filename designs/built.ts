@@ -108,7 +108,10 @@ export const builtDesigns = [
 	'32-before-and-after/option-3',
 	'33-segments/option-1',
 	'33-segments/option-2',
-	'33-segments/option-3'
+	'33-segments/option-3',
+	'34-ab-subjects/option-1',
+	'34-ab-subjects/option-2',
+	'34-ab-subjects/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

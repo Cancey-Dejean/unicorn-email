@@ -2,7 +2,8 @@
 
 // A promotion's report (issue 67), from the chosen design (19, option 2, "A report per
 // promotion"): delivered, opened, opened full screen and favorited across the top, each beside
-// the publisher's usual; the funnel with its drop-off; and the unfollows after. Totals only: the
+// the publisher's usual; the funnel with its drop-off; and the unfollows after. A send that tried two
+// subjects shows how each did (issue 79). Totals only: the
 // server sends no count from fewer than 10 people, and nothing that names a follower.
 import { useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
@@ -11,7 +12,7 @@ import { ArrowLeftIcon, ArrowRightIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Component, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import {
 	Select,
 	SelectContent,
@@ -22,7 +23,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import { minimumCohort } from '@/convex/lib/analytics';
+import { cn } from '@/lib/utils';
 import { useStudioPublisher } from '../lists/use-studio-publisher';
+import { countText, rate } from './numbers';
+import { SubjectTestSection } from './subject-test';
 
 type Report = FunctionReturnType<typeof api.analytics.report>;
 type Totals = Report['totals'];
@@ -34,16 +38,6 @@ const formatDay = (time: number, timeZone?: string) =>
 		year: 'numeric',
 		timeZone
 	});
-
-const countText = (n: number | null) =>
-	n === null ? `Fewer than ${minimumCohort}` : n.toLocaleString('en-US');
-
-/** A percentage, whole above 1% and to one place below; a dash when either count is hidden. */
-function rate(part: number | null, of: number | null) {
-	if (part === null || of === null || of === 0) return '—';
-	const percent = (part / of) * 100;
-	return percent < 1 ? `${percent.toFixed(1)}%` : `${Math.round(percent)}%`;
-}
 
 export function PromotionReport() {
 	const { promotionId } = useParams<{ promotionId: string }>();
@@ -68,15 +62,13 @@ class NotFoundBoundary extends Component<{ children: ReactNode }, { failed: bool
 				<p className="text-sm text-muted-foreground">
 					There’s no report for this promotion: it hasn’t gone out to followers, or it isn’t yours.
 				</p>
-				<Button
-					variant="outline"
-					size="sm"
-					className="justify-self-start"
-					render={<Link href="/studio/promotions" />}
+				<Link
+					href="/studio/promotions"
+					className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-self-start')}
 				>
 					<ArrowLeftIcon className="rtl:rotate-180" />
 					Promotions
-				</Button>
+				</Link>
 			</div>
 		);
 	}
@@ -97,7 +89,7 @@ function Loading() {
 	);
 }
 
-function ReportFor({ promotionId }: { promotionId: string }) {
+export function ReportFor({ promotionId }: { promotionId: string }) {
 	const report = useQuery(api.analytics.report, { promotionId });
 	const publisher = useStudioPublisher();
 	const sent = useQuery(api.analytics.sent, publisher ? { publisherId: publisher._id } : 'skip');
@@ -117,10 +109,13 @@ function ReportFor({ promotionId }: { promotionId: string }) {
 	return (
 		<div className="mx-auto grid max-w-4xl gap-6 p-4 md:p-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<Button variant="ghost" size="sm" render={<Link href="/studio/promotions" />}>
+				<Link
+					href="/studio/promotions"
+					className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+				>
 					<ArrowLeftIcon className="rtl:rotate-180" />
 					Promotions
-				</Button>
+				</Link>
 				{sent && sent.length > 1 ? (
 					<Select
 						items={sent.map((s) => ({ label: s.title, value: s.promotionId }))}
@@ -152,6 +147,7 @@ function ReportFor({ promotionId }: { promotionId: string }) {
 					</p>
 				) : null}
 			</div>
+			{report.test ? <SubjectTestSection test={report.test} /> : null}
 			{small ? (
 				<p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
 					Sent to fewer than {minimumCohort} people, so its numbers aren’t shown: with so few, they

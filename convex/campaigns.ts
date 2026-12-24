@@ -17,6 +17,8 @@ import { requirePublisherMember } from './lib/auth';
 import { minimumCohort } from './lib/analytics';
 import { followerCount } from './lib/followers';
 import { audienceOf, topicsOf } from './lib/topicCounts';
+import { openTest, settleTest } from './lib/subjectTests';
+import { eachOf, minimumEach, sameSubject, testHours, testShares } from './lib/subjects';
 import { publisherCount } from './lib/topics';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
@@ -46,6 +48,9 @@ export const minScheduleAhead = minute;
 
 type Ctx = QueryCtx | MutationCtx;
 
+/** A second subject to try on `share` percent of the followers for `hours` (issue 79). */
+const subjectTest = v.object({ subject: v.string(), share: v.number(), hours: v.number() });
+
 /** Active followers of a publisher, right now. */
 export { followerCount };
 
@@ -71,7 +76,8 @@ async function campaignsOf(ctx: Ctx, promotionId: Id<'promotions'>) {
  * Publishes a promotion's draft to its publisher's followers. `version` is the draft version
  * the designer reviewed: if the draft has changed since, nothing is published (`CHANGED`).
  * Refuses with `CHECKS_FAILED` when a prepublish check blocks. With `topics`, only followers who
- * chose one of them, or who get everything, are sent it: see `checkTopics`. Repeating a request with the same
+ * chose one of them, or who get everything, are sent it: see `checkTopics`. With `test`, part of
+ * them get one of two subjects first: see `checkTest`. Repeating a request with the same
  * `idempotencyKey` returns the campaign it made.
  */
 export const publish = action({
@@ -86,7 +92,8 @@ export const publish = action({
 		/** Who can read it. Omitted leaves the promotion's current choice. */
 		visibility: v.optional(promotionVisibility),
 		/** The topics it is about (issue 79). Omitted for everyone. */
-		topics: v.optional(v.array(v.id('topics')))
+		topics: v.optional(v.array(v.id('topics'))),
+		test: v.optional(subjectTest)
 	},
 	returns: v.id('campaigns'),
 	handler: async (ctx, args): Promise<Id<'campaigns'>> => {
@@ -289,6 +296,31 @@ async function checkTopics(
 }
 
 /**
+ * The second subject of a test, checked as the first is. Refuses with `INVALID` when it's the same
+ * subject or the settings aren't ones the panel offers, and `TEST_TOO_SMALL` when fewer than
+ * `minimumEach` would get each, since chance would then decide.
+ */
+function checkTest(
+	test: { subject: string; share: number; hours: number },
+	first: { title: string; preheader: string },
+	audience: number
+) {
+	const { title } = checkSubject(test.subject, first.preheader);
+	if (sameSubject(title, first.title)) throw new ConvexError({ code: 'INVALID', field: 'test' });
+	const { share, hours } = test;
+	if (
+		share < testShares.min ||
+		share > testShares.max ||
+		share % testShares.step !== 0 ||
+		!testHours.some((h) => h === hours)
+	) {
+		throw new ConvexError({ code: 'INVALID', field: 'test' });
+	}
+	if (eachOf(audience, share) < minimumEach) throw new ConvexError({ code: 'TEST_TOO_SMALL' });
+	return { title, share, hours };
+}
+
+/**
  * Refuses with `RATE_LIMITED` once the publisher has published or scheduled its limit
  * (`publishLimit` unless the publisher has its own) in the last 24 hours, saying when the
  * oldest of those drops out of the window.
@@ -343,6 +375,7 @@ export const start = internalMutation({
 		scheduledFor: v.optional(v.number()),
 		visibility: v.optional(promotionVisibility),
 		topics: v.optional(v.array(v.id('topics'))),
+		test: v.optional(subjectTest),
 		css: v.string(),
 		/** The checks' warnings, for the moderation queue. */
 		warnings: v.optional(v.array(v.string()))
@@ -368,19 +401,26 @@ export const start = internalMutation({
 		const scheduledFor = args.scheduledFor;
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
 		const { audience, topics } = await checkTopics(ctx, publisherId, args.topics);
+		const test = args.test && checkTest(args.test, { title, preheader }, audience);
 		await checkPublishRate(ctx, publisher, now);
 		// A publisher who isn't verified yet has every send held until an admin approves it
 		// (issue 64): nothing is scheduled or delivered, and it doesn't become current.
 		const held = publisher.verifiedAt === undefined;
 
 		const { artifactId, interactiveArtifactId } = await storeDraft(ctx, template, args.css);
-		const revisionId = await publishRevision(ctx, {
+		const frozen = {
 			promotionId: promotion._id,
 			artifactId,
 			interactiveArtifactId,
-			title,
 			preheader,
-			publishedBy: user._id,
+			publishedBy: user._id
+		};
+		// The same promotion under the second subject. It becomes current only if it's chosen.
+		const other =
+			test && (await publishRevision(ctx, { ...frozen, title: test.title, current: false }));
+		const revisionId = await publishRevision(ctx, {
+			...frozen,
+			title,
 			// A scheduled or held send becomes the promotion's current revision when it starts.
 			current: scheduledFor === undefined && !held
 		});
@@ -401,6 +441,16 @@ export const start = internalMutation({
 			// Counted again when a scheduled send starts.
 			audience,
 			...(topics ? { topics } : {}),
+			...(test && other
+				? {
+						subjectTest: {
+							revisionIds: [revisionId, other],
+							share: test.share,
+							hours: test.hours,
+							delivered: [0, 0]
+						}
+					}
+				: {}),
 			delivered: 0,
 			startedAt: scheduledFor ?? now,
 			scheduledFor,
@@ -519,8 +569,19 @@ async function requireNotTakenDown(ctx: MutationCtx, promotionId: Id<'promotions
 	if (promotion?.status !== 'active') throw new ConvexError({ code: 'PROMOTION_REMOVED' });
 }
 
-/** Sets the fan-out going again from where it stopped. */
+/**
+ * Sets the fan-out going again from where it stopped. A subject test waiting for opens (issue 79)
+ * waits on, or, if its time ran out meanwhile, ends now.
+ */
 async function resumeFanOut(ctx: MutationCtx, campaign: Doc<'campaigns'>) {
+	const test = openTest(campaign);
+	if (test?.endsAt !== undefined) {
+		if (test.endsAt <= Date.now()) return await settleTest(ctx, campaign, test);
+		const waiting = await jobOf(ctx, campaign._id);
+		await ctx.db.patch(campaign._id, { status: 'publishing' });
+		await ctx.db.patch(waiting._id, { status: 'waiting', updatedAt: Date.now() });
+		return;
+	}
 	const job = await jobOf(ctx, campaign._id);
 	await ctx.db.patch(campaign._id, { status: 'publishing' });
 	await ctx.db.patch(job._id, { status: 'running', attempts: 0, updatedAt: Date.now() });
@@ -541,6 +602,28 @@ export const retry = mutation({
 		await requireApproved(ctx, campaign.publisherId);
 		await requireNotTakenDown(ctx, campaign.promotionId);
 		await resumeFanOut(ctx, campaign);
+		return null;
+	}
+});
+
+/**
+ * Send this one now: ends a subject test early (issue 79) with the publisher's own choice, 0 for A
+ * or 1 for B, once the test's copies are out.
+ */
+export const sendSubject = mutation({
+	args: { campaignId: v.id('campaigns'), subject: v.union(v.literal(0), v.literal(1)) },
+	returns: v.null(),
+	handler: async (ctx, { campaignId, subject }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		expectStatus(campaign, 'publishing');
+		const test = openTest(campaign);
+		if (test?.endsAt === undefined) {
+			throw new ConvexError({ code: 'WRONG_STATUS', status: campaign.status });
+		}
+		await requireApproved(ctx, campaign.publisherId);
+		await requireNotTakenDown(ctx, campaign.promotionId);
+		await settleTest(ctx, campaign, test, subject);
 		return null;
 	}
 });
@@ -623,6 +706,15 @@ const campaignRow = v.object({
 	delivered: v.number(),
 	/** The names of the topics it is about (issue 79); absent for everyone. */
 	topics: v.optional(v.array(v.string())),
+	/** It tries two subjects first (issue 79), and no subject has been chosen for the rest. */
+	test: v.optional(
+		v.object({
+			share: v.number(),
+			hours: v.number(),
+			/** When one is chosen; absent until the test's copies are out. */
+			endsAt: v.optional(v.number())
+		})
+	),
 	revisionNumber: v.number(),
 	/** The draft has changed since this campaign's revision was taken from it. */
 	draftChanged: v.boolean(),
@@ -635,6 +727,7 @@ const campaignRow = v.object({
 
 async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'templates'>) {
 	const revision = (await ctx.db.get(campaign.revisionId))!;
+	const test = openTest(campaign);
 	return {
 		_id: campaign._id,
 		status: campaign.status,
@@ -643,6 +736,7 @@ async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'temp
 		topics:
 			campaign.topics &&
 			(await Promise.all(campaign.topics.map(async (id) => (await ctx.db.get(id))!.name))),
+		test: test && { share: test.share, hours: test.hours, endsAt: test.endsAt },
 		revisionNumber: revision.number,
 		draftChanged: campaign.draftVersion !== draft.version,
 		startedAt: campaign.startedAt,
@@ -667,6 +761,8 @@ export const forDraft = query({
 			preheader: v.string(),
 			/** The promotion's current choice, which the panel starts from. */
 			visibility: promotionVisibility,
+			/** For the link to its report. */
+			promotionId: v.id('promotions'),
 			latest: v.union(campaignRow, v.null())
 		})
 	),
@@ -689,6 +785,7 @@ export const forDraft = query({
 			subject: revision?.title ?? promotion.title,
 			preheader: revision?.preheader ?? '',
 			visibility: promotion.visibility ?? 'subscribers',
+			promotionId: promotion._id,
 			latest: latest ? await rowOf(ctx, latest, template) : null
 		};
 	}

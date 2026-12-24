@@ -63,6 +63,8 @@ import type * as lib_starters from "../lib/starters.js";
 import type * as lib_tailwind_index from "../lib/tailwind/index.js";
 import type * as lib_team from "../lib/team.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
+import type * as lib_subjectTests from "../lib/subjectTests.js";
+import type * as lib_subjects from "../lib/subjects.js";
 import type * as lib_topicCounts from "../lib/topicCounts.js";
 import type * as lib_topics from "../lib/topics.js";
 import type * as lib_userSearch from "../lib/userSearch.js";
@@ -149,6 +151,8 @@ declare const fullApi: ApiFromModules<{
   "lib/tailwind/index": typeof lib_tailwind_index;
   "lib/team": typeof lib_team;
   "lib/templateLimits": typeof lib_templateLimits;
+  "lib/subjectTests": typeof lib_subjectTests;
+  "lib/subjects": typeof lib_subjects;
   "lib/topicCounts": typeof lib_topicCounts;
   "lib/topics": typeof lib_topics;
   "lib/userSearch": typeof lib_userSearch;

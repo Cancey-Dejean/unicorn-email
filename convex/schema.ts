@@ -391,7 +391,15 @@ export default defineSchema({
 		opened: v.number(),
 		expanded: v.number(),
 		favorited: v.number(),
-		unfollowed: v.number()
+		unfollowed: v.number(),
+		/** Opens of each subject while a send tests two (issue 79); gone once one is chosen. */
+		test: v.optional(
+			v.object({
+				campaignId: v.id('campaigns'),
+				revisionIds: v.array(v.id('publicationRevisions')),
+				opened: v.array(v.number())
+			})
+		)
 	}).index('by_promotion', ['promotionId']),
 
 	auditEvents: defineTable({
@@ -732,6 +740,32 @@ export default defineSchema({
 		 * are sent it. Absent for a send to everyone.
 		 */
 		topics: v.optional(v.array(v.id('topics'))),
+		/**
+		 * Two subjects tried on part of its followers (issue 79), A then B, before the one opened
+		 * more goes to the rest: see `lib/subjectTests.ts`. Totals only. Each subject is a revision
+		 * of its own, and `revisionId` is A's until one is chosen.
+		 */
+		subjectTest: v.optional(
+			v.object({
+				revisionIds: v.array(v.id('publicationRevisions')),
+				/** Percent of the followers in the test, both subjects together. */
+				share: v.number(),
+				/** How long opens are counted once the test's copies are out. */
+				hours: v.number(),
+				delivered: v.array(v.number()),
+				/** Set when the test's copies are all out. */
+				endsAt: v.optional(v.number()),
+				/** Set when a subject was chosen for the rest: how, and the opens by then. */
+				result: v.optional(
+					v.object({
+						chosen: v.union(v.literal(0), v.literal(1)),
+						how: v.union(v.literal('opened'), v.literal('close'), v.literal('picked')),
+						opened: v.array(v.number()),
+						at: v.number()
+					})
+				)
+			})
+		),
 		/** Followers it was for when it started going out. A total only; nobody is named. */
 		audience: v.number(),
 		/** Deliveries made so far, counted by the fan-out. */

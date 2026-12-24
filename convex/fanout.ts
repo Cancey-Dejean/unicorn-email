@@ -3,6 +3,8 @@ import { internal } from './_generated/api';
 import { internalAction, internalMutation } from './_generated/server';
 import { insertDelivery } from './deliveries';
 import { audienceOf } from './lib/topicCounts';
+import { countOpens, openTest, settleTest, startWaiting } from './lib/subjectTests';
+import { testGroup } from './lib/subjects';
 import { wants } from './lib/topics';
 
 // The fan-out of a campaign (issues 48, 49 and 51). Each batch is one mutation over the next page
@@ -13,6 +15,10 @@ import { wants } from './lib/topics';
 // most once per subscriber (`by_campaign_subscriber`) and re-checks consent, so whoever
 // unfollowed before their batch is skipped, and two runs of one job are serialized by the job
 // document they both write. A cron restarts jobs whose chain of batches was lost.
+//
+// A send that tests two subjects (issue 79) goes round twice. The first round delivers only to
+// those drawn for the test, then the job waits; `endTest` chooses a subject, and the second round
+// delivers it to everyone who has nothing yet.
 
 /**
  * Subscriptions per batch, well inside a mutation's read and write limits: each follower is two
@@ -62,6 +68,10 @@ export const batch = internalMutation({
 			await ctx.db.patch(jobId, { status: 'paused', updatedAt: Date.now() });
 			return null;
 		}
+		const test = openTest(campaign);
+		// The test's copies are out and its opens are being counted: nothing to deliver yet.
+		if (test?.endsAt !== undefined) return null;
+		if (test) await countOpens(ctx, campaign, test);
 
 		const page = await ctx.db
 			.query('subscriptions')
@@ -71,12 +81,18 @@ export const batch = internalMutation({
 			.paginate({ cursor: job.cursor, numItems: batchSize });
 
 		// The same for every follower in the batch, so read once (issue 80).
-		const revision = await ctx.db.get(campaign.revisionId);
-		if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
-		let delivered = 0;
+		const revisions = await Promise.all(
+			(test?.revisionIds ?? [campaign.revisionId]).map((id) => ctx.db.get(id))
+		);
+		const delivered = revisions.map(() => 0);
 		for (const subscription of page.page) {
 			// They asked for only some topics, and it is about none of them (issue 79).
 			if (!wants(subscription.topics, campaign.topics)) continue;
+			// Which subject they test; not drawn, they wait for the one chosen (issue 79).
+			const subject = test ? testGroup(campaign._id, subscription.subscriberId, test.share) : 0;
+			if (subject === null) continue;
+			const revision = revisions[subject];
+			if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
 			// Already delivered: someone who unfollowed and followed again mid fan-out is listed
 			// twice, and a resumed job may see a page again. Count them once. Each subscription
 			// in the page is active as of this transaction, which is the consent check.
@@ -88,23 +104,47 @@ export const batch = internalMutation({
 				.unique();
 			if (already !== null) continue;
 			await insertDelivery(ctx, { campaign, revision, publisher, subscription });
-			delivered++;
+			delivered[subject]++;
 		}
 
 		const now = Date.now();
+		const tested = test && {
+			...test,
+			delivered: test.delivered.map((n, i) => n + delivered[i])
+		};
 		await ctx.db.patch(campaign._id, {
-			delivered: campaign.delivered + delivered,
-			...(page.isDone ? { status: 'published' as const, finishedAt: now } : {})
+			delivered: campaign.delivered + delivered.reduce((sum, n) => sum + n, 0),
+			...(tested ? { subjectTest: tested } : {}),
+			...(page.isDone && !tested ? { status: 'published' as const, finishedAt: now } : {})
 		});
+		if (page.isDone && tested) await startWaiting(ctx, campaign, tested);
 		await ctx.db.patch(jobId, {
-			cursor: page.continueCursor,
+			cursor: page.isDone && tested ? null : page.continueCursor,
 			batches: job.batches + 1,
 			attempts: 0,
 			lastError: undefined,
 			updatedAt: now,
-			...(page.isDone ? { status: 'done' as const } : {})
+			...(page.isDone ? { status: tested ? ('waiting' as const) : ('done' as const) } : {})
 		});
 		if (!page.isDone) await ctx.scheduler.runAfter(0, internal.fanout.run, { jobId });
+		return null;
+	}
+});
+
+/**
+ * A subject test's time is up (issue 79): the subject opened more goes to the rest, or A when it's
+ * too close to call. Does nothing once one was chosen, or while the send is paused or stopped;
+ * Resume then ends an overdue test itself.
+ */
+export const endTest = internalMutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await ctx.db.get(campaignId);
+		if (campaign === null || campaign.status !== 'publishing') return null;
+		const test = openTest(campaign);
+		if (test?.endsAt === undefined || test.endsAt > Date.now()) return null;
+		await settleTest(ctx, campaign, test);
 		return null;
 	}
 });

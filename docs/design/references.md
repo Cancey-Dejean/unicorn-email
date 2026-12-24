@@ -967,3 +967,37 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Numbers:** publishers see totals, never who chose what, and nothing under ten. Added in the build: totals of a send by topic are rounded down to a ten and say “about”, because two exact totals side by side would give a small group away.
   - **Smallest group:** a send by topic needs at least ten people. A send to everyone has no minimum.
   - **Removing a topic:** added in the build, it asks first. Whoever chose it keeps their other topics; with none left they get only what goes to everyone, and Subscriptions asks them to choose again. Nobody is switched to everything.
+
+### 34 — A/B subjects
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the second of its three parts. Each option shows a promotion from Alder & Oak: writing the subjects in the Publish panel (08), and the test on the promotion's report (19). Controls at the bottom right switch between the screens. In every option who gets which subject is random, never based on what someone opened before; only totals of opens are compared, and nobody sees who opened. A test needs at least 100 people on each subject. A subject is only called the better one when the gap is more than chance (a two-proportion test at 95%); otherwise the screen says so. All numbers are made up.
+- **Options:**
+  1. [`designs/34-ab-subjects/option-1.tsx`](../../designs/34-ab-subjects/option-1.tsx) — Test on a few, winner to the rest: part of the audience gets A or B, and after a few hours the one opened more goes to everyone else by itself. The better subject reaches most followers and nobody has to come back, but most of them get the promotion hours later, and a small brand has too few followers to test on.
+     - Mobbin: [Kajabi](https://mobbin.com/screens/e7743fa1-4f85-4c35-9757-dff7a71b7722) — one bar split into A, B and the winner’s part, and what goes out if it’s inconclusive
+     - Mobbin: [beehiiv](https://mobbin.com/screens/1cad0c7c-06f9-4be5-a3a4-bcce26402b67) — the second subject opens right under the first, in the same panel
+     - Mobbin: [HubSpot](https://mobbin.com/screens/c5b7f775-6430-4cac-96ee-1fdca1e4fe20) — only three settings: how many are in the test, how long it runs, and the fallback
+  2. [`designs/34-ab-subjects/option-2.tsx`](../../designs/34-ab-subjects/option-2.tsx) — Half and half: everyone gets it at once, half with A and half with B, and the report says which was opened more. Nothing to set, nobody waits, and it works for the smallest brands. It teaches the brand for next time but can’t help this send: half get the weaker subject.
+     - Mobbin: [Kit](https://mobbin.com/screens/f60e0adb-3b56-484b-b9a4-e7f47bd72d76) — two labelled subject fields and nothing else to fill in
+     - Mobbin: [Customer.io](https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6) — an even 50/50, with each version’s share opened and the count under it
+     - Mobbin: [Hootsuite](https://mobbin.com/screens/087e19fd-ca99-4e8f-8fd8-5766a90bf27f) — the two side by side, the same measures in the same order
+  3. [`designs/34-ab-subjects/option-3.tsx`](../../designs/34-ab-subjects/option-3.tsx) — Test, then you choose: up to three subjects go to a small part of the audience, and the rest wait for the brand to choose one, seeing each as it looks in an inbox. The most control, but someone has to come back, and followers wait on them; after a day with no choice, A goes out.
+     - Mobbin: [Klaviyo](https://mobbin.com/screens/5def8815-dfc9-43ae-9ff2-b383c9ed5625) — choosing the winner by hand, with a last look that says the test ends there
+     - Mobbin: [Customer.io](https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6) — a button to pick a winner beside each version while the test runs
+     - Mobbin: [Shopify](https://mobbin.com/screens/ec3bc76f-7f80-4bde-8a23-2f108149f0e0) — the share in the test beside about how many people that is
+- **Pick:** Option 1. Built as: [`designs/34-ab-subjects/option-1.tsx`](../../designs/34-ab-subjects/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - Two subjects at most. Between 10% and 50% of the followers a send reaches are in the test, half
+    on each, 20% to start with; the winner is chosen 2, 4 (to start with) or 8 hours, or a day,
+    after the test's copies are out.
+  - Who gets which subject is drawn at random for each send, never from what someone opened. The
+    test compares totals, and a total under ten is hidden.
+  - The subject opened more goes to the rest by itself. When the gap is one that chance would make
+    more than one time in twenty, it's too close to call and A goes.
+  - At least 100 people on each subject, so 400 followers for a test. Under that the panel says so
+    instead of offering one.
+  - Send A now and Send B now end it early, from the report.
+  - Added in the build: ending early asks once more, since delivered copies can't be taken back; a
+    paused test waits, and chooses on Resume if its time ran out; a send held for review shows
+    admins both subjects; the lists and the editor say Testing while it runs.

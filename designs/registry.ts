@@ -3037,5 +3037,88 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '34-ab-subjects',
+		title: 'A/B subjects',
+		scope:
+			'Trying two or three subjects on one promotion and comparing how many opened each, as totals only: writing them in the Publish panel, who gets which, and what the report says after.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Test on a few, winner to the rest',
+				chosen: true,
+				summary:
+					'Part of the audience gets A or B, and after a few hours the one opened more goes to everyone else by itself. The better subject reaches most followers and nobody has to come back, but most of them get the promotion hours later, and a small brand has too few followers to test on.',
+				mobbin: [
+					{
+						app: 'Kajabi',
+						url: 'https://mobbin.com/screens/e7743fa1-4f85-4c35-9757-dff7a71b7722',
+						taken:
+							'One bar split into A, B and the winner’s part, and what goes out if it’s inconclusive.'
+					},
+					{
+						app: 'beehiiv',
+						url: 'https://mobbin.com/screens/1cad0c7c-06f9-4be5-a3a4-bcce26402b67',
+						taken: 'The second subject opens right under the first, in the same panel.'
+					},
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/c5b7f775-6430-4cac-96ee-1fdca1e4fe20',
+						taken:
+							'Only three settings: how many are in the test, how long it runs, and the fallback.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Half and half',
+				summary:
+					'Everyone gets it at once, half with A and half with B, and the report says which was opened more. Nothing to set, nobody waits, and it works for the smallest brands. It teaches the brand for next time but can’t help this send: half get the weaker subject.',
+				mobbin: [
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/f60e0adb-3b56-484b-b9a4-e7f47bd72d76',
+						taken: 'Two labelled subject fields and nothing else to fill in.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6',
+						taken: 'An even 50/50, with each version’s share opened and the count under it.'
+					},
+					{
+						app: 'Hootsuite',
+						url: 'https://mobbin.com/screens/087e19fd-ca99-4e8f-8fd8-5766a90bf27f',
+						taken: 'The two side by side, the same measures in the same order.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Test, then you choose',
+				summary:
+					'Up to three subjects go to a small part of the audience, and the rest wait for the brand to choose one, seeing each as it looks in an inbox. The most control, but someone has to come back, and followers wait on them; after a day with no choice, A goes out.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/5def8815-dfc9-43ae-9ff2-b383c9ed5625',
+						taken: 'Choosing the winner by hand, with a last look that says the test ends there.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6',
+						taken: 'A button to pick a winner beside each version while the test runs.'
+					},
+					{
+						app: 'Shopify',
+						url: 'https://mobbin.com/screens/ec3bc76f-7f80-4bde-8a23-2f108149f0e0',
+						taken: 'The share in the test beside about how many people that is.'
+					}
+				]
+			}
+		]
 	}
 ];
