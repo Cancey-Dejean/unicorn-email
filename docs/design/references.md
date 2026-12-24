@@ -880,3 +880,34 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Reports:** one `switched` event, the first time the reader chooses another tab. Which tab is never sent.
   - **Props:** `label` (text, 60: for screen readers, not shown) and `items` (list, 2 to 8: `title` (text, 30) and `body` (rich text, 2,000)).
   - **Styling:** custom properties `--tabs-color`, `--tabs-active-color`, `--tabs-line`, `--tabs-indicator`, `--tabs-gap`, `--tabs-font`, and parts `list`, `tab`, `indicator`, `panel`.
+
+### 31 — Quiz component
+
+- **Date:** 2026-12-24
+- **Issue:** #280, the fifth interactive component. All three options ask the same three questions from a sample Alder & Oak promotion and match the reader to one of four tables, with a "For designers" panel beside it listing the props, events, custom properties, `::part()` names and a sample of the designer's CSS (`designs/31-quiz/parts/`). Controls at the bottom right switch between Reading, Narrow pane (360 pixels), Reduced motion and Styled by the designer, and a line under the promotion shows the events it would report. In every option answers go by position (the first answer points to the first result), the result picked most often wins, answers never leave the frame, and the quiz keeps one height throughout.
+- **Options:**
+  1. [`designs/31-quiz/option-1.tsx`](../../designs/31-quiz/option-1.tsx) — One question at a time: one question with its answers as full-width rows, a bar in segments above it, and Back and Next under it. Nothing moves until the reader presses Next, so a wrong tap costs nothing. It needs no pictures and has the most room for long answers.
+     - Mobbin: [Calm Sleep — sleep questions](https://mobbin.com/screens/54b48274-453e-4f41-af46-17445bf27172) — answers as full-width rows with a round mark at the end, the chosen one outlined and ticked, and Next under them
+     - Mobbin: [SKIMS — style quiz](https://mobbin.com/screens/504fbea0-a4bc-4dfa-a159-206ed4012e1a) — a bar with one segment for each question, and Continue greyed out until one is chosen
+     - Mobbin: [Speechify — quiz](https://mobbin.com/screens/7098210e-e083-4635-badd-e77692e3474c) — “Question 2 of 10” in small grey type over the question
+     - Mobbin: [Amazon Shopping — skin care results](https://mobbin.com/screens/8a76bb41-a051-4605-af80-1474aaba217c) — the result in place of the questions, with a quiet link to take the quiz again
+  2. [`designs/31-quiz/option-2.tsx`](../../designs/31-quiz/option-2.tsx) — Picture cards: one question at a time, each answer a card with a picture. One tap chooses and moves on, so three questions take three taps. The most inviting, but the designer has to supply a picture for every answer.
+     - Mobbin: [Amazon Shopping — skin care quiz](https://mobbin.com/screens/a332d434-2e2e-4ceb-b34f-cff2ca6c3e08) — four outlined cards, two by two, each a simple drawing over its name, with “1 / 8” and a thin line above the question
+     - Mobbin: [Tock — culinary personality](https://mobbin.com/screens/3e78187d-72b8-4844-aec3-6df3287e079b) — plain line drawings in one style, so the answers read as a set
+     - Mobbin: [Shop — pick a pair](https://mobbin.com/screens/743d9c5b-419a-44aa-9639-89978655e843) — “Tap one”: the tap itself is the answer, with no button to confirm it
+     - Mobbin: [Warby Parker — quiz results](https://mobbin.com/screens/76f48f23-f647-4d14-838e-6d60b7199428) — the result as one large picture of the product with its name under it
+  3. [`designs/31-quiz/option-3.tsx`](../../designs/31-quiz/option-3.tsx) — All on one page: every question in view at once, answers as short pills, and the result in a box under them that fills in after the last answer. Readers see how short it is, and can change one answer and watch the result change. Best for two or three quick questions.
+     - Mobbin: [Patreon — interests](https://mobbin.com/screens/a9f5c3a1-d4b0-4266-9546-d23cc1a5c9c3) — several headed groups of outlined pills on one page, the chosen ones solid black
+     - Mobbin: [Cosmos — interests](https://mobbin.com/screens/526d39a3-4416-4756-88df-5aedc49d8f99) — a count of the answers so far at the bottom, “3 / 3”
+     - Mobbin: [Hims — consultation results](https://mobbin.com/screens/6ad7b868-2243-49ad-8510-8249fa532447) — the reader’s answers still in view as pills right above the product they led to
+- **Pick:** Option 1. Built as: [`designs/31-quiz/option-1.tsx`](../../designs/31-quiz/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **One question at a time:** answers as full-width rows, a bar in segments above. Choosing moves nothing; Next moves on, and Back keeps every answer.
+  - **The result:** the first answer of every question points to the first result, the second to the second. The one chosen most often wins; in a tie, the earliest answer decides. Start over clears everything.
+  - **Height:** always as tall as the tallest question or result, so nothing below it moves.
+  - **Narrow panes:** the result's image moves above its text.
+  - **Motion:** questions fade and the bar fills; with reduced motion both change at once.
+  - **Reports:** `started` with the first answer and `finished` with the first result, once each. Answers and the result are never sent.
+  - **Props:** `title` (text, 80), `questions` (list, 1 to 6: `text` (text, 120) and `answers` (list, 2 to 4: text, 60)), `results` (list, 2 to 4: `title` (text, 60), `text` (text, 300), `link`, `linkText` (text, 40), optional `image` and `alt` (text, 160)) and, added in the build for promotions not in English, optional `labels` (`progress`, `back`, `next`, `finish`, `match`, `restart`).
+  - **Styling:** custom properties `--quiz-color`, `--quiz-muted`, `--quiz-line`, `--quiz-accent`, `--quiz-on-accent`, `--quiz-soft`, `--quiz-radius`, `--quiz-font`, and parts `heading`, `progress`, `question`, `answer`, `back`, `next`, `result`, `image`, `link`, `restart`.

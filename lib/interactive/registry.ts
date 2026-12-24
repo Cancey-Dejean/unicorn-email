@@ -217,5 +217,82 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-12-24',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
 		}
+	},
+	{
+		// Design 31, option 1 (docs/design/references.md). Code: runtime/quiz.ts.
+		name: 'quiz',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the first question, naming the quiz for everyone, e.g. "Which table suits you?". */
+				title: { type: 'text', maxLength: 80, minLength: 1 },
+				questions: {
+					type: 'list',
+					minItems: 1,
+					maxItems: 6,
+					items: {
+						type: 'object',
+						fields: {
+							text: { type: 'text', maxLength: 120, minLength: 1 },
+							/** By position: the first answer points to the first result, and so on. */
+							answers: {
+								type: 'list',
+								minItems: 2,
+								maxItems: 4,
+								items: { type: 'text', maxLength: 60, minLength: 1 }
+							}
+						}
+					}
+				},
+				/** As many as each question has answers. Answers past the last result aren't shown. */
+				results: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 4,
+					items: {
+						type: 'object',
+						fields: {
+							title: { type: 'text', maxLength: 60, minLength: 1 },
+							text: { type: 'text', maxLength: 300, minLength: 1 },
+							/** Opened in a new tab through the bridge, on the reader's click. */
+							link: { type: 'link' },
+							linkText: { type: 'text', maxLength: 40, minLength: 1 },
+							image: { type: 'image' },
+							/** What the image shows, for readers who can't see it. */
+							alt: { type: 'text', maxLength: 160, minLength: 1 }
+						},
+						optional: ['image', 'alt']
+					}
+				},
+				/** The quiz's own words, for a promotion not in English. */
+				labels: {
+					type: 'object',
+					fields: {
+						/** `{n}` is the question's number and `{total}` how many there are. */
+						progress: { type: 'text', maxLength: 40, minLength: 1 },
+						back: { type: 'text', maxLength: 24, minLength: 1 },
+						next: { type: 'text', maxLength: 24, minLength: 1 },
+						/** Next, on the last question. */
+						finish: { type: 'text', maxLength: 24, minLength: 1 },
+						/** Above the result. */
+						match: { type: 'text', maxLength: 24, minLength: 1 },
+						restart: { type: 'text', maxLength: 24, minLength: 1 }
+					}
+				}
+			},
+			optional: ['labels']
+		},
+		engagement: ['started', 'finished'],
+		fallback:
+			'Nothing: the slot stays empty. Put every result, with its link, in the static version.',
+		motion:
+			'Questions fade from one to the next and the bar fills; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
 	}
 ];

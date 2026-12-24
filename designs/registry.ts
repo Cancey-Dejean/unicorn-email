@@ -2775,5 +2775,101 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '31-quiz',
+		title: 'Quiz component',
+		scope:
+			'The fifth interactive component: a few multiple-choice questions that match the reader to one of a few results, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One question at a time',
+				chosen: true,
+				summary:
+					'One question with its answers as full-width rows, a bar in segments above it, and Back and Next under it. Nothing moves until the reader presses Next, so a wrong tap costs nothing. It needs no pictures and has the most room for long answers.',
+				mobbin: [
+					{
+						app: 'Calm Sleep',
+						url: 'https://mobbin.com/screens/54b48274-453e-4f41-af46-17445bf27172',
+						taken:
+							'Answers as full-width rows with a round mark at the end, the chosen one outlined and ticked, and Next under them.'
+					},
+					{
+						app: 'SKIMS',
+						url: 'https://mobbin.com/screens/504fbea0-a4bc-4dfa-a159-206ed4012e1a',
+						taken:
+							'A bar with one segment for each question, and Continue greyed out until one is chosen.'
+					},
+					{
+						app: 'Speechify',
+						url: 'https://mobbin.com/screens/7098210e-e083-4635-badd-e77692e3474c',
+						taken: '“Question 2 of 10” in small grey type over the question.'
+					},
+					{
+						app: 'Amazon Shopping',
+						url: 'https://mobbin.com/screens/8a76bb41-a051-4605-af80-1474aaba217c',
+						taken: 'The result in place of the questions, with a quiet link to take the quiz again.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Picture cards',
+				summary:
+					'One question at a time, each answer a card with a picture. One tap chooses and moves on, so three questions take three taps. The most inviting, but the designer has to supply a picture for every answer.',
+				mobbin: [
+					{
+						app: 'Amazon Shopping',
+						url: 'https://mobbin.com/screens/a332d434-2e2e-4ceb-b34f-cff2ca6c3e08',
+						taken:
+							'Four outlined cards, two by two, each a simple drawing over its name, with “1 / 8” and a thin line above the question.'
+					},
+					{
+						app: 'Tock',
+						url: 'https://mobbin.com/screens/3e78187d-72b8-4844-aec3-6df3287e079b',
+						taken: 'Plain line drawings in one style, so the answers read as a set.'
+					},
+					{
+						app: 'Shop',
+						url: 'https://mobbin.com/screens/743d9c5b-419a-44aa-9639-89978655e843',
+						taken: '“Tap one”: the tap itself is the answer, with no button to confirm it.'
+					},
+					{
+						app: 'Warby Parker',
+						url: 'https://mobbin.com/screens/76f48f23-f647-4d14-838e-6d60b7199428',
+						taken: 'The result as one large picture of the product with its name under it.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'All on one page',
+				summary:
+					'Every question in view at once, answers as short pills, and the result in a box under them that fills in after the last answer. Readers see how short it is, and can change one answer and watch the result change. Best for two or three quick questions.',
+				mobbin: [
+					{
+						app: 'Patreon',
+						url: 'https://mobbin.com/screens/a9f5c3a1-d4b0-4266-9546-d23cc1a5c9c3',
+						taken:
+							'Several headed groups of outlined pills on one page, the chosen ones solid black.'
+					},
+					{
+						app: 'Cosmos',
+						url: 'https://mobbin.com/screens/526d39a3-4416-4756-88df-5aedc49d8f99',
+						taken: 'A count of the answers so far at the bottom, “3 / 3”.'
+					},
+					{
+						app: 'Hims',
+						url: 'https://mobbin.com/screens/6ad7b868-2243-49ad-8510-8249fa532447',
+						taken:
+							'The reader’s answers still in view as pills right above the product they led to.'
+					}
+				]
+			}
+		]
 	}
 ];

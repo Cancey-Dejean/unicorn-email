@@ -102,6 +102,9 @@ import PanelWithEditingInThePreview from './29-studio-interactive/chosen';
 import UnderlinedRow from './30-tabs/option-1';
 import SegmentedControl from './30-tabs/option-2';
 import ListBesideThePanel from './30-tabs/option-3';
+import OneQuestionAtATime from './31-quiz/option-1';
+import PictureCards from './31-quiz/option-2';
+import AllOnOnePage from './31-quiz/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -203,5 +206,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'29-studio-interactive/chosen': PanelWithEditingInThePreview,
 	'30-tabs/option-1': UnderlinedRow,
 	'30-tabs/option-2': SegmentedControl,
-	'30-tabs/option-3': ListBesideThePanel
+	'30-tabs/option-3': ListBesideThePanel,
+	'31-quiz/option-1': OneQuestionAtATime,
+	'31-quiz/option-2': PictureCards,
+	'31-quiz/option-3': AllOnOnePage
 };

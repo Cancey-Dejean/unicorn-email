@@ -6,6 +6,7 @@
 import {
 	ChevronLeftIcon,
 	GalleryHorizontalIcon,
+	ListChecksIcon,
 	ListCollapseIcon,
 	OctagonXIcon,
 	PanelTopIcon,
@@ -45,7 +46,8 @@ const icons: Record<string, LucideIcon> = {
 	countdown: TimerIcon,
 	carousel: GalleryHorizontalIcon,
 	accordion: ListCollapseIcon,
-	tabs: PanelTopIcon
+	tabs: PanelTopIcon,
+	quiz: ListChecksIcon
 };
 const iconOf = (name: string) => icons[name] ?? PuzzleIcon;
 

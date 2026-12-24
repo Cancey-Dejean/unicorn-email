@@ -87,3 +87,4 @@ The reviewer checks each item at the commit named above, or a later one they nam
 ## Changes since
 
 - **2026-12-24:** `tabs@1.0.0` added (`lib/interactive/runtime/tabs.ts`), our own code with no libraries. The bundle is now 31,932 bytes, SHA-256 `965fb6ec…5b4771`. The owner's review of its code is pending ([#280](https://github.com/Cancey-Dejean/unicorn-email/issues/280)).
+- **2026-12-24:** `quiz@1.0.0` added (`lib/interactive/runtime/quiz.ts`), our own code with no libraries. The bundle is now 40,953 bytes, SHA-256 `29d8d921…aff0c3`. The owner's review of its code is pending ([#280](https://github.com/Cancey-Dejean/unicorn-email/issues/280)).

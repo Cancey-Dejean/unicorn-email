@@ -317,6 +317,7 @@ function PropField({
 					value={value}
 					path={path}
 					label={label}
+					hint={docs?.hint}
 					problem={problem}
 					onChange={onChange}
 				/>
@@ -374,6 +375,7 @@ function ListField({
 	value,
 	path,
 	label,
+	hint,
 	problem,
 	onChange
 }: {
@@ -382,6 +384,7 @@ function ListField({
 	value: Value;
 	path: string;
 	label: string;
+	hint?: string;
 	problem?: StudioProblem;
 	onChange: (value: Value) => void;
 }) {
@@ -397,7 +400,11 @@ function ListField({
 					{items.length} of {min} to {schema.maxItems}
 				</span>
 			</legend>
-			{problem ? <p className="text-xs text-destructive">{problem.detail}</p> : null}
+			{problem ? (
+				<p className="text-xs text-destructive">{problem.detail}</p>
+			) : hint ? (
+				<p className="text-xs text-muted-foreground">{hint}</p>
+			) : null}
 			{items.map((item, index) => {
 				const at = `${path}.${index}`;
 				const set = (next: Value) => onChange(items.map((old, n) => (n === index ? next : old)));
