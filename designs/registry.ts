@@ -2955,5 +2955,253 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '33-segments',
+		title: 'Segments from declared preferences',
+		scope:
+			'Sending a promotion to part of a brand’s followers, by what they said they want and nothing else: how a subscriber says it when following and changes it later, what the brand sets up, and the new “Who is it for?” step when publishing.',
+		persona: 'shared',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Topics from each brand',
+				chosen: true,
+				summary:
+					'Each brand lists up to eight topics it writes about. Following asks “Everything, or only some topics?”, and Subscriptions lets you change it. The brand sends to everyone or to some topics, and people who never chose still get everything. The clearest for readers and in the brand’s own words, but each brand has to write its topics.',
+				mobbin: [
+					{
+						app: '1Password',
+						url: 'https://mobbin.com/screens/9fae8e29-e77b-43c2-b467-024cf1f3b6db',
+						taken: 'One bordered list of topics, each a checkbox, a name and a line on what it is.'
+					},
+					{
+						app: 'Square',
+						url: 'https://mobbin.com/screens/212a7ddd-dea8-4458-8175-81e12c0c6198',
+						taken: 'Everyone or a part of them as two cards, with the total audience under them.'
+					},
+					{
+						app: 'Maze',
+						url: 'https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9',
+						taken: 'One control for all of it above the separate ones.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Interests, once for every brand',
+				summary:
+					'The subscriber picks interests once, from a list Unicorn Email writes, and chooses which brands may use it. Brands set nothing up and pick from the same list when sending. The least work for everyone, but the words are general, and one list is shared with many brands.',
+				mobbin: [
+					{
+						app: 'Etsy',
+						url: 'https://mobbin.com/screens/73324e9a-8d31-41be-a056-3473c0b2c84f',
+						taken: 'Interests as chips under plain headings, the chosen ones filled dark.'
+					},
+					{
+						app: 'Amazon Alexa',
+						url: 'https://mobbin.com/screens/9ec5821f-de9a-42b1-9f11-5733bbb0794a',
+						taken: 'A real button for not now beside the main one, so nobody is pushed into it.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/e16e0914-cc25-4e76-ac06-27ae9f05caaa',
+						taken: 'Each group’s size beside its name, and one estimated total.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Ask, then save groups',
+				summary:
+					'A brand asks up to three questions of new followers, who can skip. In an Audience page it combines the answers into named groups, and sends to one by name. It says the most about an audience and is the only one that can combine answers, but it is the most work, and people who skip are left out of every group.',
+				mobbin: [
+					{
+						app: 'SHEIN',
+						url: 'https://mobbin.com/screens/94e1b45f-3940-4c14-9f7c-cc34649ac8fa',
+						taken:
+							'A few short questions on one card, each with its answers as buttons, and one Save.'
+					},
+					{
+						app: 'Churnkey',
+						url: 'https://mobbin.com/screens/b63b2aff-d7c2-4a77-bd50-73b17c4c7934',
+						taken: 'Name the group first, then its conditions, each read as a sentence.'
+					},
+					{
+						app: 'Fresha',
+						url: 'https://mobbin.com/screens/fb239504-a608-4450-a84a-91a2ac5dc9ff',
+						taken: 'Saved groups as a list to pick one from, each with a line on who is in it.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '34-ab-subjects',
+		title: 'A/B subjects',
+		scope:
+			'Trying two or three subjects on one promotion and comparing how many opened each, as totals only: writing them in the Publish panel, who gets which, and what the report says after.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Test on a few, winner to the rest',
+				chosen: true,
+				summary:
+					'Part of the audience gets A or B, and after a few hours the one opened more goes to everyone else by itself. The better subject reaches most followers and nobody has to come back, but most of them get the promotion hours later, and a small brand has too few followers to test on.',
+				mobbin: [
+					{
+						app: 'Kajabi',
+						url: 'https://mobbin.com/screens/e7743fa1-4f85-4c35-9757-dff7a71b7722',
+						taken:
+							'One bar split into A, B and the winner’s part, and what goes out if it’s inconclusive.'
+					},
+					{
+						app: 'beehiiv',
+						url: 'https://mobbin.com/screens/1cad0c7c-06f9-4be5-a3a4-bcce26402b67',
+						taken: 'The second subject opens right under the first, in the same panel.'
+					},
+					{
+						app: 'HubSpot',
+						url: 'https://mobbin.com/screens/c5b7f775-6430-4cac-96ee-1fdca1e4fe20',
+						taken:
+							'Only three settings: how many are in the test, how long it runs, and the fallback.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Half and half',
+				summary:
+					'Everyone gets it at once, half with A and half with B, and the report says which was opened more. Nothing to set, nobody waits, and it works for the smallest brands. It teaches the brand for next time but can’t help this send: half get the weaker subject.',
+				mobbin: [
+					{
+						app: 'Kit',
+						url: 'https://mobbin.com/screens/f60e0adb-3b56-484b-b9a4-e7f47bd72d76',
+						taken: 'Two labelled subject fields and nothing else to fill in.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6',
+						taken: 'An even 50/50, with each version’s share opened and the count under it.'
+					},
+					{
+						app: 'Hootsuite',
+						url: 'https://mobbin.com/screens/087e19fd-ca99-4e8f-8fd8-5766a90bf27f',
+						taken: 'The two side by side, the same measures in the same order.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Test, then you choose',
+				summary:
+					'Up to three subjects go to a small part of the audience, and the rest wait for the brand to choose one, seeing each as it looks in an inbox. The most control, but someone has to come back, and followers wait on them; after a day with no choice, A goes out.',
+				mobbin: [
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/5def8815-dfc9-43ae-9ff2-b383c9ed5625',
+						taken: 'Choosing the winner by hand, with a last look that says the test ends there.'
+					},
+					{
+						app: 'Customer.io',
+						url: 'https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6',
+						taken: 'A button to pick a winner beside each version while the test runs.'
+					},
+					{
+						app: 'Shopify',
+						url: 'https://mobbin.com/screens/ec3bc76f-7f80-4bde-8a23-2f108149f0e0',
+						taken: 'The share in the test beside about how many people that is.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '35-recurring-campaigns',
+		title: 'Recurring campaigns',
+		scope:
+			'Sending on a rhythm: setting it up, what goes out next, skipping, pausing and ending it, and what happens when there is nothing new to send.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One promotion on repeat',
+				summary:
+					'Repeating is a choice in the Publish panel, and the promotion goes out again on every date as last saved. The least to learn and to run, and right for something kept up to date. A date with nothing changed since the last one is skipped, so nobody gets the same thing twice, but the brand has to remember to edit.',
+				mobbin: [
+					{
+						app: 'Midday',
+						url: 'https://mobbin.com/screens/1e57a708-b16d-47f0-9810-b07dc9e34905',
+						taken: 'The coming dates listed right under the settings, and how it ends.'
+					},
+					{
+						app: 'HoneyBook',
+						url: 'https://mobbin.com/screens/02b94ed9-700f-46e9-99cb-1ef82a1f32cd',
+						taken:
+							'One time or recurring as one choice in the side panel, its settings opening below.'
+					},
+					{
+						app: 'PayPal',
+						url: 'https://mobbin.com/screens/c21ea516-8c07-4850-b23b-11d911076096',
+						taken: 'Only a start, how often, and never or after a number of times.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A series you approve',
+				chosen: true,
+				summary:
+					'A named series makes a new draft from the last issue some days before each date, and it goes out only once the brand approves it. Every issue is new and somebody has read it, but someone has to come back each time; without a yes nothing is sent and the draft waits for the next date.',
+				mobbin: [
+					{
+						app: 'Xero',
+						url: 'https://mobbin.com/screens/a9fd4294-4ac4-4d6f-94b6-cd3fd90634e1',
+						taken: 'Each round is saved as a draft first, and approving is what lets it go.'
+					},
+					{
+						app: 'Revolut Business',
+						url: 'https://mobbin.com/screens/aa49498c-0d6f-4be5-96f3-60bba18a04df',
+						taken:
+							'A list of series, each with how often and the next date, and one open beside it.'
+					},
+					{
+						app: 'Contra',
+						url: 'https://mobbin.com/screens/765d853d-ab8a-4015-ae35-c90bb9fb8906',
+						taken: 'The schedule repeated back in plain words before it starts.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Regular times and a line-up',
+				summary:
+					'The brand picks its regular times and lines up finished promotions; each time takes the next one, on a calendar that shows the gaps. A month can be prepared in one afternoon and an empty time sends nothing, but it is the most to learn and to build, and a promotion tied to a date can slip when the order changes.',
+				mobbin: [
+					{
+						app: 'Buffer',
+						url: 'https://mobbin.com/screens/c1d2277e-00b7-4acc-aac0-19a548da5754',
+						taken: 'Days switched on and off with a time each, and the queue filling the next ones.'
+					},
+					{
+						app: 'Typefully',
+						url: 'https://mobbin.com/screens/727da80d-c6e8-4a90-be51-659268a29937',
+						taken: 'Empty times drawn on the calendar as faint outlines among the filled ones.'
+					},
+					{
+						app: 'Hootsuite',
+						url: 'https://mobbin.com/screens/8f8a2fdb-0356-4437-9847-50d5e121f771',
+						taken: 'A week read across, each send a small card under its day.'
+					}
+				]
+			}
+		]
 	}
 ];

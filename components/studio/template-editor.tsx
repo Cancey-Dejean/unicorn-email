@@ -17,6 +17,7 @@ import {
 	PuzzleIcon,
 	SnailIcon
 } from 'lucide-react';
+import { useQuery } from 'convex/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,10 +38,11 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { usesTailwind } from '@/convex/lib/tailwind';
 import { defaultPreviewWidth, previewFrameWidth, type PreviewWidth } from '@/lib/preview-width';
-import { studioHref } from '@/lib/studio';
+import { seriesHref, studioHref } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { CodePanel, type CodeControls } from './code-panel';
 import { ConflictBanner } from './conflict-banner';
@@ -87,22 +89,30 @@ export function EditorSkeleton() {
 
 /**
  * Back to the studio. With edits still to save it saves them first; if they can't be saved it
- * asks before leaving them behind.
+ * asks before leaving them behind. A series' issue goes back to its series (issue 79).
  */
-function BackButton({ editor }: { editor: TemplateEditor }) {
+function BackButton({
+	editor,
+	templateId
+}: {
+	editor: TemplateEditor;
+	templateId: Id<'templates'>;
+}) {
+	const series = useQuery(api.campaigns.forDraft, { templateId })?.series;
+	const back = series ? seriesHref(series._id) : studioHref;
 	const router = useRouter();
 	const [asking, setAsking] = useState(false);
 	return (
 		<>
 			<Link
-				href={studioHref}
-				aria-label="Back to the studio"
+				href={back}
+				aria-label={series ? `Back to ${series.name}` : 'Back to the studio'}
 				className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
 				onNavigate={(event) => {
 					if (editor.status.kind === 'saved') return;
 					event.preventDefault();
 					void editor.flush().then((outcome) => {
-						if (outcome === 'saved') router.push(studioHref);
+						if (outcome === 'saved') router.push(back);
 						else setAsking(true);
 					});
 				}}
@@ -123,7 +133,7 @@ function BackButton({ editor }: { editor: TemplateEditor }) {
 							variant="destructive"
 							onClick={() => {
 								setAsking(false);
-								router.push(studioHref);
+								router.push(back);
 							}}
 						>
 							Leave anyway
@@ -363,7 +373,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 			<header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-3 max-sm:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:gap-1.5 max-sm:px-2">
 				{/* Left: where you are, and the rarely-needed tools */}
 				<div className="flex min-w-0 items-center gap-1">
-					<BackButton editor={editor} />
+					<BackButton editor={editor} templateId={editor.template._id} />
 					<h1 className="sr-only">{name}</h1>
 					<NameMenu editor={editor} />
 					{interactive ? (

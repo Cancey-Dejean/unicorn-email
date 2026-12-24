@@ -18,6 +18,7 @@ import { registry } from '../lib/interactive/registry';
 import { maxManifestComponents } from './lib/interactive/manifest';
 import { starterById } from './lib/starters';
 import { spendRate } from './lib/rateLimits';
+import { takeBack } from './lib/seriesIssues';
 import {
 	maxDraftManifestLength,
 	maxNameLength,
@@ -190,6 +191,12 @@ async function writeIfCurrent(
 		updatedAt: Date.now()
 	};
 	await ctx.db.patch(template._id, change);
+	// A series' next issue was approved as it read then (issue 79): changed, it needs a new yes.
+	const changed =
+		html !== template.html ||
+		css !== template.css ||
+		!sameInteractive(interactive, template.interactive);
+	if (changed && template.promotionId) await takeBack(ctx, template.promotionId);
 	return {
 		result: { status: 'saved', version: change.version },
 		written: { ...template, ...change }
@@ -399,30 +406,33 @@ export const duplicate = mutation({
 	}
 });
 
-/** A new promotion for `publisherId` with its own draft, holding `source`. */
-async function startDraft(
+type NewDraft = {
+	publisherId: Id<'publishers'>;
+	title: string;
+	source: { html: string; css: string; interactive?: InteractiveDraft };
+	note: string;
+	startedFrom?: Id<'templates'>;
+	userId: Id<'users'>;
+};
+
+/** `insertDraft` for someone asking for one, which their limit counts. */
+async function startDraft(ctx: MutationCtx, draft: NewDraft) {
+	const title = checkText(draft.title, maxNameLength);
+	await spendRate(ctx, 'createTemplate', draft.userId);
+	return await insertDraft(ctx, { ...draft, title });
+}
+
+/**
+ * A new promotion for `publisherId` with its own draft, holding `source`. Shared with series,
+ * which make theirs on their own dates (issue 79).
+ */
+export async function insertDraft(
 	ctx: MutationCtx,
-	{
-		publisherId,
-		title,
-		source,
-		note,
-		startedFrom,
-		userId
-	}: {
-		publisherId: Id<'publishers'>;
-		title: string;
-		source: { html: string; css: string; interactive?: InteractiveDraft };
-		note: string;
-		startedFrom?: Id<'templates'>;
-		userId: Id<'users'>;
-	}
+	{ publisherId, title, source, note, startedFrom, userId }: NewDraft
 ) {
-	const name = checkText(title, maxNameLength);
-	await spendRate(ctx, 'createTemplate', userId);
 	const promotionId = await ctx.db.insert('promotions', {
 		publisherId,
-		title: name,
+		title,
 		createdBy: userId,
 		status: 'active'
 	});
@@ -430,7 +440,7 @@ async function startDraft(
 		ctx,
 		{
 			publisherId,
-			name,
+			name: title,
 			html: source.html,
 			css: source.css,
 			interactive: source.interactive,

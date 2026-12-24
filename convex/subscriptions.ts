@@ -6,6 +6,7 @@ import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { followersChanged } from './lib/followers';
 import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
+import { topicChoiceChanged, topicsOf } from './lib/topicCounts';
 import { withoutTakenDown } from './promotions';
 import { notifyMode, type consentSource } from './schema';
 
@@ -29,29 +30,61 @@ export async function activeSubscription(
  * checked here, and mutations are serializable transactions, so two concurrent calls cannot
  * both insert. Following again while subscribed returns the same subscription, keeping its
  * original consent. After a revocation it inserts a new row, so earlier consent stays on record.
+ * `topics` are the only ones they asked for (issue 79), already checked; without them, everything.
  */
 export async function recordConsent(
 	ctx: MutationCtx,
 	{
 		subscriberId,
 		publisherId,
-		source
+		source,
+		topics
 	}: {
 		subscriberId: Id<'users'>;
 		publisherId: Id<'publishers'>;
 		source: Infer<typeof consentSource>;
+		topics?: Id<'topics'>[];
 	}
 ): Promise<Id<'subscriptions'>> {
 	const existing = await activeSubscription(ctx, subscriberId, publisherId);
 	if (existing) return existing._id;
+	const now = Date.now();
 	const id = await ctx.db.insert('subscriptions', {
 		subscriberId,
 		publisherId,
 		source,
-		consentedAt: Date.now()
+		consentedAt: now,
+		...(topics ? { topics, topicsAt: now } : {})
 	});
 	await followersChanged(ctx, publisherId, 1);
+	await topicChoiceChanged(ctx, { publisherId, topics }, 1);
 	return id;
+}
+
+/** Changes what a follower asked for, and when, keeping the publisher's totals (issue 79). */
+async function chooseTopics(
+	ctx: MutationCtx,
+	subscription: Doc<'subscriptions'>,
+	topics: Id<'topics'>[] | undefined
+) {
+	await topicChoiceChanged(ctx, subscription, -1);
+	await ctx.db.patch(subscription._id, { topics, topicsAt: Date.now() });
+	await topicChoiceChanged(ctx, { publisherId: subscription.publisherId, topics }, 1);
+}
+
+/**
+ * The topics a follower asked for, once each. Refuses with `INVALID` when there are none, which
+ * would mean nothing at all, and with `TOPICS_CHANGED` when the publisher no longer lists one.
+ */
+async function checkedTopics(
+	ctx: MutationCtx,
+	publisherId: Id<'publishers'>,
+	topics: Id<'topics'>[]
+) {
+	if (topics.length === 0) throw new ConvexError({ code: 'INVALID', field: 'topics' });
+	const listed = new Set((await topicsOf(ctx, publisherId)).map((t) => t._id));
+	if (topics.some((id) => !listed.has(id))) throw new ConvexError({ code: 'TOPICS_CHANGED' });
+	return [...new Set(topics)];
 }
 
 /** Where a follow button may say the consent came from. `seed` is for the seed only. */
@@ -68,22 +101,33 @@ const followSource = v.union(
 
 /**
  * The caller follows an approved publisher, recording when and where they consented (issue 39).
- * Following again while subscribed changes nothing. Throws `NOT_FOUND` for a publisher that
- * doesn't exist or isn't approved, and `RATE_LIMITED` after too many new follows.
+ * Following again while subscribed changes nothing but `topics`, which asks for only those (issue 79);
+ * without it they get everything. Throws `NOT_FOUND` for a publisher that doesn't exist or isn't
+ * approved, `TOPICS_CHANGED` for a topic it no longer lists, and `RATE_LIMITED` after too many
+ * new follows.
  */
 export const follow = mutation({
-	args: { publisherId: v.id('publishers'), source: followSource },
+	args: {
+		publisherId: v.id('publishers'),
+		source: followSource,
+		topics: v.optional(v.array(v.id('topics')))
+	},
 	returns: v.null(),
-	handler: async (ctx, { publisherId, source }) => {
+	handler: async (ctx, { publisherId, source, topics }) => {
 		const user = await requireUser(ctx);
 		const publisher = await ctx.db.get(publisherId);
 		if (publisher === null || publisher.status !== 'approved') {
 			throw new ConvexError({ code: 'NOT_FOUND' });
 		}
-		if ((await activeSubscription(ctx, user._id, publisherId)) === null) {
+		const asked = topics && (await checkedTopics(ctx, publisherId, topics));
+		const active = await activeSubscription(ctx, user._id, publisherId);
+		if (active === null) {
 			await spendRate(ctx, 'follow', user._id);
+			await recordConsent(ctx, { subscriberId: user._id, publisherId, source, topics: asked });
+		} else if (asked) {
+			// Followed meanwhile, as in another tab: what they just picked still counts.
+			await chooseTopics(ctx, active, asked);
 		}
-		await recordConsent(ctx, { subscriberId: user._id, publisherId, source });
 		return null;
 	}
 });
@@ -103,6 +147,7 @@ export const unfollow = mutation({
 		const now = Date.now();
 		await ctx.db.patch(subscription._id, { revokedAt: now });
 		await followersChanged(ctx, publisherId, -1);
+		await topicChoiceChanged(ctx, subscription, -1);
 		// Counts against the promotions that arrived in the last week (issue 67), once each.
 		const recent = await ctx.db
 			.query('inboxDeliveries')
@@ -262,7 +307,11 @@ export const overview = query({
 			/** What it may notify them by (issue 71); absent when nothing or not followed. */
 			notify: v.optional(notifyMode),
 			/** Muted (issue 72): new promotions go straight to Archive. */
-			muted: v.boolean()
+			muted: v.boolean(),
+			/** What it writes about (issue 79), when followed; empty when it lists nothing. */
+			topics: v.array(v.object({ _id: v.id('topics'), name: v.string(), says: v.string() })),
+			/** Those of `topics` they asked for; absent when they get everything. */
+			chosen: v.optional(v.array(v.id('topics')))
 		})
 	),
 	handler: async (ctx) => {
@@ -291,16 +340,25 @@ export const overview = query({
 		}
 		const ids = new Set([...followed, ...lastReceived.keys()]);
 		const publishers = await Promise.all([...ids].map((id) => ctx.db.get(id)));
-		return publishers
-			.filter((p) => p !== null)
-			.sort((a, b) => a.name.localeCompare(b.name))
-			.map((p) => ({
-				publisher: toCard(p),
-				following: followed.has(p._id),
-				lastReceivedAt: lastReceived.get(p._id),
-				notify: notify.get(p._id),
-				muted: muted.has(p._id)
-			}));
+		const asked = new Map(follows.map((s) => [s.publisherId, s.topics]));
+		return await Promise.all(
+			publishers
+				.filter((p) => p !== null)
+				.sort((a, b) => a.name.localeCompare(b.name))
+				.map(async (p) => {
+					const topics = followed.has(p._id) ? await topicsOf(ctx, p._id) : [];
+					const chosen = asked.get(p._id);
+					return {
+						publisher: toCard(p),
+						following: followed.has(p._id),
+						lastReceivedAt: lastReceived.get(p._id),
+						notify: notify.get(p._id),
+						muted: muted.has(p._id),
+						topics: topics.map(({ _id, name, says }) => ({ _id, name, says })),
+						chosen: chosen && topics.map((t) => t._id).filter((id) => chosen.includes(id))
+					};
+				})
+		);
 	}
 });
 
@@ -317,6 +375,27 @@ export const setMuted = mutation({
 		const subscription = await activeSubscription(ctx, user._id, publisherId);
 		if (subscription === null) throw new ConvexError({ code: 'NOT_FOLLOWING' });
 		await ctx.db.patch(subscription._id, { muted: muted ? true : undefined });
+		return null;
+	}
+});
+
+/**
+ * Asks a publisher the caller follows for only some of its topics, or, with null, everything
+ * (issue 79). Starts with what is delivered next; nothing already received moves. Throws
+ * `NOT_FOLLOWING`, `INVALID` for no topics at all, which is unfollowing, and `TOPICS_CHANGED`.
+ */
+export const setTopics = mutation({
+	args: {
+		publisherId: v.id('publishers'),
+		topics: v.union(v.array(v.id('topics')), v.null())
+	},
+	returns: v.null(),
+	handler: async (ctx, { publisherId, topics }) => {
+		const user = await requireUser(ctx);
+		const subscription = await activeSubscription(ctx, user._id, publisherId);
+		if (subscription === null) throw new ConvexError({ code: 'NOT_FOLLOWING' });
+		const next = topics === null ? undefined : await checkedTopics(ctx, publisherId, topics);
+		await chooseTopics(ctx, subscription, next);
 		return null;
 	}
 });

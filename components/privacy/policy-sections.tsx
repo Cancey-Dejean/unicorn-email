@@ -15,7 +15,7 @@ const holdings = [
 		'Providing the service'
 	],
 	[
-		'Who you follow: when you agreed, where in the app, and when you stopped',
+		'Who you follow: when you agreed, where in the app, when you stopped, and the topics you asked for if you chose only some',
 		'To deliver only what you agreed to, and to show that you agreed',
 		'Consent'
 	],
@@ -107,8 +107,8 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 				<ul className="list-disc space-y-1 pl-5">
 					<li>
 						<strong className="font-medium text-foreground">Publishers</strong> see totals, such as
-						how many people follow them or received a promotion. They don’t see who you are, what
-						you read, or who reported them.
+						how many people follow them, chose a topic or received a promotion. They don’t see who
+						you are, what you chose or read, or who reported them.
 					</li>
 					<li>
 						<strong className="font-medium text-foreground">Unicorn Email’s admins</strong> can see

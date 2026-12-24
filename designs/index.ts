@@ -108,6 +108,15 @@ import AllOnOnePage from './31-quiz/option-3';
 import DragTheDivider from './32-before-and-after/option-1';
 import SliderUnderThePicture from './32-before-and-after/option-2';
 import TwoButtons from './32-before-and-after/option-3';
+import TopicsFromEachBrand from './33-segments/option-1';
+import InterestsOnce from './33-segments/option-2';
+import AskThenSaveGroups from './33-segments/option-3';
+import WinnerToTheRest from './34-ab-subjects/option-1';
+import HalfAndHalf from './34-ab-subjects/option-2';
+import TestThenChoose from './34-ab-subjects/option-3';
+import OnePromotionOnRepeat from './35-recurring-campaigns/option-1';
+import SeriesYouApprove from './35-recurring-campaigns/option-2';
+import RegularTimes from './35-recurring-campaigns/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -215,5 +224,14 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'31-quiz/option-3': AllOnOnePage,
 	'32-before-and-after/option-1': DragTheDivider,
 	'32-before-and-after/option-2': SliderUnderThePicture,
-	'32-before-and-after/option-3': TwoButtons
+	'32-before-and-after/option-3': TwoButtons,
+	'33-segments/option-1': TopicsFromEachBrand,
+	'33-segments/option-2': InterestsOnce,
+	'33-segments/option-3': AskThenSaveGroups,
+	'34-ab-subjects/option-1': WinnerToTheRest,
+	'34-ab-subjects/option-2': HalfAndHalf,
+	'34-ab-subjects/option-3': TestThenChoose,
+	'35-recurring-campaigns/option-1': OnePromotionOnRepeat,
+	'35-recurring-campaigns/option-2': SeriesYouApprove,
+	'35-recurring-campaigns/option-3': RegularTimes
 };

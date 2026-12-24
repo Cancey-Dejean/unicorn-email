@@ -10,6 +10,7 @@ import {
 } from './_generated/server';
 import { requireUser } from './lib/auth';
 import { followersChanged } from './lib/followers';
+import { topicChoiceChanged } from './lib/topicCounts';
 import { forgetInbox } from './lib/inboxCounts';
 import { rateLimits, type RateLimitedAction } from './lib/rateLimits';
 import { applicationsBy } from './publishers';
@@ -71,7 +72,10 @@ export const exportData = query({
 				revokedAt: v.optional(v.number()),
 				notify: v.optional(v.string()),
 				/** Issue 72: muted, so new promotions went straight to Archive. */
-				muted: v.boolean()
+				muted: v.boolean(),
+				/** Issue 79: the only topics they asked for, and when; absent for everything. */
+				topics: v.optional(v.array(v.string())),
+				topicsAt: v.optional(v.number())
 			})
 		),
 		/** Issue 72: their labels and saved views. */
@@ -189,7 +193,13 @@ export const exportData = query({
 					source: s.source,
 					revokedAt: s.revokedAt,
 					notify: s.notify,
-					muted: s.muted === true
+					muted: s.muted === true,
+					topics:
+						s.topics &&
+						(await Promise.all(
+							s.topics.map(async (id) => (await ctx.db.get(id))?.name ?? 'A topic')
+						)),
+					topicsAt: s.topicsAt
 				}))
 			),
 			labels: labels.map((l) => ({ name: l.name, color: l.color })),
@@ -258,6 +268,15 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 	for (const subscription of active) {
 		await ctx.db.patch(subscription._id, { revokedAt: now, notify: undefined, muted: undefined });
 		await followersChanged(ctx, subscription.publisherId, -1);
+		await topicChoiceChanged(ctx, subscription, -1);
+	}
+	// What they asked for goes from every follow, past ones too (issue 79).
+	const follows = await ctx.db
+		.query('subscriptions')
+		.withIndex('by_subscriber_publisher', (q) => q.eq('subscriberId', user._id))
+		.collect();
+	for (const { _id, topics, topicsAt } of follows) {
+		if (topics || topicsAt) await ctx.db.patch(_id, { topics: undefined, topicsAt: undefined });
 	}
 
 	// Inbox organization (issue 72): labels, what they were on, and saved views.

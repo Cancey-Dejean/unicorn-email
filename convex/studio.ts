@@ -2,6 +2,8 @@ import { membershipRole, publisherStatus } from './schema';
 import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { followerCount } from './campaigns';
+import { openTest } from './lib/subjectTests';
+import { publisherCount } from './lib/topics';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 import { promotionVisibility } from './schema';
 
@@ -82,6 +84,8 @@ const promotionRow = v.object({
 	/** When the draft was last saved, or the promotion last published. */
 	updatedAt: v.number(),
 	delivered: v.number(),
+	/** Going out, and still trying two subjects (issue 79). */
+	testing: v.boolean(),
 	/** Who can read it: followers only, or anyone on the brand page too. */
 	visibility: promotionVisibility
 });
@@ -117,7 +121,8 @@ export const promotions = query({
 				const own = campaigns.filter((c) => c.promotionId === promotion._id);
 				// Campaigns come oldest first, so the last is the latest.
 				// A cancelled schedule that delivered nothing leaves the promotion as it was.
-				const latest = own.findLast((c) => c.status !== 'canceled' || c.delivered > 0)?.status;
+				const send = own.findLast((c) => c.status !== 'canceled' || c.delivered > 0);
+				const latest = send?.status;
 				const removed = promotion.status === 'removed';
 				const status = removed
 					? ('removed' as const)
@@ -143,7 +148,8 @@ export const promotions = query({
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
-					delivered: own.reduce((sum, c) => sum + c.delivered, 0),
+					delivered: own.reduce((sum, c) => sum + publisherCount(c, c.delivered), 0),
+					testing: status === 'publishing' && !!send && openTest(send) !== undefined,
 					visibility: promotion.visibility ?? 'subscribers'
 				};
 			})

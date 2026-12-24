@@ -142,6 +142,9 @@ export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('
 export const notifyMode = v.union(v.literal('digest'), v.literal('browser'), v.literal('both'));
 export const digestFrequency = v.union(v.literal('daily'), v.literal('weekly'));
 
+/** How often a series comes round (issue 79), as in `convex/lib/series.ts`. */
+export const seriesRhythm = v.union(v.literal('week'), v.literal('fortnight'), v.literal('month'));
+
 /** A subscriber's label colours (issue 72), named so the app picks the shades. */
 export const labelColor = v.union(
 	v.literal('sky'),
@@ -391,7 +394,15 @@ export default defineSchema({
 		opened: v.number(),
 		expanded: v.number(),
 		favorited: v.number(),
-		unfollowed: v.number()
+		unfollowed: v.number(),
+		/** Opens of each subject while a send tests two (issue 79); gone once one is chosen. */
+		test: v.optional(
+			v.object({
+				campaignId: v.id('campaigns'),
+				revisionIds: v.array(v.id('publicationRevisions')),
+				opened: v.array(v.number())
+			})
+		)
 	}).index('by_promotion', ['promotionId']),
 
 	auditEvents: defineTable({
@@ -425,7 +436,13 @@ export default defineSchema({
 		 * Muted (issue 72): new promotions go straight to Archive, unread, with no browser
 		 * notification. Still following, and still in the digest. Following again starts unmuted.
 		 */
-		muted: v.optional(v.literal(true))
+		muted: v.optional(v.literal(true)),
+		/**
+		 * The only topics of the publisher's they asked for (issue 79), and when they last chose.
+		 * Without `topics` they get everything. May hold a topic since removed.
+		 */
+		topics: v.optional(v.array(v.id('topics'))),
+		topicsAt: v.optional(v.number())
 	})
 		// `revokedAt` last, so `eq('revokedAt', undefined)` finds the active row.
 		.index('by_subscriber_publisher', ['subscriberId', 'publisherId', 'revokedAt'])
@@ -441,6 +458,31 @@ export default defineSchema({
 		publisherId: v.id('publishers'),
 		count: v.number()
 	}).index('by_publisher', ['publisherId']),
+
+	/**
+	 * What a publisher says it writes about (issue 79), at most `maxTopics` at once. A removed
+	 * one keeps its row, for the name in the records of those who chose it.
+	 */
+	topics: defineTable({
+		publisherId: v.id('publishers'),
+		name: v.string(),
+		/** What it covers, in a line. */
+		says: v.string(),
+		removedAt: v.optional(v.number())
+	}).index('by_publisher_removed', ['publisherId', 'removedAt']),
+
+	/**
+	 * How many of a publisher's active followers asked for exactly these topics (issue 79), kept
+	 * as they choose, like `followerCounts`. A total only: see `convex/lib/topicCounts.ts`.
+	 */
+	topicChoices: defineTable({
+		publisherId: v.id('publishers'),
+		/** `topics` joined, to find the set by. */
+		key: v.string(),
+		/** Sorted. */
+		topics: v.array(v.id('topics')),
+		count: v.number()
+	}).index('by_publisher_key', ['publisherId', 'key']),
 
 	/**
 	 * How many of a subscriber's deliveries each folder holds, hidden ones left out, kept as each
@@ -479,12 +521,49 @@ export default defineSchema({
 		 */
 		reviewedAt: v.optional(v.number()),
 		/** The `reviewedAt` before the last Keep, so Undo can put it back. */
-		previousReviewedAt: v.optional(v.number())
+		previousReviewedAt: v.optional(v.number()),
+		/** The series that made it (issue 79), and which of its issues it is, from 1. */
+		seriesId: v.optional(v.id('series')),
+		issue: v.optional(v.number())
 	})
 		.index('by_publisher', ['publisherId'])
+		.index('by_series', ['seriesId'])
 		.index('by_publisher_visibility', ['publisherId', 'visibility'])
 		// Taken-down promotions, which the inbox's folder counts leave out (issue 80).
 		.index('by_status', ['status']),
+
+	/**
+	 * A promotion that comes round on a rhythm (issue 79, design 35): `convex/series.ts` makes a
+	 * draft before each date, and it goes out only once someone approves it. Whether the next issue
+	 * is approved is its campaign's to say, not this row's. Deleted when the series is removed.
+	 */
+	series: defineTable({
+		publisherId: v.id('publishers'),
+		/** Only the team sees it. */
+		name: v.string(),
+		rhythm: seriesRhythm,
+		/** The first date, `yyyy-mm-dd`, which all the others are counted from. */
+		first: v.string(),
+		/** `hh:mm`, in `timeZone`. */
+		time: v.string(),
+		timeZone: v.string(),
+		/** Days before each date that its draft is made. */
+		lead: v.number(),
+		/** The gallery template the first issue starts from. Absent for blank. */
+		startFrom: v.optional(v.id('templates')),
+		/** Which date is next, counted from the first as 0. */
+		turn: v.number(),
+		/** The next date's issue, once its draft is made. */
+		nextId: v.optional(v.id('promotions')),
+		/** Issues made so far. */
+		issues: v.number(),
+		/** The date before, when it went by with an issue nobody approved. */
+		missedDay: v.optional(v.string()),
+		paused: v.optional(v.literal(true)),
+		/** The scheduled `series.wake`, so pausing can call it off. */
+		wakeJob: v.optional(v.id('_scheduled_functions')),
+		createdBy: v.id('users')
+	}).index('by_publisher', ['publisherId']),
 
 	/**
 	 * A subscriber's report of a promotion they received (issue 54), at most one per subscriber
@@ -696,7 +775,38 @@ export default defineSchema({
 		idempotencyKey: v.string(),
 		/** The draft's `version` it was published from. Seeded campaigns had no draft. */
 		draftVersion: v.optional(v.number()),
-		/** Active followers when it started going out. A total only; nobody is named. */
+		/**
+		 * The topics it is about (issue 79): only followers who chose one, or who get everything,
+		 * are sent it. Absent for a send to everyone.
+		 */
+		topics: v.optional(v.array(v.id('topics'))),
+		/**
+		 * Two subjects tried on part of its followers (issue 79), A then B, before the one opened
+		 * more goes to the rest: see `lib/subjectTests.ts`. Totals only. Each subject is a revision
+		 * of its own, and `revisionId` is A's until one is chosen.
+		 */
+		subjectTest: v.optional(
+			v.object({
+				revisionIds: v.array(v.id('publicationRevisions')),
+				/** Percent of the followers in the test, both subjects together. */
+				share: v.number(),
+				/** How long opens are counted once the test's copies are out. */
+				hours: v.number(),
+				delivered: v.array(v.number()),
+				/** Set when the test's copies are all out. */
+				endsAt: v.optional(v.number()),
+				/** Set when a subject was chosen for the rest: how, and the opens by then. */
+				result: v.optional(
+					v.object({
+						chosen: v.union(v.literal(0), v.literal(1)),
+						how: v.union(v.literal('opened'), v.literal('close'), v.literal('picked')),
+						opened: v.array(v.number()),
+						at: v.number()
+					})
+				)
+			})
+		),
+		/** Followers it was for when it started going out. A total only; nobody is named. */
 		audience: v.number(),
 		/** Deliveries made so far, counted by the fan-out. */
 		delivered: v.number(),

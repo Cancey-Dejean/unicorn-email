@@ -940,3 +940,94 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Reports:** `compared` the first time the reader moves the line, once. How far is never sent.
   - **Props:** `title` (text, 80), `before` and `after` (each `image`, `alt` (text, 160) and optional `label` (text, 24)), and optional `aspect` (`landscape`, `square` or `portrait`) and `start` (whole number, 10 to 90, 50 if left out).
   - **Styling:** custom properties `--compare-color`, `--compare-accent`, `--compare-on-accent`, `--compare-radius`, `--compare-font`, and parts `heading`, `image`, `label`, `divider`, `handle`.
+
+### 33 — Segments from declared preferences
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the first of its three parts (then A/B subjects and recurring campaigns). Each option shows both sides, for Alder & Oak: the subscriber saying what they want, and the brand sending to them from a new "Who is it for?" step in the Publish panel (`designs/33-segments/parts/`). Controls at the bottom right switch between the screens. In every option a segment uses only what people chose themselves, never opens or clicks; brands see totals, never names; and a count under ten people is shown as "Fewer than 10", as on the analytics screens. All numbers are made up.
+- **Options:**
+  1. [`designs/33-segments/option-1.tsx`](../../designs/33-segments/option-1.tsx) — Topics from each brand: each brand lists up to eight topics it writes about. Following asks “Everything, or only some topics?”, and Subscriptions lets you change it. The brand sends to everyone or to some topics, and people who never chose still get everything. The clearest for readers and in the brand’s own words, but each brand has to write its topics.
+     - Mobbin: [1Password](https://mobbin.com/screens/9fae8e29-e77b-43c2-b467-024cf1f3b6db) — one bordered list of topics, each a checkbox, a name and a line on what it is
+     - Mobbin: [Square](https://mobbin.com/screens/212a7ddd-dea8-4458-8175-81e12c0c6198) — everyone or a part of them as two cards, with the total audience under them
+     - Mobbin: [Maze](https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9) — one control for all of it above the separate ones
+  2. [`designs/33-segments/option-2.tsx`](../../designs/33-segments/option-2.tsx) — Interests, once for every brand: the subscriber picks interests once, from a list Unicorn Email writes, and chooses which brands may use it. Brands set nothing up and pick from the same list when sending. The least work for everyone, but the words are general, and one list is shared with many brands.
+     - Mobbin: [Etsy](https://mobbin.com/screens/73324e9a-8d31-41be-a056-3473c0b2c84f) — interests as chips under plain headings, the chosen ones filled dark
+     - Mobbin: [Amazon Alexa](https://mobbin.com/screens/9ec5821f-de9a-42b1-9f11-5733bbb0794a) — a real button for not now beside the main one, so nobody is pushed into it
+     - Mobbin: [Klaviyo](https://mobbin.com/screens/e16e0914-cc25-4e76-ac06-27ae9f05caaa) — each group’s size beside its name, and one estimated total
+  3. [`designs/33-segments/option-3.tsx`](../../designs/33-segments/option-3.tsx) — Ask, then save groups: a brand asks up to three questions of new followers, who can skip. In an Audience page it combines the answers into named groups, and sends to one by name. It says the most about an audience and is the only one that can combine answers, but it is the most work, and people who skip are left out of every group.
+     - Mobbin: [SHEIN](https://mobbin.com/screens/94e1b45f-3940-4c14-9f7c-cc34649ac8fa) — a few short questions on one card, each with its answers as buttons, and one Save
+     - Mobbin: [Churnkey](https://mobbin.com/screens/b63b2aff-d7c2-4a77-bd50-73b17c4c7934) — name the group first, then its conditions, each read as a sentence
+     - Mobbin: [Fresha](https://mobbin.com/screens/fb239504-a608-4450-a84a-91a2ac5dc9ff) — saved groups as a list to pick one from, each with a line on who is in it
+- **Pick:** Option 1. Built as: [`designs/33-segments/option-1.tsx`](../../designs/33-segments/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Topics:** a brand lists up to eight, each a name (40) and what it covers (80), on a new Topics page in the studio. A brand with none looks and works as before, on every screen.
+  - **Following:** “Everything, or only some topics?”, asked in the follow dialog and changed later in Subscriptions. At least one topic; for nothing at all, unfollow.
+  - **Who gets what:** a send by topic goes to followers who chose one of its topics and to everyone who gets everything. A send to everyone reaches every follower, whatever they chose. Added in the build: the subscriber is told so.
+  - **Numbers:** publishers see totals, never who chose what, and nothing under ten. Added in the build: totals of a send by topic are rounded down to a ten and say “about”, because two exact totals side by side would give a small group away.
+  - **Smallest group:** a send by topic needs at least ten people. A send to everyone has no minimum.
+  - **Removing a topic:** added in the build, it asks first. Whoever chose it keeps their other topics; with none left they get only what goes to everyone, and Subscriptions asks them to choose again. Nobody is switched to everything.
+
+### 34 — A/B subjects
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the second of its three parts. Each option shows a promotion from Alder & Oak: writing the subjects in the Publish panel (08), and the test on the promotion's report (19). Controls at the bottom right switch between the screens. In every option who gets which subject is random, never based on what someone opened before; only totals of opens are compared, and nobody sees who opened. A test needs at least 100 people on each subject. A subject is only called the better one when the gap is more than chance (a two-proportion test at 95%); otherwise the screen says so. All numbers are made up.
+- **Options:**
+  1. [`designs/34-ab-subjects/option-1.tsx`](../../designs/34-ab-subjects/option-1.tsx) — Test on a few, winner to the rest: part of the audience gets A or B, and after a few hours the one opened more goes to everyone else by itself. The better subject reaches most followers and nobody has to come back, but most of them get the promotion hours later, and a small brand has too few followers to test on.
+     - Mobbin: [Kajabi](https://mobbin.com/screens/e7743fa1-4f85-4c35-9757-dff7a71b7722) — one bar split into A, B and the winner’s part, and what goes out if it’s inconclusive
+     - Mobbin: [beehiiv](https://mobbin.com/screens/1cad0c7c-06f9-4be5-a3a4-bcce26402b67) — the second subject opens right under the first, in the same panel
+     - Mobbin: [HubSpot](https://mobbin.com/screens/c5b7f775-6430-4cac-96ee-1fdca1e4fe20) — only three settings: how many are in the test, how long it runs, and the fallback
+  2. [`designs/34-ab-subjects/option-2.tsx`](../../designs/34-ab-subjects/option-2.tsx) — Half and half: everyone gets it at once, half with A and half with B, and the report says which was opened more. Nothing to set, nobody waits, and it works for the smallest brands. It teaches the brand for next time but can’t help this send: half get the weaker subject.
+     - Mobbin: [Kit](https://mobbin.com/screens/f60e0adb-3b56-484b-b9a4-e7f47bd72d76) — two labelled subject fields and nothing else to fill in
+     - Mobbin: [Customer.io](https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6) — an even 50/50, with each version’s share opened and the count under it
+     - Mobbin: [Hootsuite](https://mobbin.com/screens/087e19fd-ca99-4e8f-8fd8-5766a90bf27f) — the two side by side, the same measures in the same order
+  3. [`designs/34-ab-subjects/option-3.tsx`](../../designs/34-ab-subjects/option-3.tsx) — Test, then you choose: up to three subjects go to a small part of the audience, and the rest wait for the brand to choose one, seeing each as it looks in an inbox. The most control, but someone has to come back, and followers wait on them; after a day with no choice, A goes out.
+     - Mobbin: [Klaviyo](https://mobbin.com/screens/5def8815-dfc9-43ae-9ff2-b383c9ed5625) — choosing the winner by hand, with a last look that says the test ends there
+     - Mobbin: [Customer.io](https://mobbin.com/screens/5ce159ef-2b02-48d9-b5aa-94f74c313ee6) — a button to pick a winner beside each version while the test runs
+     - Mobbin: [Shopify](https://mobbin.com/screens/ec3bc76f-7f80-4bde-8a23-2f108149f0e0) — the share in the test beside about how many people that is
+- **Pick:** Option 1. Built as: [`designs/34-ab-subjects/option-1.tsx`](../../designs/34-ab-subjects/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - Two subjects at most. Between 10% and 50% of the followers a send reaches are in the test, half
+    on each, 20% to start with; the winner is chosen 2, 4 (to start with) or 8 hours, or a day,
+    after the test's copies are out.
+  - Who gets which subject is drawn at random for each send, never from what someone opened. The
+    test compares totals, and a total under ten is hidden.
+  - The subject opened more goes to the rest by itself. When the gap is one that chance would make
+    more than one time in twenty, it's too close to call and A goes.
+  - At least 100 people on each subject, so 400 followers for a test. Under that the panel says so
+    instead of offering one.
+  - Send A now and Send B now end it early, from the report.
+  - Added in the build: ending early asks once more, since delivered copies can't be taken back; a
+    paused test waits, and chooses on Resume if its time ran out; a send held for review shows
+    admins both subjects; the lists and the editor say Testing while it runs.
+
+### 35 — Recurring campaigns
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the third of its three parts. Each option shows Alder & Oak sending on a rhythm: setting it up, what goes out next, and what happens when there is nothing new to send. Controls at the bottom right switch between the screens. In every option the audience is counted again each time, so anyone who unfollowed is left out; pausing stops everything still to come; the limit on how many a brand sends in a day still holds; and a brand not yet verified has each send reviewed. All numbers are made up, and today is always October 12, 2026.
+- **Options:**
+  1. [`designs/35-recurring-campaigns/option-1.tsx`](../../designs/35-recurring-campaigns/option-1.tsx) — One promotion on repeat: repeating is a choice in the Publish panel, and the promotion goes out again on every date as last saved. The least to learn and to run, and right for something kept up to date. A date with nothing changed since the last one is skipped, so nobody gets the same thing twice, but the brand has to remember to edit.
+     - Mobbin: [Midday](https://mobbin.com/screens/1e57a708-b16d-47f0-9810-b07dc9e34905) — the coming dates listed right under the settings, and how it ends
+     - Mobbin: [HoneyBook](https://mobbin.com/screens/02b94ed9-700f-46e9-99cb-1ef82a1f32cd) — one time or recurring as one choice in the side panel, its settings opening below
+     - Mobbin: [PayPal](https://mobbin.com/screens/c21ea516-8c07-4850-b23b-11d911076096) — only a start, how often, and never or after a number of times
+  2. [`designs/35-recurring-campaigns/option-2.tsx`](../../designs/35-recurring-campaigns/option-2.tsx) — A series you approve: a named series makes a new draft from the last issue some days before each date, and it goes out only once the brand approves it. Every issue is new and somebody has read it, but someone has to come back each time; without a yes nothing is sent and the draft waits for the next date.
+     - Mobbin: [Xero](https://mobbin.com/screens/a9fd4294-4ac4-4d6f-94b6-cd3fd90634e1) — each round is saved as a draft first, and approving is what lets it go
+     - Mobbin: [Revolut Business](https://mobbin.com/screens/aa49498c-0d6f-4be5-96f3-60bba18a04df) — a list of series, each with how often and the next date, and one open beside it
+     - Mobbin: [Contra](https://mobbin.com/screens/765d853d-ab8a-4015-ae35-c90bb9fb8906) — the schedule repeated back in plain words before it starts
+  3. [`designs/35-recurring-campaigns/option-3.tsx`](../../designs/35-recurring-campaigns/option-3.tsx) — Regular times and a line-up: the brand picks its regular times and lines up finished promotions; each time takes the next one, on a calendar that shows the gaps. A month can be prepared in one afternoon and an empty time sends nothing, but it is the most to learn and to build, and a promotion tied to a date can slip when the order changes.
+     - Mobbin: [Buffer](https://mobbin.com/screens/c1d2277e-00b7-4acc-aac0-19a548da5754) — days switched on and off with a time each, and the queue filling the next ones
+     - Mobbin: [Typefully](https://mobbin.com/screens/727da80d-c6e8-4a90-be51-659268a29937) — empty times drawn on the calendar as faint outlines among the filled ones
+     - Mobbin: [Hootsuite](https://mobbin.com/screens/8f8a2fdb-0356-4437-9847-50d5e121f771) — a week read across, each send a small card under its day
+- **Pick:** Option 2. Built as: [`designs/35-recurring-campaigns/option-2.tsx`](../../designs/35-recurring-campaigns/option-2.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Series:** a new Series page in the studio. Each has a name only the team sees, a rhythm (every week, 2 weeks or month), a first date and time, and a draft made 1, 3 or 5 days before. Up to ten per brand. A monthly one on the 31st uses the last day of a shorter month, and times hold when the clocks change.
+  - **Approving:** an issue is an ordinary promotion, approved from the editor's Publish panel for its own date and no other, so it has the same checks, topics, subject test, review and report. It counts toward the limit on sends in a day.
+  - **Without a yes:** nothing is sent, and the same draft waits for the next date. Added in the build: the page says which date went by.
+  - **Changing an approved issue:** any change to its content takes the approval back at once. Saving it unchanged doesn't.
+  - **Pausing:** stops drafts, and takes back whatever was approved or in review. Resuming goes on from the first date still ahead, with the draft there was, to be approved again.
+  - **The subject:** added in the build, it starts empty, because the draft is named after the series and followers shouldn't see that name.
+  - **The first issue:** added in the build, it starts blank or from one of the brand's templates. Later ones are copied from the issue before.
+  - **Being told:** one email when a draft is ready, to whoever made the series, or the owner once they have left the team.
+  - **Removing:** added in the build, it asks first. Issues already sent, and the unsent draft, stay in Promotions. The rhythm can't be edited: remove the series and make another.

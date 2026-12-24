@@ -8,6 +8,8 @@ const campaign: Campaign = {
 	status: 'publishing',
 	audience: 12480,
 	delivered: 5200,
+	topics: undefined,
+	test: undefined,
 	revisionNumber: 1,
 	draftChanged: false,
 	startedAt,
@@ -21,6 +23,7 @@ const meta = {
 	component: CampaignStatus,
 	args: {
 		campaign,
+		reportHref: '/studio/report/promotion',
 		actions: {
 			publishChanges: () => {},
 			reschedule: () => {},
@@ -47,6 +50,18 @@ export const Publishing: Story = {};
 export const Published: Story = {
 	args: {
 		campaign: { ...campaign, status: 'published', delivered: 12480, finishedAt: startedAt + 9e5 }
+	}
+};
+
+export const PublishedByTopic: Story = {
+	args: {
+		campaign: {
+			...campaign,
+			status: 'published',
+			topics: ['Dining', 'Storage'],
+			delivered: 12480,
+			finishedAt: startedAt + 9e5
+		}
 	}
 };
 

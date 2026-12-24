@@ -950,6 +950,7 @@ describe('the Publish panel', () => {
 			subject: 'Autumn table',
 			preheader: '',
 			visibility: 'subscribers',
+			promotionId: expect.any(String),
 			latest: null
 		});
 

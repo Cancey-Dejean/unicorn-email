@@ -14,21 +14,39 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { eachOf } from '@/convex/lib/subjects';
+import { listed } from '@/convex/lib/topics';
 import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './lists/status-badge';
+import { SeriesNotice } from './series/series-notice';
+import { hoursLabel } from './subject-test';
 
 export type Publishing = NonNullable<FunctionReturnType<typeof api.campaigns.forDraft>>;
 export type Campaign = NonNullable<Publishing['latest']>;
 
-const followersOf = (n: number) => `${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
+/** Who a send reaches. By topic (issue 79) the number is rounded, so it says "about". */
+export type Audience = {
+	followers: number;
+	/** The names of the topics it is about; absent for everyone. */
+	topics?: string[];
+};
+
+const followersOf = ({ followers: n, topics }: Audience) =>
+	`${topics ? 'about ' : ''}${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
+
+/** A campaign's own audience, as counted when it was published or started. */
+export const audienceOfCampaign = ({ audience, topics }: Campaign): Audience => ({
+	followers: audience,
+	topics
+});
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
 
 /** The reader's time zone by name, such as "Eastern Time". */
-const timeZoneName =
+export const timeZoneName =
 	new Intl.DateTimeFormat('en', { timeZoneName: 'longGeneric' })
 		.formatToParts(new Date())
 		.find((part) => part.type === 'timeZoneName')?.value ?? 'local time';
@@ -60,14 +78,19 @@ export function defaultWhen(): When {
 }
 
 /** The audience, as one total, counted again when it goes out. */
-export function AudienceLine({ followers, publisher }: { followers: number; publisher: string }) {
+export function AudienceLine({ publisher, ...audience }: Audience & { publisher: string }) {
 	return (
 		<div className="flex items-start gap-3 text-sm">
 			<UsersIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 			<p>
-				<span className="font-medium tabular-nums">{followersOf(followers)}</span> of {publisher}{' '}
-				will receive it.
+				<span className="inline-block font-medium tabular-nums first-letter:uppercase">
+					{followersOf(audience)}
+				</span>{' '}
+				of {publisher} will receive it.
 				<span className="block text-muted-foreground">
+					{audience.topics
+						? `Those who chose ${listed(audience.topics)}, and those who get everything. `
+						: null}
 					Counted again when it goes out, so anyone who unfollows before then is skipped.
 				</span>
 			</p>
@@ -175,31 +198,54 @@ export function TestSend({ onSend }: { onSend: () => Promise<string | null> }) {
 }
 
 /** The confirm step's title, which names the action. */
-export const confirmTitle = (at: number | null) =>
-	at === null ? 'Publish now?' : `Schedule for ${atLabel(at)}?`;
+export const confirmTitle = (at: number | null, testing = false) =>
+	at === null ? (testing ? 'Start the test?' : 'Publish now?') : `Schedule for ${atLabel(at)}?`;
 
 /** States plainly what cannot be undone. `at` is the time chosen with Later, or null for now. */
 export function ConfirmText({
-	followers,
+	audience,
 	at,
-	isPublic = false
+	test,
+	isPublic = false,
+	issue = false
 }: {
-	followers: number;
+	audience: Audience;
 	at: number | null;
+	/** Two subjects are tried on part of them first (issue 79). */
+	test?: { share: number; hours: number };
 	/** It will also show on the publisher's public brand page. */
 	isPublic?: boolean;
+	/** It approves a series' next issue (issue 79). */
+	issue?: boolean;
 }) {
-	const total = <span className="font-medium tabular-nums">{followersOf(followers)}</span>;
+	const total = <span className="font-medium tabular-nums">{followersOf(audience)}</span>;
+	const { topics } = audience;
+	const each = test && eachOf(audience.followers, test.share);
 	return (
 		<div>
 			<p className="text-sm">
 				{at === null ? (
-					<>This starts delivering straight away to {total}.</>
+					<>
+						This starts {test ? 'going out' : 'delivering'} straight away to {total}
+						{topics ? `: those who chose ${listed(topics)}, and those who get everything` : null}.
+					</>
 				) : (
 					<>
-						This goes out {atLabel(at)} to everyone following then, about {total}.
+						This goes out {atLabel(at)} to{' '}
+						{topics
+							? `those who by then chose ${listed(topics)}, or get everything, `
+							: 'everyone following then, about '}
+						{total}.
 					</>
 				)}
+				{test && each !== undefined ? (
+					<>
+						{' '}
+						About {formatCount(each)} of them get subject A and about {formatCount(each)} get
+						subject B first. In {hoursLabel(test.hours)}, the one opened more goes to the other{' '}
+						{formatCount(audience.followers - each * 2)} or so.
+					</>
+				) : null}
 				{isPublic
 					? at === null
 						? ' It also shows on your public brand page, where anyone can read it.'
@@ -209,7 +255,9 @@ export function ConfirmText({
 			<p className="mt-2 text-sm text-muted-foreground">
 				{at === null
 					? 'A copy that has been delivered cannot be changed or taken back. You can pause the rest while it is still going out.'
-					: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
+					: issue
+						? 'You can take this back until then, and if anyone changes the draft it needs approving again. Delivered copies cannot be changed or taken back.'
+						: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
 			</p>
 		</div>
 	);
@@ -226,7 +274,10 @@ function finished(at: number) {
 /** "x of y delivered". More can follow than were counted at the start. */
 function deliveredOf(campaign: Campaign) {
 	const total = Math.max(campaign.audience, campaign.delivered);
-	return { total, text: `${formatCount(campaign.delivered)} of ${formatCount(total)} delivered` };
+	return {
+		total,
+		text: `${campaign.topics ? 'About ' : ''}${formatCount(campaign.delivered)} of ${formatCount(total)} delivered`
+	};
 }
 
 /** The status card's actions. Each resolves once done, and rejects when it was refused. */
@@ -286,12 +337,23 @@ const backToPromotions = (
 	</Link>
 );
 
+/** What the status says while two subjects are being tested (issue 79). */
+const testing = ({ hours, endsAt }: NonNullable<Campaign['test']>) => ({
+	title: 'Testing two subjects',
+	text: endsAt
+		? `The one opened more goes to everyone else ${atLabel(endsAt)}. You can leave this page.`
+		: `The test’s copies are going out. ${hoursLabel(hours)} after that, the one opened more goes to everyone else.`
+});
+
 /** What happened after publishing, with the one action that matters. Never for a cancelled one. */
 export function CampaignStatus({
 	campaign,
+	reportHref,
 	actions
 }: {
 	campaign: Campaign;
+	/** Its report, which a subject test links to. */
+	reportHref: string;
 	actions: CampaignActions;
 }) {
 	if (campaign.status === 'canceled') return null;
@@ -370,25 +432,27 @@ export function CampaignStatus({
 	const copy = {
 		scheduled: {
 			title: `Scheduled for ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`,
-			text: 'Nothing has gone out yet. You can change or cancel it until it starts.'
+			text: `${campaign.test ? 'It tests two subjects first. ' : ''}Nothing has gone out yet. You can change or cancel it until it starts.`
 		},
-		publishing: {
-			title: `Publishing to ${followersOf(campaign.audience)}`,
-			text: 'You can leave this page. Publishing carries on without you.'
-		},
+		publishing: campaign.test
+			? testing(campaign.test)
+			: {
+					title: `Publishing to ${followersOf(audienceOfCampaign(campaign))}`,
+					text: 'You can leave this page. Publishing carries on without you.'
+				},
 		paused: {
 			title: 'Paused',
 			text: 'Followers who already have it keep it. Resume to deliver to the rest, or leave it here.'
 		},
 		published: {
-			title: `Published to ${followersOf(campaign.audience)}`,
+			title: `Published to ${followersOf(audienceOfCampaign(campaign))}`,
 			text: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
 		}
 	}[campaign.status];
 
 	return (
 		<output className="block">
-			<StatusBadge status={campaign.status} />
+			<StatusBadge status={campaign.status} testing={campaign.test !== undefined} />
 			<h2 className="mt-2 font-semibold">{copy.title}</h2>
 			{campaign.status !== 'scheduled' ? (
 				<>
@@ -414,7 +478,19 @@ export function CampaignStatus({
 						/>
 					</>
 				) : campaign.status === 'publishing' ? (
-					<ActionButton label="Pause" busyLabel="Pausing…" run={actions.pause} />
+					<>
+						{campaign.test?.endsAt ? (
+							<Link href={reportHref} className={buttonVariants()}>
+								See the test
+							</Link>
+						) : null}
+						<ActionButton
+							variant={campaign.test?.endsAt ? 'ghost' : 'default'}
+							label="Pause"
+							busyLabel="Pausing…"
+							run={actions.pause}
+						/>
+					</>
 				) : campaign.status === 'paused' ? (
 					<>
 						<ActionButton label="Resume" busyLabel="Resuming…" run={actions.resume} />
@@ -447,11 +523,17 @@ export function stoppedNote(campaign: Campaign) {
 
 /** With the panel closed, one quiet line under the bar keeps the status in view. */
 export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> }) {
-	const campaign = useQuery(api.campaigns.forDraft, { templateId })?.latest;
+	const info = useQuery(api.campaigns.forDraft, { templateId });
+	if (info?.series) return <SeriesNotice issue={info.series} latest={info.latest} />;
+	const campaign = info?.latest;
 	if (!campaign || campaign.status === 'canceled') return null;
 	return (
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
-			<StatusBadge status={campaign.status} className="bg-background" />
+			<StatusBadge
+				status={campaign.status}
+				testing={campaign.test !== undefined}
+				className="bg-background"
+			/>
 			<span className="text-muted-foreground tabular-nums">
 				{campaign.status === 'review'
 					? 'Waiting for Unicorn Email to approve it'

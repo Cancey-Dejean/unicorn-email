@@ -11,6 +11,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { followerCount } from './campaigns';
+import { audienceOf } from './lib/topicCounts';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { maxAppealReplyLength } from './lib/appeals';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
@@ -1035,7 +1036,7 @@ export const heldSends = query({
 					title: revision.title,
 					heldAt: campaign._creationTime,
 					scheduledFor: campaign.scheduledFor,
-					followers: await followerCount(ctx, campaign.publisherId),
+					followers: await audienceOf(ctx, campaign.publisherId, campaign.topics),
 					html: artifact.html,
 					css: artifact.css
 				};
@@ -1104,6 +1105,14 @@ const queueItem = v.object({
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
+/** The other subject a send tries (issue 79), so admins judge both. */
+async function secondSubject(ctx: QueryCtx, campaign: Doc<'campaigns'>) {
+	const others = campaign.subjectTest?.revisionIds.filter((id) => id !== campaign.revisionId) ?? [];
+	return await Promise.all(
+		others.map(async (id) => `Also tests the subject “${(await ctx.db.get(id))!.title}”`)
+	);
+}
+
 /**
  * The moderation queue (issue 64, design 15), oldest first: sends held from publishers who aren't
  * verified, live promotions with reports since an admin last kept them, and live promotions
@@ -1137,6 +1146,7 @@ export const queue = query({
 					publisher.verifiedAt === undefined
 						? `${publisher.name} isn’t verified yet`
 						: `${publisher.name} was verified after this was sent`,
+					...(await secondSubject(ctx, campaign)),
 					...(campaign.warnings ?? [])
 				],
 				send: {
@@ -1183,7 +1193,7 @@ export const queue = query({
 			if (campaign.status === 'canceled' && campaign.delivered === 0) continue;
 			if (campaign._creationTime <= (await lastKept(campaign.promotionId))) continue;
 			const found = entry(campaign.promotionId);
-			found.warnings.push(...(campaign.warnings ?? []));
+			found.warnings.push(...(await secondSubject(ctx, campaign)), ...(campaign.warnings ?? []));
 			found.since = Math.min(found.since, campaign._creationTime);
 		}
 
