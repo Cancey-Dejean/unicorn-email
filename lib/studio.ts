@@ -18,6 +18,7 @@ export const studioSurfaces = [
 	{ title: 'Promotions', href: '/studio/promotions' },
 	{ title: 'Templates', href: '/studio/templates' },
 	{ title: 'Assets', href: '/studio/assets' },
+	{ title: 'Topics', href: '/studio/topics' },
 	{ title: 'Verification', href: '/studio/verification' },
 	{ title: 'Standing', href: '/studio/standing' },
 	{ title: 'Team', href: '/studio/team' }

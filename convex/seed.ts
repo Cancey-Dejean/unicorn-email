@@ -4,6 +4,7 @@ import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { deliver } from './deliveries';
 import { followersChanged } from './lib/followers';
+import { topicChoiceChanged } from './lib/topicCounts';
 import {
 	adminTestPublisher,
 	coreFlowPublisher,
@@ -290,5 +291,6 @@ async function seedInbox(
 		const subscription = (await ctx.db.get(id))!;
 		await ctx.db.patch(id, { revokedAt: now });
 		await followersChanged(ctx, subscription.publisherId, -1);
+		await topicChoiceChanged(ctx, subscription, -1);
 	}
 }

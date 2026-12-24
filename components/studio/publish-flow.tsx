@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { listed } from '@/convex/lib/topics';
 import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,21 @@ import { StatusBadge } from './lists/status-badge';
 export type Publishing = NonNullable<FunctionReturnType<typeof api.campaigns.forDraft>>;
 export type Campaign = NonNullable<Publishing['latest']>;
 
-const followersOf = (n: number) => `${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
+/** Who a send reaches. By topic (issue 79) the number is rounded, so it says "about". */
+export type Audience = {
+	followers: number;
+	/** The names of the topics it is about; absent for everyone. */
+	topics?: string[];
+};
+
+const followersOf = ({ followers: n, topics }: Audience) =>
+	`${topics ? 'about ' : ''}${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
+
+/** A campaign's own audience, as counted when it was published or started. */
+export const audienceOfCampaign = ({ audience, topics }: Campaign): Audience => ({
+	followers: audience,
+	topics
+});
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
@@ -60,14 +75,19 @@ export function defaultWhen(): When {
 }
 
 /** The audience, as one total, counted again when it goes out. */
-export function AudienceLine({ followers, publisher }: { followers: number; publisher: string }) {
+export function AudienceLine({ publisher, ...audience }: Audience & { publisher: string }) {
 	return (
 		<div className="flex items-start gap-3 text-sm">
 			<UsersIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 			<p>
-				<span className="font-medium tabular-nums">{followersOf(followers)}</span> of {publisher}{' '}
-				will receive it.
+				<span className="inline-block font-medium tabular-nums first-letter:uppercase">
+					{followersOf(audience)}
+				</span>{' '}
+				of {publisher} will receive it.
 				<span className="block text-muted-foreground">
+					{audience.topics
+						? `Those who chose ${listed(audience.topics)}, and those who get everything. `
+						: null}
 					Counted again when it goes out, so anyone who unfollows before then is skipped.
 				</span>
 			</p>
@@ -180,24 +200,32 @@ export const confirmTitle = (at: number | null) =>
 
 /** States plainly what cannot be undone. `at` is the time chosen with Later, or null for now. */
 export function ConfirmText({
-	followers,
+	audience,
 	at,
 	isPublic = false
 }: {
-	followers: number;
+	audience: Audience;
 	at: number | null;
 	/** It will also show on the publisher's public brand page. */
 	isPublic?: boolean;
 }) {
-	const total = <span className="font-medium tabular-nums">{followersOf(followers)}</span>;
+	const total = <span className="font-medium tabular-nums">{followersOf(audience)}</span>;
+	const { topics } = audience;
 	return (
 		<div>
 			<p className="text-sm">
 				{at === null ? (
-					<>This starts delivering straight away to {total}.</>
+					<>
+						This starts delivering straight away to {total}
+						{topics ? `: those who chose ${listed(topics)}, and those who get everything` : null}.
+					</>
 				) : (
 					<>
-						This goes out {atLabel(at)} to everyone following then, about {total}.
+						This goes out {atLabel(at)} to{' '}
+						{topics
+							? `those who by then chose ${listed(topics)}, or get everything, `
+							: 'everyone following then, about '}
+						{total}.
 					</>
 				)}
 				{isPublic
@@ -226,7 +254,10 @@ function finished(at: number) {
 /** "x of y delivered". More can follow than were counted at the start. */
 function deliveredOf(campaign: Campaign) {
 	const total = Math.max(campaign.audience, campaign.delivered);
-	return { total, text: `${formatCount(campaign.delivered)} of ${formatCount(total)} delivered` };
+	return {
+		total,
+		text: `${campaign.topics ? 'About ' : ''}${formatCount(campaign.delivered)} of ${formatCount(total)} delivered`
+	};
 }
 
 /** The status card's actions. Each resolves once done, and rejects when it was refused. */
@@ -373,7 +404,7 @@ export function CampaignStatus({
 			text: 'Nothing has gone out yet. You can change or cancel it until it starts.'
 		},
 		publishing: {
-			title: `Publishing to ${followersOf(campaign.audience)}`,
+			title: `Publishing to ${followersOf(audienceOfCampaign(campaign))}`,
 			text: 'You can leave this page. Publishing carries on without you.'
 		},
 		paused: {
@@ -381,7 +412,7 @@ export function CampaignStatus({
 			text: 'Followers who already have it keep it. Resume to deliver to the rest, or leave it here.'
 		},
 		published: {
-			title: `Published to ${followersOf(campaign.audience)}`,
+			title: `Published to ${followersOf(audienceOfCampaign(campaign))}`,
 			text: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
 		}
 	}[campaign.status];

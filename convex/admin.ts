@@ -11,6 +11,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { followerCount } from './campaigns';
+import { audienceOf } from './lib/topicCounts';
 import { isAdminReason, maxAdminNoteLength } from './lib/adminReasons';
 import { maxAppealReplyLength } from './lib/appeals';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
@@ -1035,7 +1036,7 @@ export const heldSends = query({
 					title: revision.title,
 					heldAt: campaign._creationTime,
 					scheduledFor: campaign.scheduledFor,
-					followers: await followerCount(ctx, campaign.publisherId),
+					followers: await audienceOf(ctx, campaign.publisherId, campaign.topics),
 					html: artifact.html,
 					css: artifact.css
 				};

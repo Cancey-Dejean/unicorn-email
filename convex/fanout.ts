@@ -1,8 +1,9 @@
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation } from './_generated/server';
-import { followerCount } from './campaigns';
 import { insertDelivery } from './deliveries';
+import { audienceOf } from './lib/topicCounts';
+import { wants } from './lib/topics';
 
 // The fan-out of a campaign (issues 48, 49 and 51). Each batch is one mutation over the next page
 // of the publisher's active subscriptions: it delivers to each, saves the cursor and schedules
@@ -74,6 +75,8 @@ export const batch = internalMutation({
 		if (revision === null) throw new ConvexError({ code: 'NOT_FOUND' });
 		let delivered = 0;
 		for (const subscription of page.page) {
+			// They asked for only some topics, and it is about none of them (issue 79).
+			if (!wants(subscription.topics, campaign.topics)) continue;
 			// Already delivered: someone who unfollowed and followed again mid fan-out is listed
 			// twice, and a resumed job may see a page again. Count them once. Each subscription
 			// in the page is active as of this transaction, which is the consent check.
@@ -137,7 +140,7 @@ export const begin = internalMutation({
 		await ctx.db.patch(campaignId, {
 			status: 'publishing',
 			startedAt: now,
-			audience: await followerCount(ctx, campaign.publisherId),
+			audience: await audienceOf(ctx, campaign.publisherId, campaign.topics),
 			scheduledStart: undefined
 		});
 		await ctx.db.patch(job._id, { status: 'running', updatedAt: now });

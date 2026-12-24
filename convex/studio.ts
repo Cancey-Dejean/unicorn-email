@@ -2,6 +2,7 @@ import { membershipRole, publisherStatus } from './schema';
 import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { followerCount } from './campaigns';
+import { publisherCount } from './lib/topics';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 import { promotionVisibility } from './schema';
 
@@ -143,7 +144,7 @@ export const promotions = query({
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
-					delivered: own.reduce((sum, c) => sum + c.delivered, 0),
+					delivered: own.reduce((sum, c) => sum + publisherCount(c, c.delivered), 0),
 					visibility: promotion.visibility ?? 'subscribers'
 				};
 			})

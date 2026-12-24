@@ -14,7 +14,10 @@ import {
 import { assertPublishable, checkTemplate } from './checks';
 import type { Check } from './lib/checks';
 import { requirePublisherMember } from './lib/auth';
+import { minimumCohort } from './lib/analytics';
 import { followerCount } from './lib/followers';
+import { audienceOf, topicsOf } from './lib/topicCounts';
+import { publisherCount } from './lib/topics';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
@@ -67,7 +70,8 @@ async function campaignsOf(ctx: Ctx, promotionId: Id<'promotions'>) {
 /**
  * Publishes a promotion's draft to its publisher's followers. `version` is the draft version
  * the designer reviewed: if the draft has changed since, nothing is published (`CHANGED`).
- * Refuses with `CHECKS_FAILED` when a prepublish check blocks. Repeating a request with the same
+ * Refuses with `CHECKS_FAILED` when a prepublish check blocks. With `topics`, only followers who
+ * chose one of them, or who get everything, are sent it: see `checkTopics`. Repeating a request with the same
  * `idempotencyKey` returns the campaign it made.
  */
 export const publish = action({
@@ -80,7 +84,9 @@ export const publish = action({
 		/** Later: when it should start going out. Omitted for Now. */
 		scheduledFor: v.optional(v.number()),
 		/** Who can read it. Omitted leaves the promotion's current choice. */
-		visibility: v.optional(promotionVisibility)
+		visibility: v.optional(promotionVisibility),
+		/** The topics it is about (issue 79). Omitted for everyone. */
+		topics: v.optional(v.array(v.id('topics')))
 	},
 	returns: v.id('campaigns'),
 	handler: async (ctx, args): Promise<Id<'campaigns'>> => {
@@ -263,6 +269,26 @@ function checkSchedule(scheduledFor: number, now: number) {
 }
 
 /**
+ * The topics a send is about, once each, and how many followers it is for. Refuses with `INVALID`
+ * for no topics, `TOPICS_CHANGED` when the publisher no longer lists one, and `GROUP_TOO_SMALL`
+ * when it would reach fewer than `minimumCohort`, so nobody can be singled out. A send to
+ * everyone, without topics, is never too small.
+ */
+async function checkTopics(
+	ctx: MutationCtx,
+	publisherId: Id<'publishers'>,
+	topics: Id<'topics'>[] | undefined
+) {
+	if (topics === undefined) return { audience: await audienceOf(ctx, publisherId, undefined) };
+	if (topics.length === 0) throw new ConvexError({ code: 'INVALID', field: 'topics' });
+	const listed = new Set((await topicsOf(ctx, publisherId)).map((t) => t._id));
+	if (topics.some((id) => !listed.has(id))) throw new ConvexError({ code: 'TOPICS_CHANGED' });
+	const audience = await audienceOf(ctx, publisherId, topics);
+	if (audience < minimumCohort) throw new ConvexError({ code: 'GROUP_TOO_SMALL' });
+	return { audience, topics: [...new Set(topics)] };
+}
+
+/**
  * Refuses with `RATE_LIMITED` once the publisher has published or scheduled its limit
  * (`publishLimit` unless the publisher has its own) in the last 24 hours, saying when the
  * oldest of those drops out of the window.
@@ -316,6 +342,7 @@ export const start = internalMutation({
 		idempotencyKey: v.string(),
 		scheduledFor: v.optional(v.number()),
 		visibility: v.optional(promotionVisibility),
+		topics: v.optional(v.array(v.id('topics'))),
 		css: v.string(),
 		/** The checks' warnings, for the moderation queue. */
 		warnings: v.optional(v.array(v.string()))
@@ -340,6 +367,7 @@ export const start = internalMutation({
 		const now = Date.now();
 		const scheduledFor = args.scheduledFor;
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
+		const { audience, topics } = await checkTopics(ctx, publisherId, args.topics);
 		await checkPublishRate(ctx, publisher, now);
 		// A publisher who isn't verified yet has every send held until an admin approves it
 		// (issue 64): nothing is scheduled or delivered, and it doesn't become current.
@@ -371,7 +399,8 @@ export const start = internalMutation({
 			idempotencyKey: key,
 			draftVersion: template.version,
 			// Counted again when a scheduled send starts.
-			audience: await followerCount(ctx, publisherId),
+			audience,
+			...(topics ? { topics } : {}),
 			delivered: 0,
 			startedAt: scheduledFor ?? now,
 			scheduledFor,
@@ -589,8 +618,11 @@ export const reschedule = mutation({
 const campaignRow = v.object({
 	_id: v.id('campaigns'),
 	status: campaignStatus,
+	/** Both rounded for a send about some topics: see `publisherCount`. */
 	audience: v.number(),
 	delivered: v.number(),
+	/** The names of the topics it is about (issue 79); absent for everyone. */
+	topics: v.optional(v.array(v.string())),
 	revisionNumber: v.number(),
 	/** The draft has changed since this campaign's revision was taken from it. */
 	draftChanged: v.boolean(),
@@ -606,8 +638,11 @@ async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'temp
 	return {
 		_id: campaign._id,
 		status: campaign.status,
-		audience: campaign.audience,
-		delivered: campaign.delivered,
+		audience: publisherCount(campaign, campaign.audience),
+		delivered: publisherCount(campaign, campaign.delivered),
+		topics:
+			campaign.topics &&
+			(await Promise.all(campaign.topics.map(async (id) => (await ctx.db.get(id))!.name))),
 		revisionNumber: revision.number,
 		draftChanged: campaign.draftVersion !== draft.version,
 		startedAt: campaign.startedAt,

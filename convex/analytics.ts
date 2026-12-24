@@ -3,6 +3,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { analyticsSince, minimumCohort, shownCount } from './lib/analytics';
 import { requirePublisherMember } from './lib/auth';
+import { publisherCount } from './lib/topics';
 
 // A promotion's report (issue 67, design 19 option 2, "A report per promotion"): delivered,
 // opened, opened full screen, favorited and unfollowed within a week, as totals only. No query
@@ -40,12 +41,15 @@ async function rawTotals(ctx: QueryCtx, promotionId: Id<'promotions'>, sends: Do
 		.query('promotionStats')
 		.withIndex('by_promotion', (q) => q.eq('promotionId', promotionId))
 		.unique();
+	// Rounded down for a send by topic (issue 79), so nothing else may be more than it.
+	const delivered = sends.reduce((n, c) => n + publisherCount(c, c.delivered), 0);
+	const atMost = (n = 0) => Math.min(n, delivered);
 	return {
-		delivered: sends.reduce((n, c) => n + c.delivered, 0),
-		opened: stats?.opened ?? 0,
-		expanded: stats?.expanded ?? 0,
-		favorited: stats?.favorited ?? 0,
-		unfollowed: stats?.unfollowed ?? 0
+		delivered,
+		opened: atMost(stats?.opened),
+		expanded: atMost(stats?.expanded),
+		favorited: atMost(stats?.favorited),
+		unfollowed: atMost(stats?.unfollowed)
 	};
 }
 

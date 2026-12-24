@@ -940,3 +940,30 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Reports:** `compared` the first time the reader moves the line, once. How far is never sent.
   - **Props:** `title` (text, 80), `before` and `after` (each `image`, `alt` (text, 160) and optional `label` (text, 24)), and optional `aspect` (`landscape`, `square` or `portrait`) and `start` (whole number, 10 to 90, 50 if left out).
   - **Styling:** custom properties `--compare-color`, `--compare-accent`, `--compare-on-accent`, `--compare-radius`, `--compare-font`, and parts `heading`, `image`, `label`, `divider`, `handle`.
+
+### 33 — Segments from declared preferences
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the first of its three parts (then A/B subjects and recurring campaigns). Each option shows both sides, for Alder & Oak: the subscriber saying what they want, and the brand sending to them from a new "Who is it for?" step in the Publish panel (`designs/33-segments/parts/`). Controls at the bottom right switch between the screens. In every option a segment uses only what people chose themselves, never opens or clicks; brands see totals, never names; and a count under ten people is shown as "Fewer than 10", as on the analytics screens. All numbers are made up.
+- **Options:**
+  1. [`designs/33-segments/option-1.tsx`](../../designs/33-segments/option-1.tsx) — Topics from each brand: each brand lists up to eight topics it writes about. Following asks “Everything, or only some topics?”, and Subscriptions lets you change it. The brand sends to everyone or to some topics, and people who never chose still get everything. The clearest for readers and in the brand’s own words, but each brand has to write its topics.
+     - Mobbin: [1Password](https://mobbin.com/screens/9fae8e29-e77b-43c2-b467-024cf1f3b6db) — one bordered list of topics, each a checkbox, a name and a line on what it is
+     - Mobbin: [Square](https://mobbin.com/screens/212a7ddd-dea8-4458-8175-81e12c0c6198) — everyone or a part of them as two cards, with the total audience under them
+     - Mobbin: [Maze](https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9) — one control for all of it above the separate ones
+  2. [`designs/33-segments/option-2.tsx`](../../designs/33-segments/option-2.tsx) — Interests, once for every brand: the subscriber picks interests once, from a list Unicorn Email writes, and chooses which brands may use it. Brands set nothing up and pick from the same list when sending. The least work for everyone, but the words are general, and one list is shared with many brands.
+     - Mobbin: [Etsy](https://mobbin.com/screens/73324e9a-8d31-41be-a056-3473c0b2c84f) — interests as chips under plain headings, the chosen ones filled dark
+     - Mobbin: [Amazon Alexa](https://mobbin.com/screens/9ec5821f-de9a-42b1-9f11-5733bbb0794a) — a real button for not now beside the main one, so nobody is pushed into it
+     - Mobbin: [Klaviyo](https://mobbin.com/screens/e16e0914-cc25-4e76-ac06-27ae9f05caaa) — each group’s size beside its name, and one estimated total
+  3. [`designs/33-segments/option-3.tsx`](../../designs/33-segments/option-3.tsx) — Ask, then save groups: a brand asks up to three questions of new followers, who can skip. In an Audience page it combines the answers into named groups, and sends to one by name. It says the most about an audience and is the only one that can combine answers, but it is the most work, and people who skip are left out of every group.
+     - Mobbin: [SHEIN](https://mobbin.com/screens/94e1b45f-3940-4c14-9f7c-cc34649ac8fa) — a few short questions on one card, each with its answers as buttons, and one Save
+     - Mobbin: [Churnkey](https://mobbin.com/screens/b63b2aff-d7c2-4a77-bd50-73b17c4c7934) — name the group first, then its conditions, each read as a sentence
+     - Mobbin: [Fresha](https://mobbin.com/screens/fb239504-a608-4450-a84a-91a2ac5dc9ff) — saved groups as a list to pick one from, each with a line on who is in it
+- **Pick:** Option 1. Built as: [`designs/33-segments/option-1.tsx`](../../designs/33-segments/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Topics:** a brand lists up to eight, each a name (40) and what it covers (80), on a new Topics page in the studio. A brand with none looks and works as before, on every screen.
+  - **Following:** “Everything, or only some topics?”, asked in the follow dialog and changed later in Subscriptions. At least one topic; for nothing at all, unfollow.
+  - **Who gets what:** a send by topic goes to followers who chose one of its topics and to everyone who gets everything. A send to everyone reaches every follower, whatever they chose. Added in the build: the subscriber is told so.
+  - **Numbers:** publishers see totals, never who chose what, and nothing under ten. Added in the build: totals of a send by topic are rounded down to a ten and say “about”, because two exact totals side by side would give a small group away.
+  - **Smallest group:** a send by topic needs at least ten people. A send to everyone has no minimum.
+  - **Removing a topic:** added in the build, it asks first. Whoever chose it keeps their other topics; with none left they get only what goes to everyone, and Subscriptions asks them to choose again. Nobody is switched to everything.

@@ -2955,5 +2955,87 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '33-segments',
+		title: 'Segments from declared preferences',
+		scope:
+			'Sending a promotion to part of a brand’s followers, by what they said they want and nothing else: how a subscriber says it when following and changes it later, what the brand sets up, and the new “Who is it for?” step when publishing.',
+		persona: 'shared',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Topics from each brand',
+				chosen: true,
+				summary:
+					'Each brand lists up to eight topics it writes about. Following asks “Everything, or only some topics?”, and Subscriptions lets you change it. The brand sends to everyone or to some topics, and people who never chose still get everything. The clearest for readers and in the brand’s own words, but each brand has to write its topics.',
+				mobbin: [
+					{
+						app: '1Password',
+						url: 'https://mobbin.com/screens/9fae8e29-e77b-43c2-b467-024cf1f3b6db',
+						taken: 'One bordered list of topics, each a checkbox, a name and a line on what it is.'
+					},
+					{
+						app: 'Square',
+						url: 'https://mobbin.com/screens/212a7ddd-dea8-4458-8175-81e12c0c6198',
+						taken: 'Everyone or a part of them as two cards, with the total audience under them.'
+					},
+					{
+						app: 'Maze',
+						url: 'https://mobbin.com/screens/a0e8e7e9-6f03-422f-aaa6-24786af0e4b9',
+						taken: 'One control for all of it above the separate ones.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Interests, once for every brand',
+				summary:
+					'The subscriber picks interests once, from a list Unicorn Email writes, and chooses which brands may use it. Brands set nothing up and pick from the same list when sending. The least work for everyone, but the words are general, and one list is shared with many brands.',
+				mobbin: [
+					{
+						app: 'Etsy',
+						url: 'https://mobbin.com/screens/73324e9a-8d31-41be-a056-3473c0b2c84f',
+						taken: 'Interests as chips under plain headings, the chosen ones filled dark.'
+					},
+					{
+						app: 'Amazon Alexa',
+						url: 'https://mobbin.com/screens/9ec5821f-de9a-42b1-9f11-5733bbb0794a',
+						taken: 'A real button for not now beside the main one, so nobody is pushed into it.'
+					},
+					{
+						app: 'Klaviyo',
+						url: 'https://mobbin.com/screens/e16e0914-cc25-4e76-ac06-27ae9f05caaa',
+						taken: 'Each group’s size beside its name, and one estimated total.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Ask, then save groups',
+				summary:
+					'A brand asks up to three questions of new followers, who can skip. In an Audience page it combines the answers into named groups, and sends to one by name. It says the most about an audience and is the only one that can combine answers, but it is the most work, and people who skip are left out of every group.',
+				mobbin: [
+					{
+						app: 'SHEIN',
+						url: 'https://mobbin.com/screens/94e1b45f-3940-4c14-9f7c-cc34649ac8fa',
+						taken:
+							'A few short questions on one card, each with its answers as buttons, and one Save.'
+					},
+					{
+						app: 'Churnkey',
+						url: 'https://mobbin.com/screens/b63b2aff-d7c2-4a77-bd50-73b17c4c7934',
+						taken: 'Name the group first, then its conditions, each read as a sentence.'
+					},
+					{
+						app: 'Fresha',
+						url: 'https://mobbin.com/screens/fb239504-a608-4450-a84a-91a2ac5dc9ff',
+						taken: 'Saved groups as a list to pick one from, each with a line on who is in it.'
+					}
+				]
+			}
+		]
 	}
 ];

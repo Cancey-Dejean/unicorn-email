@@ -6,11 +6,13 @@
 // Continue carries on in the same panel through when, confirm and status (design 08, option 3;
 // issue 48). Publishing runs the checks again on the server, from the saved draft. An
 // interactive draft (issue 77, design 29) gets three rows above the checks: Components, Static
-// version, and HTML and CSS, from the same pure checks the server runs.
+// version, and HTML and CSS, from the same pure checks the server runs. A publisher that lists
+// topics is first asked who it is for (issue 79, design 33): everyone, or by topic.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
 	CheckIcon,
+	ChevronLeftIcon,
 	ChevronRightIcon,
 	CircleAlertIcon,
 	CircleCheckIcon,
@@ -19,6 +21,7 @@ import {
 	type LucideIcon
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { TopicId } from '@/components/topics/topic-rows';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +45,7 @@ import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
 import { cn } from '@/lib/utils';
 import {
+	audienceOfCampaign,
 	AudienceLine,
 	CampaignStatus,
 	ConfirmText,
@@ -52,11 +56,13 @@ import {
 	stoppedNote,
 	TestSend,
 	WhenChoice,
+	type Audience,
 	type When
 } from './publish-flow';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
 import { VisibilityChoice, type Visibility } from './visibility';
+import { WhoStep } from './who-step';
 
 const levelInfo: Record<CheckLevel, { label: string; icon: LucideIcon; className: string }> = {
 	blocking: { label: 'Must fix', icon: OctagonXIcon, className: 'text-destructive' },
@@ -80,6 +86,9 @@ const refusals: Record<string, string> = {
 	ALREADY_PUBLISHING: 'This promotion is already going out.',
 	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
 	INVALID: 'Check the subject, preheader and time, then try again.',
+	TOPICS_CHANGED: 'Your publisher’s topics changed meanwhile. Go back and check who it’s for.',
+	GROUP_TOO_SMALL:
+		'It would now reach fewer than 10 people. Go back and add a topic, or choose Everyone.',
 	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.',
 	NOT_AVAILABLE:
 		'Interactive promotions are switched off, so this draft can’t be published or sent as a test.'
@@ -184,7 +193,7 @@ export function PublishPanel({
 }) {
 	const [open, setOpen] = useState(false);
 	const [checksOpen, setChecksOpen] = useState(false);
-	const [stage, setStage] = useState<'review' | 'when' | 'confirm'>('review');
+	const [stage, setStage] = useState<'review' | 'who' | 'when' | 'confirm'>('review');
 	/** The designer chose Publish changes, so the panel starts over instead of showing status. */
 	const [again, setAgain] = useState(false);
 	// Null until edited: the panel starts from the last published subject and preheader.
@@ -193,6 +202,9 @@ export function PublishPanel({
 	const [when, setWhen] = useState<When>(defaultWhen);
 	// Null until chosen: the panel starts from the promotion's current choice.
 	const [visibility, setVisibility] = useState<Visibility | null>(null);
+	/** By topic rather than to everyone, and the topics picked (issue 79). */
+	const [byTopic, setByTopic] = useState(false);
+	const [pickedTopics, setPickedTopics] = useState<TopicId[]>([]);
 	/** Set while Reschedule is choosing a new time for this scheduled campaign. */
 	const [rescheduling, setRescheduling] = useState<Id<'campaigns'> | null>(null);
 	const [publishing, setPublishing] = useState(false);
@@ -204,6 +216,15 @@ export function PublishPanel({
 	const goingTo = useRef<CheckPlace | 'static' | null>(null);
 	const assets = useQuery(api.assets.list, open ? { publisherId } : 'skip');
 	const info = useQuery(api.campaigns.forDraft, { templateId });
+	const topicInfo = useQuery(api.topics.list, open ? { publisherId } : 'skip');
+	const topics = topicInfo?.topics ?? [];
+	// One removed meanwhile no longer counts.
+	const about = topics.filter((t) => pickedTopics.includes(t._id));
+	const aboutIds = about.map((t) => t._id);
+	const reach = useQuery(
+		api.topics.audience,
+		open && byTopic && aboutIds.length > 0 ? { publisherId, topics: aboutIds } : 'skip'
+	);
 	const publish = useAction(api.campaigns.publish);
 	const retry = useMutation(api.campaigns.retry);
 	const pause = useMutation(api.campaigns.pause);
@@ -249,6 +270,15 @@ export function PublishPanel({
 		(latest.status !== 'published' || !again);
 	/** The time Later means, or null for Now. */
 	const at = when.when === 'later' ? laterAt(when) : null;
+	/** Who the send being set up reaches; a reschedule keeps what was frozen with it. */
+	const audience: Audience =
+		rescheduling !== null && latest !== null && latest.topics
+			? audienceOfCampaign(latest)
+			: rescheduling === null && byTopic
+				? { followers: reach?.total ?? 0, topics: about.map((t) => t.name) }
+				: { followers: info?.followers ?? 0 };
+	/** The topics picked were all removed, or its count dropped, since the who step. */
+	const audienceGone = rescheduling === null && byTopic && !reach?.total;
 	/** Why Continue can't go on from the when step yet. */
 	const [whenWhy, setWhenWhy] = useState<string | null>(null);
 	const incomplete = when.when === 'later' && at === null;
@@ -267,7 +297,7 @@ export function PublishPanel({
 	const why =
 		info === null
 			? 'Start a promotion from this template to publish it.'
-			: !count || info === undefined
+			: !count || info === undefined || topicInfo === undefined
 				? 'Checking…'
 				: count.blocking
 					? 'Fix what’s marked Must fix to continue.'
@@ -308,11 +338,14 @@ export function PublishPanel({
 					preheader: preheaderText,
 					idempotencyKey: idempotencyKey.current,
 					scheduledFor: at ?? undefined,
-					visibility: visibilityChoice
+					visibility: visibilityChoice,
+					topics: byTopic ? aboutIds : undefined
 				});
 				idempotencyKey.current = null;
 				setAgain(false);
 				setVisibility(null);
+				setByTopic(false);
+				setPickedTopics([]);
 			}
 			setStage('review');
 		} catch (error) {
@@ -336,6 +369,8 @@ export function PublishPanel({
 				setRescheduling(null);
 				setRefusal(null);
 				setVisibility(null);
+				setByTopic(false);
+				setPickedTopics([]);
 			}}
 			onOpenChangeComplete={(isOpen) => {
 				if (isOpen || !goingTo.current) return;
@@ -386,9 +421,35 @@ export function PublishPanel({
 							}}
 						/>
 					</div>
+				) : stage === 'who' && topicInfo ? (
+					<div className="grid max-h-[calc(100svh-9rem)] gap-4 overflow-y-auto p-4">
+						<WhoStep
+							topics={topics}
+							followers={topicInfo.followers}
+							byTopic={byTopic}
+							onByTopic={setByTopic}
+							about={aboutIds}
+							onAbout={setPickedTopics}
+							reach={reach}
+							onContinue={() => setStage('when')}
+						/>
+					</div>
 				) : stage === 'when' && info ? (
 					<div className="grid gap-4 p-4">
-						<h2 className="text-base font-semibold">When should it go out?</h2>
+						<div className="flex items-center gap-1">
+							{rescheduling === null && (topics.length > 0 || byTopic) ? (
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									className="-ms-2"
+									aria-label="Back to who it’s for"
+									onClick={() => setStage('who')}
+								>
+									<ChevronLeftIcon className="rtl:rotate-180" />
+								</Button>
+							) : null}
+							<h2 className="text-base font-semibold">When should it go out?</h2>
+						</div>
 						<WhenChoice
 							value={when}
 							onChange={(next) => {
@@ -400,12 +461,12 @@ export function PublishPanel({
 						{rescheduling ? null : (
 							<VisibilityChoice value={visibilityChoice} onChange={setVisibility} />
 						)}
-						<AudienceLine followers={info.followers} publisher={info.publisher} />
+						<AudienceLine {...audience} publisher={info.publisher} />
 						<div className="flex items-center justify-between gap-3">
 							{/* A reschedule sends what was frozen when it was scheduled, not the draft. */}
 							{rescheduling ? <span /> : <TestSend onSend={sendTestToMe} />}
 							<Button
-								disabled={incomplete}
+								disabled={incomplete || audienceGone}
 								aria-describedby={whenWhy ? 'publish-when-why' : undefined}
 								onClick={() => {
 									// The server refuses a time this soon too; say so before confirming.
@@ -427,7 +488,7 @@ export function PublishPanel({
 					<div className="grid gap-4 p-4">
 						<h2 className="text-base font-semibold">{confirmTitle(at)}</h2>
 						<ConfirmText
-							followers={info.followers}
+							audience={audience}
 							at={at}
 							isPublic={!rescheduling && visibilityChoice === 'public'}
 						/>
@@ -447,7 +508,7 @@ export function PublishPanel({
 							>
 								Back
 							</Button>
-							<Button disabled={publishing} onClick={() => void confirm()}>
+							<Button disabled={publishing || audienceGone} onClick={() => void confirm()}>
 								{at === null
 									? publishing
 										? 'Publishing…'
@@ -537,7 +598,7 @@ export function PublishPanel({
 								<Button
 									disabled={why !== null}
 									aria-describedby={why ? 'publish-why' : undefined}
-									onClick={() => setStage('when')}
+									onClick={() => setStage(topics.length > 0 ? 'who' : 'when')}
 								>
 									Continue
 								</Button>
