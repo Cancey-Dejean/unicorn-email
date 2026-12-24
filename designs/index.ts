@@ -99,6 +99,9 @@ import AComponentsPanel from './29-studio-interactive/option-1';
 import TabsBesideTheCode from './29-studio-interactive/option-2';
 import EditItInThePreview from './29-studio-interactive/option-3';
 import PanelWithEditingInThePreview from './29-studio-interactive/chosen';
+import UnderlinedRow from './30-tabs/option-1';
+import SegmentedControl from './30-tabs/option-2';
+import ListBesideThePanel from './30-tabs/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -197,5 +200,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'29-studio-interactive/option-1': AComponentsPanel,
 	'29-studio-interactive/option-2': TabsBesideTheCode,
 	'29-studio-interactive/option-3': EditItInThePreview,
-	'29-studio-interactive/chosen': PanelWithEditingInThePreview
+	'29-studio-interactive/chosen': PanelWithEditingInThePreview,
+	'30-tabs/option-1': UnderlinedRow,
+	'30-tabs/option-2': SegmentedControl,
+	'30-tabs/option-3': ListBesideThePanel
 };

@@ -2678,5 +2678,102 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '30-tabs',
+		title: 'Tabs component',
+		scope:
+			'The fourth interactive component: a few short panels of rich text sharing one space, one showing at a time, as readers see them on a wide and a narrow pane and with reduced motion, and how the designer sets them up and styles them with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Underlined row',
+				chosen: true,
+				summary:
+					'The tabs as plain words in one row over a hairline, a firm line under the chosen one that slides to the next. With more tabs than fit, the row scrolls sideways and fades at the edge. The quietest, and the one that holds the most tabs.',
+				mobbin: [
+					{
+						app: 'ZARA',
+						url: 'https://mobbin.com/screens/4e9f7965-a073-45f7-9bab-8915c6909410',
+						taken:
+							'Plain text tabs in one row above the details of a product, the chosen one in heavier type.'
+					},
+					{
+						app: 'Erewhon',
+						url: 'https://mobbin.com/screens/3a8cb035-47fa-462d-8487-fe38ce3dc002',
+						taken: 'A thin line under the chosen tab only, the other tab in grey.'
+					},
+					{
+						app: 'Ro',
+						url: 'https://mobbin.com/screens/9e78b9a2-dbee-4a5e-a961-b58e268776d6',
+						taken: 'A hairline under the whole row, with a thicker bar on it under the chosen tab.'
+					},
+					{
+						app: 'Tripadvisor',
+						url: 'https://mobbin.com/screens/2ccad18a-fda6-4012-b821-e44e697ca6e7',
+						taken:
+							'A row too long for the phone that scrolls sideways, cut off at the edge so the reader sees there is more.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Segmented control',
+				summary:
+					'Two to four short names sharing one rounded track, the chosen one a raised tile that slides across. Every choice is always in view and easy to tap, but names have to stay short.',
+				mobbin: [
+					{
+						app: 'Cash App',
+						url: 'https://mobbin.com/screens/71b5c8ff-9548-4d6f-ad60-1f046ff47414',
+						taken:
+							'A rounded grey track across the full width, the chosen half white, over a panel of text and a list.'
+					},
+					{
+						app: 'Jobber',
+						url: 'https://mobbin.com/screens/2764ce79-bb9b-4ead-bb52-cd56dc495945',
+						taken: 'Several short names sharing one track, the chosen one a raised white tile.'
+					},
+					{
+						app: 'Apple Fitness',
+						url: 'https://mobbin.com/screens/01e6de48-395e-4adf-b282-750de5fc5095',
+						taken: 'Three equal segments with the content starting straight under them.'
+					},
+					{
+						app: 'Atoms',
+						url: 'https://mobbin.com/screens/7037a1be-5169-4544-93f1-cd0af9daaaf3',
+						taken:
+							'A warm neutral track on an off-white page, with no colour needed to show the choice.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'List beside the panel',
+				summary:
+					'The names in a list down the side, the chosen one marked, with its panel alongside. Room for longer names and up to eight of them. On a narrow pane the list becomes a row of pills above the panel.',
+				mobbin: [
+					{
+						app: 'Intercom',
+						url: 'https://mobbin.com/sites/sections/fe15fe44-d336-4234-9780-e70800155eb1',
+						taken:
+							'Names in a list divided by hairlines, the chosen one dark with a mark at its start, its content alongside.'
+					},
+					{
+						app: 'Ada',
+						url: 'https://mobbin.com/sites/sections/9b10b8f3-262e-497f-9d9a-6dabc7e14593',
+						taken:
+							'A short vertical list where the chosen name is filled in and changes what is beside it.'
+					},
+					{
+						app: 'Sonos',
+						url: 'https://mobbin.com/screens/c67331c3-0a11-4971-b098-f1144046f003',
+						taken: 'On a phone, a row of pills that scrolls sideways, the chosen one solid black.'
+					}
+				]
+			}
+		]
 	}
 ];

@@ -181,6 +181,46 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 		events: [{ name: 'expanded', note: 'the reader opened an answer, once; never which' }],
 		css: 'unicorn-slot {\n  --accordion-open-bg: #fef3c7;\n  --accordion-radius: 4px;\n}',
 		staticVersion: 'Write every question with its answer under it, all open.'
+	},
+	tabs: {
+		title: 'Tabs',
+		summary: 'Short panels sharing one space, their names in a row above. One shows at a time.',
+		fields: {
+			label: {
+				label: 'Label',
+				hint: 'What the tabs are about, for screen readers. It isn’t shown.'
+			},
+			items: { label: 'Tabs', item: 'Tab' },
+			'items.title': { label: 'Name', hint: 'Short: the names share one row.' },
+			'items.body': {
+				label: 'Panel',
+				hint: 'Bold, italics, lists and links are kept. Keep the panels about the same length.'
+			}
+		},
+		starter: () => ({
+			label: 'About this product',
+			items: [
+				{ title: 'First tab', body: 'Its text.' },
+				{ title: 'Second tab', body: 'Its text.' }
+			]
+		}),
+		properties: [
+			{ name: '--tabs-color', note: 'the other tabs’ text' },
+			{ name: '--tabs-active-color', note: 'the chosen tab’s text' },
+			{ name: '--tabs-line', note: 'the hairline under the row' },
+			{ name: '--tabs-indicator', note: 'the line under the chosen tab' },
+			{ name: '--tabs-gap', note: 'space between tabs' },
+			{ name: '--tabs-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'list', note: 'the row of tabs' },
+			{ name: 'tab', note: 'one tab' },
+			{ name: 'indicator', note: 'the line under the chosen tab' },
+			{ name: 'panel', note: 'the text under the row' }
+		],
+		events: [{ name: 'switched', note: 'the reader chose another tab, once; never which' }],
+		css: 'unicorn-slot {\n  --tabs-active-color: #052e16;\n  --tabs-indicator: #b45309;\n}',
+		staticVersion: 'Write every panel one after another, each under its name as a heading.'
 	}
 };
 

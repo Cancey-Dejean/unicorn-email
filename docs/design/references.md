@@ -850,3 +850,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **The static version** is a third tab beside HTML and CSS, sharing the CSS. When it's empty it offers to start from the interactive HTML with each slot marked for text. It's required before publishing.
   - **Previewing:** Interactive and Static switch above the canvas, with a Reduced motion toggle for the interactive version. A line under the canvas says what the runtime did: how many components are running, that it refused the manifest and nothing mounted, or that readers get the static version because a component was withdrawn.
   - **Problems** sit at the top of the panel, blocking ones first, each with Go to its field or the static version. The Publish panel lists Components, Static version, and HTML and CSS, and Continue stays off while anything blocks.
+
+### 30 — Tabs component
+
+- **Date:** 2026-12-24
+- **Issue:** #280, the fourth interactive component. All three options share the details of one table from a sample Alder & Oak promotion (materials, sizes, delivery, care, returns), each panel rich text, and a "For designers" panel beside it listing the props, events, custom properties, `::part()` names and a sample of the designer's CSS (`designs/30-tabs/parts/`). Controls at the bottom right switch between Reading, Narrow pane (360 pixels), Reduced motion and Styled by the designer, and a line under the promotion shows the events it would report. Every option is a real tab list: the arrow keys, Home and End move between tabs and show each one, and the component is always as tall as its longest panel, so nothing below it moves.
+- **Options:**
+  1. [`designs/30-tabs/option-1.tsx`](../../designs/30-tabs/option-1.tsx) — Underlined row: the tabs as plain words in one row over a hairline, a firm line under the chosen one that slides to the next. With more tabs than fit, the row scrolls sideways and fades at the edge. The quietest, and the one that holds the most tabs.
+     - Mobbin: [ZARA — product contents](https://mobbin.com/screens/4e9f7965-a073-45f7-9bab-8915c6909410) — plain text tabs in one row above the details of a product, the chosen one in heavier type
+     - Mobbin: [Erewhon — product details](https://mobbin.com/screens/3a8cb035-47fa-462d-8487-fe38ce3dc002) — a thin line under the chosen tab only, the other tab in grey
+     - Mobbin: [Ro — product page](https://mobbin.com/screens/9e78b9a2-dbee-4a5e-a961-b58e268776d6) — a hairline under the whole row, with a thicker bar on it under the chosen tab
+     - Mobbin: [Tripadvisor — tour details](https://mobbin.com/screens/2ccad18a-fda6-4012-b821-e44e697ca6e7) — a row too long for the phone that scrolls sideways, cut off at the edge so the reader sees there is more
+  2. [`designs/30-tabs/option-2.tsx`](../../designs/30-tabs/option-2.tsx) — Segmented control: two to four short names sharing one rounded track, the chosen one a raised tile that slides across. Every choice is always in view and easy to tap, but names have to stay short.
+     - Mobbin: [Cash App — transfers](https://mobbin.com/screens/71b5c8ff-9548-4d6f-ad60-1f046ff47414) — a rounded grey track across the full width, the chosen half white, over a panel of text and a list
+     - Mobbin: [Jobber — view options](https://mobbin.com/screens/2764ce79-bb9b-4ead-bb52-cd56dc495945) — several short names sharing one track, the chosen one a raised white tile
+     - Mobbin: [Apple Fitness — weekly schedule](https://mobbin.com/screens/01e6de48-395e-4adf-b282-750de5fc5095) — three equal segments with the content starting straight under them
+     - Mobbin: [Atoms — daily lessons](https://mobbin.com/screens/7037a1be-5169-4544-93f1-cd0af9daaaf3) — a warm neutral track on an off-white page, with no colour needed to show the choice
+  3. [`designs/30-tabs/option-3.tsx`](../../designs/30-tabs/option-3.tsx) — List beside the panel: the names in a list down the side, the chosen one marked, with its panel alongside. Room for longer names and up to eight of them. On a narrow pane the list becomes a row of pills above the panel.
+     - Mobbin: [Intercom — feature list](https://mobbin.com/sites/sections/fe15fe44-d336-4234-9780-e70800155eb1) — names in a list divided by hairlines, the chosen one dark with a mark at its start, its content alongside
+     - Mobbin: [Ada — top features](https://mobbin.com/sites/sections/9b10b8f3-262e-497f-9d9a-6dabc7e14593) — a short vertical list where the chosen name is filled in and changes what is beside it
+     - Mobbin: [Sonos — content services](https://mobbin.com/screens/c67331c3-0a11-4971-b098-f1144046f003) — on a phone, a row of pills that scrolls sideways, the chosen one solid black
+- **Pick:** Option 1. Built as: [`designs/30-tabs/option-1.tsx`](../../designs/30-tabs/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **An underlined row:** the names as plain words over a hairline, a firm line under the chosen one. The first tab is chosen to start with.
+  - **Height:** always as tall as the longest panel, so nothing below it moves when the reader changes tab.
+  - **Narrow panes:** the row scrolls sideways and fades at whichever edge has more; a chosen tab is brought clear of the fade.
+  - **Motion:** the line slides and the panel fades in; with reduced motion both change at once.
+  - **Reports:** one `switched` event, the first time the reader chooses another tab. Which tab is never sent.
+  - **Props:** `label` (text, 60: for screen readers, not shown) and `items` (list, 2 to 8: `title` (text, 30) and `body` (rich text, 2,000)).
+  - **Styling:** custom properties `--tabs-color`, `--tabs-active-color`, `--tabs-line`, `--tabs-indicator`, `--tabs-gap`, `--tabs-font`, and parts `list`, `tab`, `indicator`, `panel`.

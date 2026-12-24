@@ -6,7 +6,7 @@
 
 ## Why we want a test
 
-Unicorn Email is a receive-only promotional inbox. Publishers write promotions in HTML and CSS, and subscribers read them in the app. Static promotions run no script. Interactive promotions let a designer place components we wrote (a countdown, a carousel, an accordion) and configure them with props. The frame they run in is given `allow-scripts`, so everything that kept static promotions harmless has to hold some other way.
+Unicorn Email is a receive-only promotional inbox. Publishers write promotions in HTML and CSS, and subscribers read them in the app. Static promotions run no script. Interactive promotions let a designer place components we wrote (a countdown, a carousel, an accordion, tabs) and configure them with props. The frame they run in is given `allow-scripts`, so everything that kept static promotions harmless has to hold some other way.
 
 **A designer never writes JavaScript.** They write HTML and CSS, choose components and fill in props. The only code in the frame is our runtime, built once in CI.
 

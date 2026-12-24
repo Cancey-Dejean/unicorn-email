@@ -180,5 +180,42 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-11-29',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/281'
 		}
+	},
+	{
+		// Design 30, option 1 (docs/design/references.md). Code: runtime/tabs.ts.
+		name: 'tabs',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** What the tabs are about, for screen readers only, e.g. "About the Fjord table". */
+				label: { type: 'text', maxLength: 60, minLength: 1 },
+				items: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 8,
+					items: {
+						type: 'object',
+						fields: {
+							/** The tab's name in the row. */
+							title: { type: 'text', maxLength: 30, minLength: 1 },
+							/** Its panel: sanitized markup, so bold, lists and links but never script. */
+							body: { type: 'richText', maxLength: 2_000 }
+						}
+					}
+				}
+			}
+		},
+		engagement: ['switched'],
+		fallback:
+			'Nothing: the slot stays empty. Put every panel in the static version, one after another under its title.',
+		motion:
+			'The line slides to the chosen tab and its panel fades in; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
 	}
 ];
