@@ -53,6 +53,12 @@ export const emptyInbox: StateWords = {
 	description: 'Promotions from publishers you follow arrive here. Follow a few to get started.'
 };
 
+/** The same, for someone who already follows a publisher. */
+export const caughtUpInbox: StateWords = {
+	...emptyInbox,
+	description: 'You’re all caught up. New promotions from publishers you follow arrive here.'
+};
+
 export const noResults = (q: string): StateWords => ({
 	icon: SearchXIcon,
 	title: q ? `No promotions match “${q}”` : 'No promotions match these filters',

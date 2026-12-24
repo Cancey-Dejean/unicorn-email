@@ -1,7 +1,8 @@
 'use client';
 
 // The empty inbox from the chosen states design (05): the message, then up to four publishers
-// to follow, each through the consent dialog. A followed publisher leaves the list.
+// to follow, each through the consent dialog. A followed publisher leaves the list. Only someone
+// who follows nobody is told to follow a few.
 import { useQuery } from 'convex/react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -9,16 +10,17 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/convex/_generated/api';
 import { FollowDialog, type Confirming } from './follow-dialog';
 import { PublisherAvatar } from './publisher-avatar';
-import { emptyInbox, StateMessage } from './states';
+import { caughtUpInbox, emptyInbox, StateMessage } from './states';
 
 export function EmptyInbox() {
+	const following = useQuery(api.subscriptions.following);
 	const suggestions = useQuery(api.subscriptions.suggested, { limit: 4 });
 	const [confirming, setConfirming] = useState<Confirming | null>(null);
 
 	return (
 		<>
 			<StateMessage
-				words={emptyInbox}
+				words={following?.length ? caughtUpInbox : emptyInbox}
 				className="mx-auto h-auto max-w-xl"
 				contentClassName="max-w-none"
 			>
