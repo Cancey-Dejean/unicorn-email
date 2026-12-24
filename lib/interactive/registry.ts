@@ -294,5 +294,56 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-12-24',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
 		}
+	},
+	{
+		// Design 32, option 1 (docs/design/references.md). Code: runtime/before-after.ts.
+		name: 'before-after',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the pictures, naming the slider for everyone. */
+				title: { type: 'text', maxLength: 80, minLength: 1 },
+				/** On the left. */
+				before: {
+					type: 'object',
+					fields: {
+						image: { type: 'image' },
+						/** What the image shows, for readers who can't see it. */
+						alt: { type: 'text', maxLength: 160, minLength: 1 },
+						/** In the picture's corner: "Before" if left out. */
+						label: { type: 'text', maxLength: 24, minLength: 1 }
+					},
+					optional: ['label']
+				},
+				/** On the right. */
+				after: {
+					type: 'object',
+					fields: {
+						image: { type: 'image' },
+						/** What the image shows, for readers who can't see it. */
+						alt: { type: 'text', maxLength: 160, minLength: 1 },
+						/** In the picture's corner: "After" if left out. */
+						label: { type: 'text', maxLength: 24, minLength: 1 }
+					},
+					optional: ['label']
+				},
+				/** The shape of both images: landscape 4:3 (the default), square, or portrait 4:5. */
+				aspect: { type: 'enum', values: ['landscape', 'square', 'portrait'] },
+				/** How much of the before image shows at first, in percent: 50 if left out. */
+				start: { type: 'number', min: 10, max: 90, integer: true }
+			},
+			optional: ['aspect', 'start']
+		},
+		engagement: ['compared'],
+		fallback:
+			'Nothing: the slot stays empty. Put both images in the static version, one above the other, each with its label.',
+		motion: 'None of its own: the line only follows the reader, so reduced motion changes nothing.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
 	}
 ];

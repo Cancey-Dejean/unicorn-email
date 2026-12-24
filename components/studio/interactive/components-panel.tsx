@@ -12,6 +12,7 @@ import {
 	PanelTopIcon,
 	PlusIcon,
 	PuzzleIcon,
+	SquareSplitHorizontalIcon,
 	TimerIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
@@ -47,7 +48,8 @@ const icons: Record<string, LucideIcon> = {
 	carousel: GalleryHorizontalIcon,
 	accordion: ListCollapseIcon,
 	tabs: PanelTopIcon,
-	quiz: ListChecksIcon
+	quiz: ListChecksIcon,
+	'before-after': SquareSplitHorizontalIcon
 };
 const iconOf = (name: string) => icons[name] ?? PuzzleIcon;
 

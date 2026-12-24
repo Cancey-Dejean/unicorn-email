@@ -297,6 +297,57 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 		],
 		css: 'unicorn-slot {\n  --quiz-accent: #92400e;\n  --quiz-soft: #eae0cd;\n  --quiz-radius: 0;\n}',
 		staticVersion: 'Show every result with its text and an ordinary link.'
+	},
+	'before-after': {
+		title: 'Before and after',
+		summary: 'Two pictures in one frame, split by a line readers drag.',
+		fields: {
+			title: {
+				label: 'Title',
+				hint: 'Above the pictures, and what screen readers call the slider.'
+			},
+			before: {
+				label: 'Before',
+				hint: 'On the left. Take both pictures from the same spot, in the same shape.'
+			},
+			'before.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'before.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			'before.label': { label: 'Label', hint: 'In the corner. “Before” if left out.' },
+			after: { label: 'After', hint: 'On the right.' },
+			'after.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'after.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			'after.label': { label: 'Label', hint: 'In the corner. “After” if left out.' },
+			aspect: { label: 'Image shape' },
+			start: { label: 'Line starts at', hint: 'Percent from the left. 50 if left out.' }
+		},
+		starter: () => ({
+			title: 'See the difference',
+			before: { image: '', alt: '' },
+			after: { image: '', alt: '' }
+		}),
+		properties: [
+			{ name: '--compare-color', note: 'the title' },
+			{ name: '--compare-accent', note: 'the handle' },
+			{ name: '--compare-on-accent', note: 'the arrows on it' },
+			{ name: '--compare-radius', note: 'corners' },
+			{ name: '--compare-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the title' },
+			{ name: 'image', note: 'either picture' },
+			{ name: 'label', note: 'the label on each picture' },
+			{ name: 'divider', note: 'the line' },
+			{ name: 'handle', note: 'the round handle' }
+		],
+		events: [{ name: 'compared', note: 'the reader moved the line, once; never how far' }],
+		css: 'unicorn-slot {\n  --compare-accent: #92400e;\n  --compare-radius: 0;\n}',
+		staticVersion: 'Show both pictures, one above the other, each with its label.'
 	}
 };
 

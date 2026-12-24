@@ -2871,5 +2871,89 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '32-before-and-after',
+		title: 'Before-and-after slider',
+		scope:
+			'The sixth interactive component: two pictures of the same thing, before and after, as readers see them on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Drag the divider',
+				chosen: true,
+				summary:
+					'The two pictures share one frame, split by a white line with a round handle. The reader drags the line, or taps anywhere on the picture to bring it there. It takes the least room and is the kind most readers know, but the line and handle always cover a little of the picture.',
+				mobbin: [
+					{
+						app: 'Photoroom',
+						url: 'https://mobbin.com/screens/c81968f1-67c1-4652-bd13-bf8595e8605c',
+						taken:
+							'Both versions of a photo in one frame, cut by a straight line that starts in the middle.'
+					},
+					{
+						app: 'Hers',
+						url: 'https://mobbin.com/screens/dc7b6682-eff4-4591-be82-a6d5d9fd6f62',
+						taken: 'A small white pill in the corner of each half, naming it.'
+					},
+					{
+						app: 'Butter',
+						url: 'https://mobbin.com/sites/sections/3e1db400-2e9f-477c-bdc7-f9209d245ca5',
+						taken:
+							'A thin white line down the full height of what it cuts, with its marker in white too.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Slider under the picture',
+				summary:
+					'The same split picture with only a thin line on it, and the control below: a wide track between “Before” and “After”, with room for a sentence on each side. A finger never covers the picture or gets in the way of scrolling, and there is a place for words, but it is the tallest option.',
+				mobbin: [
+					{
+						app: 'Photoroom',
+						url: 'https://mobbin.com/screens/581c0f2a-743c-4464-bb1a-c5ac3c2c2625',
+						taken:
+							'A thick rounded track with a large white knob under the picture, between the words Before and After.'
+					},
+					{
+						app: 'Canva',
+						url: 'https://mobbin.com/screens/7c27899a-7b1e-4178-92c6-7c985ed42764',
+						taken: 'The picture left clear, with the slider in its own area below it.'
+					},
+					{
+						app: 'Yazio',
+						url: 'https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664',
+						taken: 'A caption under each half of the picture, in small grey type.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Two buttons',
+				summary:
+					'One whole picture at a time, and a switch between Before and After under it. A tap fades one into the other, so the change shows in place, over the whole picture. No dragging at all, and the easiest to use with one hand or a switch device, but readers can’t look at both at once.',
+				mobbin: [
+					{
+						app: 'Google Arts & Culture',
+						url: 'https://mobbin.com/screens/379dc3f4-fcff-4a8a-a4cb-3e5a3356dfce',
+						taken: 'Two joined buttons that change how one picture is shown, the chosen one filled.'
+					},
+					{
+						app: 'Depop',
+						url: 'https://mobbin.com/screens/6ddbe876-edc9-4d7b-ba12-90646da8aa7f',
+						taken: 'A grey switch as wide as the picture above it, the chosen part raised in white.'
+					},
+					{
+						app: 'Yazio',
+						url: 'https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664',
+						taken: 'Plain Before and After as the only words the pictures need.'
+					}
+				]
+			}
+		]
 	}
 ];

@@ -911,3 +911,32 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Reports:** `started` with the first answer and `finished` with the first result, once each. Answers and the result are never sent.
   - **Props:** `title` (text, 80), `questions` (list, 1 to 6: `text` (text, 120) and `answers` (list, 2 to 4: text, 60)), `results` (list, 2 to 4: `title` (text, 60), `text` (text, 300), `link`, `linkText` (text, 40), optional `image` and `alt` (text, 160)) and, added in the build for promotions not in English, optional `labels` (`progress`, `back`, `next`, `finish`, `match`, `restart`).
   - **Styling:** custom properties `--quiz-color`, `--quiz-muted`, `--quiz-line`, `--quiz-accent`, `--quiz-on-accent`, `--quiz-soft`, `--quiz-radius`, `--quiz-font`, and parts `heading`, `progress`, `question`, `answer`, `back`, `next`, `result`, `image`, `link`, `restart`.
+
+### 32 — Before-and-after slider
+
+- **Date:** 2026-12-24
+- **Issue:** #280, the sixth and last interactive component. All three options show the same two pictures of an oak table, worn and then restored, in a sample Alder & Oak promotion, with a "For designers" panel beside it listing the props, the event, custom properties, `::part()` names and a sample of the designer's CSS (`designs/32-before-and-after/parts/`). Controls at the bottom right switch between Reading, Narrow pane (360 pixels), Reduced motion and Styled by the designer, and a line under the promotion shows the event it would report. In every option the pictures share one frame, the component keeps one height, and how far the reader moved it is never sent.
+- **Options:**
+  1. [`designs/32-before-and-after/option-1.tsx`](../../designs/32-before-and-after/option-1.tsx) — Drag the divider: the two pictures share one frame, split by a white line with a round handle. The reader drags the line, or taps anywhere on the picture to bring it there. It takes the least room and is the kind most readers know, but the line and handle always cover a little of the picture.
+     - Mobbin: [Photoroom](https://mobbin.com/screens/c81968f1-67c1-4652-bd13-bf8595e8605c) — both versions of a photo in one frame, cut by a straight line that starts in the middle
+     - Mobbin: [Hers](https://mobbin.com/screens/dc7b6682-eff4-4591-be82-a6d5d9fd6f62) — a small white pill in the corner of each half, naming it
+     - Mobbin: [Butter](https://mobbin.com/sites/sections/3e1db400-2e9f-477c-bdc7-f9209d245ca5) — a thin white line down the full height of what it cuts, with its marker in white too
+  2. [`designs/32-before-and-after/option-2.tsx`](../../designs/32-before-and-after/option-2.tsx) — Slider under the picture: the same split picture with only a thin line on it, and the control below: a wide track between “Before” and “After”, with room for a sentence on each side. A finger never covers the picture or gets in the way of scrolling, and there is a place for words, but it is the tallest option.
+     - Mobbin: [Photoroom](https://mobbin.com/screens/581c0f2a-743c-4464-bb1a-c5ac3c2c2625) — a thick rounded track with a large white knob under the picture, between the words Before and After
+     - Mobbin: [Canva](https://mobbin.com/screens/7c27899a-7b1e-4178-92c6-7c985ed42764) — the picture left clear, with the slider in its own area below it
+     - Mobbin: [Yazio](https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664) — a caption under each half of the picture, in small grey type
+  3. [`designs/32-before-and-after/option-3.tsx`](../../designs/32-before-and-after/option-3.tsx) — Two buttons: one whole picture at a time, and a switch between Before and After under it. A tap fades one into the other, so the change shows in place, over the whole picture. No dragging at all, and the easiest to use with one hand or a switch device, but readers can't look at both at once.
+     - Mobbin: [Google Arts & Culture](https://mobbin.com/screens/379dc3f4-fcff-4a8a-a4cb-3e5a3356dfce) — two joined buttons that change how one picture is shown, the chosen one filled
+     - Mobbin: [Depop](https://mobbin.com/screens/6ddbe876-edc9-4d7b-ba12-90646da8aa7f) — a grey switch as wide as the picture above it, the chosen part raised in white
+     - Mobbin: [Yazio](https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664) — plain Before and After as the only words the pictures need
+- **Pick:** Option 1. Built as: [`designs/32-before-and-after/option-1.tsx`](../../designs/32-before-and-after/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Drag the divider:** both images in one frame, split by a white line with a round handle. The reader drags anywhere on it, or taps to bring the line there. Before is always on the left.
+  - **Touch:** a sideways drag moves the line; an up or down swipe scrolls the promotion and never moves it. Changed in the build: dragging is handled by the component, not the browser's range input, which some phones move only by its thumb. The range input is still there for the keyboard and screen readers.
+  - **Keyboard:** the arrow keys move the line by 5%, and Home and End show one whole image.
+  - **Labels:** a small white label in each image's corner, cut with its image.
+  - **Motion:** none of its own.
+  - **Reports:** `compared` the first time the reader moves the line, once. How far is never sent.
+  - **Props:** `title` (text, 80), `before` and `after` (each `image`, `alt` (text, 160) and optional `label` (text, 24)), and optional `aspect` (`landscape`, `square` or `portrait`) and `start` (whole number, 10 to 90, 50 if left out).
+  - **Styling:** custom properties `--compare-color`, `--compare-accent`, `--compare-on-accent`, `--compare-radius`, `--compare-font`, and parts `heading`, `image`, `label`, `divider`, `handle`.

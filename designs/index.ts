@@ -105,6 +105,9 @@ import ListBesideThePanel from './30-tabs/option-3';
 import OneQuestionAtATime from './31-quiz/option-1';
 import PictureCards from './31-quiz/option-2';
 import AllOnOnePage from './31-quiz/option-3';
+import DragTheDivider from './32-before-and-after/option-1';
+import SliderUnderThePicture from './32-before-and-after/option-2';
+import TwoButtons from './32-before-and-after/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -209,5 +212,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'30-tabs/option-3': ListBesideThePanel,
 	'31-quiz/option-1': OneQuestionAtATime,
 	'31-quiz/option-2': PictureCards,
-	'31-quiz/option-3': AllOnOnePage
+	'31-quiz/option-3': AllOnOnePage,
+	'32-before-and-after/option-1': DragTheDivider,
+	'32-before-and-after/option-2': SliderUnderThePicture,
+	'32-before-and-after/option-3': TwoButtons
 };
