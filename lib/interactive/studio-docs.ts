@@ -181,6 +181,173 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 		events: [{ name: 'expanded', note: 'the reader opened an answer, once; never which' }],
 		css: 'unicorn-slot {\n  --accordion-open-bg: #fef3c7;\n  --accordion-radius: 4px;\n}',
 		staticVersion: 'Write every question with its answer under it, all open.'
+	},
+	tabs: {
+		title: 'Tabs',
+		summary: 'Short panels sharing one space, their names in a row above. One shows at a time.',
+		fields: {
+			label: {
+				label: 'Label',
+				hint: 'What the tabs are about, for screen readers. It isn’t shown.'
+			},
+			items: { label: 'Tabs', item: 'Tab' },
+			'items.title': { label: 'Name', hint: 'Short: the names share one row.' },
+			'items.body': {
+				label: 'Panel',
+				hint: 'Bold, italics, lists and links are kept. Keep the panels about the same length.'
+			}
+		},
+		starter: () => ({
+			label: 'About this product',
+			items: [
+				{ title: 'First tab', body: 'Its text.' },
+				{ title: 'Second tab', body: 'Its text.' }
+			]
+		}),
+		properties: [
+			{ name: '--tabs-color', note: 'the other tabs’ text' },
+			{ name: '--tabs-active-color', note: 'the chosen tab’s text' },
+			{ name: '--tabs-line', note: 'the hairline under the row' },
+			{ name: '--tabs-indicator', note: 'the line under the chosen tab' },
+			{ name: '--tabs-gap', note: 'space between tabs' },
+			{ name: '--tabs-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'list', note: 'the row of tabs' },
+			{ name: 'tab', note: 'one tab' },
+			{ name: 'indicator', note: 'the line under the chosen tab' },
+			{ name: 'panel', note: 'the text under the row' }
+		],
+		events: [{ name: 'switched', note: 'the reader chose another tab, once; never which' }],
+		css: 'unicorn-slot {\n  --tabs-active-color: #052e16;\n  --tabs-indicator: #b45309;\n}',
+		staticVersion: 'Write every panel one after another, each under its name as a heading.'
+	},
+	quiz: {
+		title: 'Quiz',
+		summary: 'A few questions, one at a time, that match the reader to one of your results.',
+		fields: {
+			title: { label: 'Title', hint: 'Above the questions, e.g. “Which table suits you?”.' },
+			questions: { label: 'Questions', item: 'Question' },
+			'questions.text': {
+				label: 'Question',
+				hint: 'Put the one that matters most first: it decides a tie.'
+			},
+			'questions.answers': {
+				label: 'Answers',
+				item: 'Answer',
+				hint: 'In the same order as your results: the first answer points to the first result.'
+			},
+			results: { label: 'Results', item: 'Result' },
+			'results.title': { label: 'Name' },
+			'results.text': { label: 'Text' },
+			'results.link': { label: 'Link', hint: 'Opens in a new tab. An absolute https: URL.' },
+			'results.linkText': { label: 'Link text' },
+			'results.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'results.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			labels: {
+				label: 'Button words',
+				hint: 'For a promotion not in English. Leave out to use the English ones.'
+			},
+			'labels.progress': {
+				label: 'Question number',
+				hint: 'For “Question {n} of {total}”. Keep {n} and {total}.'
+			},
+			'labels.back': { label: 'Back' },
+			'labels.next': { label: 'Next' },
+			'labels.finish': { label: 'Next, on the last question' },
+			'labels.match': { label: 'Above the result' },
+			'labels.restart': { label: 'Start over' }
+		},
+		starter: () => ({
+			title: 'Which one suits you?',
+			questions: [{ text: 'First question', answers: ['First answer', 'Second answer'] }],
+			results: [
+				{ title: 'First result', text: 'Why it suits them.', link: '', linkText: 'See it' },
+				{ title: 'Second result', text: 'Why it suits them.', link: '', linkText: 'See it' }
+			]
+		}),
+		properties: [
+			{ name: '--quiz-color', note: 'the text' },
+			{ name: '--quiz-muted', note: 'smaller, quieter text' },
+			{ name: '--quiz-line', note: 'borders and the rest of the bar' },
+			{ name: '--quiz-accent', note: 'the bar, chosen answer and buttons' },
+			{ name: '--quiz-on-accent', note: 'text on the buttons' },
+			{ name: '--quiz-soft', note: 'behind the chosen answer and the result' },
+			{ name: '--quiz-radius', note: 'corners' },
+			{ name: '--quiz-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the title' },
+			{ name: 'progress', note: 'the bar' },
+			{ name: 'question', note: 'a question and its answers' },
+			{ name: 'answer', note: 'one row' },
+			{ name: 'back', note: 'the Back button' },
+			{ name: 'next', note: 'the Next button' },
+			{ name: 'result', note: 'the result' },
+			{ name: 'image', note: 'its image' },
+			{ name: 'link', note: 'its link' },
+			{ name: 'restart', note: 'the Start over button' }
+		],
+		events: [
+			{ name: 'started', note: 'the reader gave their first answer, once' },
+			{ name: 'finished', note: 'the reader saw a result, once; never which' }
+		],
+		css: 'unicorn-slot {\n  --quiz-accent: #92400e;\n  --quiz-soft: #eae0cd;\n  --quiz-radius: 0;\n}',
+		staticVersion: 'Show every result with its text and an ordinary link.'
+	},
+	'before-after': {
+		title: 'Before and after',
+		summary: 'Two pictures in one frame, split by a line readers drag.',
+		fields: {
+			title: {
+				label: 'Title',
+				hint: 'Above the pictures, and what screen readers call the slider.'
+			},
+			before: {
+				label: 'Before',
+				hint: 'On the left. Take both pictures from the same spot, in the same shape.'
+			},
+			'before.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'before.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			'before.label': { label: 'Label', hint: 'In the corner. “Before” if left out.' },
+			after: { label: 'After', hint: 'On the right.' },
+			'after.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'after.alt': {
+				label: 'Alt text',
+				hint: 'What the image shows, for readers who can’t see it.'
+			},
+			'after.label': { label: 'Label', hint: 'In the corner. “After” if left out.' },
+			aspect: { label: 'Image shape' },
+			start: { label: 'Line starts at', hint: 'Percent from the left. 50 if left out.' }
+		},
+		starter: () => ({
+			title: 'See the difference',
+			before: { image: '', alt: '' },
+			after: { image: '', alt: '' }
+		}),
+		properties: [
+			{ name: '--compare-color', note: 'the title' },
+			{ name: '--compare-accent', note: 'the handle' },
+			{ name: '--compare-on-accent', note: 'the arrows on it' },
+			{ name: '--compare-radius', note: 'corners' },
+			{ name: '--compare-font', note: 'all its text' }
+		],
+		parts: [
+			{ name: 'heading', note: 'the title' },
+			{ name: 'image', note: 'either picture' },
+			{ name: 'label', note: 'the label on each picture' },
+			{ name: 'divider', note: 'the line' },
+			{ name: 'handle', note: 'the round handle' }
+		],
+		events: [{ name: 'compared', note: 'the reader moved the line, once; never how far' }],
+		css: 'unicorn-slot {\n  --compare-accent: #92400e;\n  --compare-radius: 0;\n}',
+		staticVersion: 'Show both pictures, one above the other, each with its label.'
 	}
 };
 

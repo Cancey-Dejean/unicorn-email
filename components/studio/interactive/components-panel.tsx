@@ -6,10 +6,13 @@
 import {
 	ChevronLeftIcon,
 	GalleryHorizontalIcon,
+	ListChecksIcon,
 	ListCollapseIcon,
 	OctagonXIcon,
+	PanelTopIcon,
 	PlusIcon,
 	PuzzleIcon,
+	SquareSplitHorizontalIcon,
 	TimerIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
@@ -43,7 +46,10 @@ import { PropsForm } from './props-form';
 const icons: Record<string, LucideIcon> = {
 	countdown: TimerIcon,
 	carousel: GalleryHorizontalIcon,
-	accordion: ListCollapseIcon
+	accordion: ListCollapseIcon,
+	tabs: PanelTopIcon,
+	quiz: ListChecksIcon,
+	'before-after': SquareSplitHorizontalIcon
 };
 const iconOf = (name: string) => icons[name] ?? PuzzleIcon;
 

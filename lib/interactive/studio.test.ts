@@ -143,6 +143,36 @@ describe('problems', () => {
 		).toMatchObject({ field: 'slides.0.image', title: 'Image 1 can’t be empty' });
 	});
 
+	test('a quiz whose answers don’t line up with its results, or an image without alt, warns', () => {
+		const result = { title: 'R', text: 'T', link: 'https://example.com', linkText: 'See it' };
+		const quiz = (answers: string[][], results: object[]) => ({
+			name: 'quiz',
+			version: '1.0.0',
+			props: {
+				title: 'Which?',
+				questions: answers.map((a) => ({ text: 'Q', answers: a })),
+				results
+			}
+		});
+		const found = (component: ReturnType<typeof quiz>) =>
+			findProblems(draft({ manifest: [component, countdown] }), registry, now);
+		expect(found(quiz([['a', 'b']], [result, result]))).toEqual([]);
+		const problems = found(
+			quiz(
+				[
+					['a', 'b'],
+					['a', 'b', 'c', 'd']
+				],
+				[result, { ...result, image: 'https://example.com/a.png' }, result]
+			)
+		);
+		expect(problems.map((p) => [p.level, p.field, p.title])).toEqual([
+			['warning', 'questions.0.answers', 'Question 1 has 2 answers for 3 results'],
+			['warning', 'questions.1.answers', 'Question 2 has 4 answers for 3 results'],
+			['warning', 'results.1.alt', 'Result 2’s image has no alt text']
+		]);
+	});
+
 	test('prop problems parse into a field and a message', () => {
 		expect(parsePropProblem('props.items[2].title is required')).toEqual({
 			field: 'items.2.title',

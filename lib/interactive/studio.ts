@@ -11,6 +11,7 @@ import { maxManifestComponents } from '../../convex/lib/interactive/manifest';
 import { validateProps } from '../../convex/lib/interactive/props';
 import { sanitizeFragment, slotTag } from '../../convex/lib/sanitize/html';
 import type { RegistryEntry } from './registry';
+import type { QuizProps } from './runtime/quiz';
 import { studioDocs } from './studio-docs';
 
 /** An interactive draft's components and static version, as `templates` stores them. */
@@ -115,6 +116,31 @@ function valueAt(props: unknown, path: string): unknown {
 	return value;
 }
 
+/** What a quiz's schema can't say: answers that don't line up with the results, and missing alt. */
+function quizWarnings({ questions, results }: QuizProps) {
+	const warnings: { field: string; title: string; detail: string }[] = [];
+	questions.forEach(({ answers }, n) => {
+		if (answers.length === results.length) return;
+		warnings.push({
+			field: `questions.${n}.answers`,
+			title: `Question ${n + 1} has ${answers.length} answers for ${results.length} results`,
+			detail:
+				answers.length > results.length
+					? 'Each answer points to the result in the same place. Readers won’t see the answers past the last result.'
+					: 'Each answer points to the result in the same place, so this question can’t lead to every result.'
+		});
+	});
+	results.forEach(({ image, alt }, n) => {
+		if (image === undefined || alt !== undefined) return;
+		warnings.push({
+			field: `results.${n}.alt`,
+			title: `Result ${n + 1}’s image has no alt text`,
+			detail: 'Say what the image shows, for readers who can’t see it.'
+		});
+	});
+	return warnings;
+}
+
 /**
  * Everything wrong with an interactive draft, blocking ones first. A blocking problem is one
  * publish would refuse; a warning is worth knowing but doesn't stop it.
@@ -209,6 +235,19 @@ export function findProblems(
 				component: index,
 				field: 'endsAt'
 			});
+		// Only once its props pass, so their shape is known and one mistake isn't listed twice.
+		if (item.name === 'quiz' && result.ok)
+			for (const { field, title, detail } of quizWarnings(item.props as QuizProps))
+				problems.push({
+					id: `quiz-${index}-${field}`,
+					level: 'warning',
+					title,
+					detail,
+					// The question or result it's in, e.g. "Question 2" for `questions.1.answers`.
+					where: `${where} · ${fieldLabel(item.name, field.replace(/\.\w+$/, ''))}`,
+					component: index,
+					field
+				});
 	});
 
 	if (fallbackHtml.trim() === '')

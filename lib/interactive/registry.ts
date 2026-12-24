@@ -180,5 +180,170 @@ export const registry: readonly RegistryEntry[] = [
 			on: '2026-11-29',
 			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/281'
 		}
+	},
+	{
+		// Design 30, option 1 (docs/design/references.md). Code: runtime/tabs.ts.
+		name: 'tabs',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** What the tabs are about, for screen readers only, e.g. "About the Fjord table". */
+				label: { type: 'text', maxLength: 60, minLength: 1 },
+				items: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 8,
+					items: {
+						type: 'object',
+						fields: {
+							/** The tab's name in the row. */
+							title: { type: 'text', maxLength: 30, minLength: 1 },
+							/** Its panel: sanitized markup, so bold, lists and links but never script. */
+							body: { type: 'richText', maxLength: 2_000 }
+						}
+					}
+				}
+			}
+		},
+		engagement: ['switched'],
+		fallback:
+			'Nothing: the slot stays empty. Put every panel in the static version, one after another under its title.',
+		motion:
+			'The line slides to the chosen tab and its panel fades in; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
+	},
+	{
+		// Design 31, option 1 (docs/design/references.md). Code: runtime/quiz.ts.
+		name: 'quiz',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the first question, naming the quiz for everyone, e.g. "Which table suits you?". */
+				title: { type: 'text', maxLength: 80, minLength: 1 },
+				questions: {
+					type: 'list',
+					minItems: 1,
+					maxItems: 6,
+					items: {
+						type: 'object',
+						fields: {
+							text: { type: 'text', maxLength: 120, minLength: 1 },
+							/** By position: the first answer points to the first result, and so on. */
+							answers: {
+								type: 'list',
+								minItems: 2,
+								maxItems: 4,
+								items: { type: 'text', maxLength: 60, minLength: 1 }
+							}
+						}
+					}
+				},
+				/** As many as each question has answers. Answers past the last result aren't shown. */
+				results: {
+					type: 'list',
+					minItems: 2,
+					maxItems: 4,
+					items: {
+						type: 'object',
+						fields: {
+							title: { type: 'text', maxLength: 60, minLength: 1 },
+							text: { type: 'text', maxLength: 300, minLength: 1 },
+							/** Opened in a new tab through the bridge, on the reader's click. */
+							link: { type: 'link' },
+							linkText: { type: 'text', maxLength: 40, minLength: 1 },
+							image: { type: 'image' },
+							/** What the image shows, for readers who can't see it. */
+							alt: { type: 'text', maxLength: 160, minLength: 1 }
+						},
+						optional: ['image', 'alt']
+					}
+				},
+				/** The quiz's own words, for a promotion not in English. */
+				labels: {
+					type: 'object',
+					fields: {
+						/** `{n}` is the question's number and `{total}` how many there are. */
+						progress: { type: 'text', maxLength: 40, minLength: 1 },
+						back: { type: 'text', maxLength: 24, minLength: 1 },
+						next: { type: 'text', maxLength: 24, minLength: 1 },
+						/** Next, on the last question. */
+						finish: { type: 'text', maxLength: 24, minLength: 1 },
+						/** Above the result. */
+						match: { type: 'text', maxLength: 24, minLength: 1 },
+						restart: { type: 'text', maxLength: 24, minLength: 1 }
+					}
+				}
+			},
+			optional: ['labels']
+		},
+		engagement: ['started', 'finished'],
+		fallback:
+			'Nothing: the slot stays empty. Put every result, with its link, in the static version.',
+		motion:
+			'Questions fade from one to the next and the bar fills; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
+	},
+	{
+		// Design 32, option 1 (docs/design/references.md). Code: runtime/before-after.ts.
+		name: 'before-after',
+		version: '1.0.0',
+		props: {
+			type: 'object',
+			fields: {
+				/** Above the pictures, naming the slider for everyone. */
+				title: { type: 'text', maxLength: 80, minLength: 1 },
+				/** On the left. */
+				before: {
+					type: 'object',
+					fields: {
+						image: { type: 'image' },
+						/** What the image shows, for readers who can't see it. */
+						alt: { type: 'text', maxLength: 160, minLength: 1 },
+						/** In the picture's corner: "Before" if left out. */
+						label: { type: 'text', maxLength: 24, minLength: 1 }
+					},
+					optional: ['label']
+				},
+				/** On the right. */
+				after: {
+					type: 'object',
+					fields: {
+						image: { type: 'image' },
+						/** What the image shows, for readers who can't see it. */
+						alt: { type: 'text', maxLength: 160, minLength: 1 },
+						/** In the picture's corner: "After" if left out. */
+						label: { type: 'text', maxLength: 24, minLength: 1 }
+					},
+					optional: ['label']
+				},
+				/** The shape of both images: landscape 4:3 (the default), square, or portrait 4:5. */
+				aspect: { type: 'enum', values: ['landscape', 'square', 'portrait'] },
+				/** How much of the before image shows at first, in percent: 50 if left out. */
+				start: { type: 'number', min: 10, max: 90, integer: true }
+			},
+			optional: ['aspect', 'start']
+		},
+		engagement: ['compared'],
+		fallback:
+			'Nothing: the slot stays empty. Put both images in the static version, one above the other, each with its label.',
+		motion: 'None of its own: the line only follows the reader, so reduced motion changes nothing.',
+		libraries: [],
+		review: {
+			by: 'PENDING: owner review',
+			on: '2026-12-24',
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+		}
 	}
 ];

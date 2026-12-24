@@ -2678,5 +2678,282 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '30-tabs',
+		title: 'Tabs component',
+		scope:
+			'The fourth interactive component: a few short panels of rich text sharing one space, one showing at a time, as readers see them on a wide and a narrow pane and with reduced motion, and how the designer sets them up and styles them with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Underlined row',
+				chosen: true,
+				summary:
+					'The tabs as plain words in one row over a hairline, a firm line under the chosen one that slides to the next. With more tabs than fit, the row scrolls sideways and fades at the edge. The quietest, and the one that holds the most tabs.',
+				mobbin: [
+					{
+						app: 'ZARA',
+						url: 'https://mobbin.com/screens/4e9f7965-a073-45f7-9bab-8915c6909410',
+						taken:
+							'Plain text tabs in one row above the details of a product, the chosen one in heavier type.'
+					},
+					{
+						app: 'Erewhon',
+						url: 'https://mobbin.com/screens/3a8cb035-47fa-462d-8487-fe38ce3dc002',
+						taken: 'A thin line under the chosen tab only, the other tab in grey.'
+					},
+					{
+						app: 'Ro',
+						url: 'https://mobbin.com/screens/9e78b9a2-dbee-4a5e-a961-b58e268776d6',
+						taken: 'A hairline under the whole row, with a thicker bar on it under the chosen tab.'
+					},
+					{
+						app: 'Tripadvisor',
+						url: 'https://mobbin.com/screens/2ccad18a-fda6-4012-b821-e44e697ca6e7',
+						taken:
+							'A row too long for the phone that scrolls sideways, cut off at the edge so the reader sees there is more.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Segmented control',
+				summary:
+					'Two to four short names sharing one rounded track, the chosen one a raised tile that slides across. Every choice is always in view and easy to tap, but names have to stay short.',
+				mobbin: [
+					{
+						app: 'Cash App',
+						url: 'https://mobbin.com/screens/71b5c8ff-9548-4d6f-ad60-1f046ff47414',
+						taken:
+							'A rounded grey track across the full width, the chosen half white, over a panel of text and a list.'
+					},
+					{
+						app: 'Jobber',
+						url: 'https://mobbin.com/screens/2764ce79-bb9b-4ead-bb52-cd56dc495945',
+						taken: 'Several short names sharing one track, the chosen one a raised white tile.'
+					},
+					{
+						app: 'Apple Fitness',
+						url: 'https://mobbin.com/screens/01e6de48-395e-4adf-b282-750de5fc5095',
+						taken: 'Three equal segments with the content starting straight under them.'
+					},
+					{
+						app: 'Atoms',
+						url: 'https://mobbin.com/screens/7037a1be-5169-4544-93f1-cd0af9daaaf3',
+						taken:
+							'A warm neutral track on an off-white page, with no colour needed to show the choice.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'List beside the panel',
+				summary:
+					'The names in a list down the side, the chosen one marked, with its panel alongside. Room for longer names and up to eight of them. On a narrow pane the list becomes a row of pills above the panel.',
+				mobbin: [
+					{
+						app: 'Intercom',
+						url: 'https://mobbin.com/sites/sections/fe15fe44-d336-4234-9780-e70800155eb1',
+						taken:
+							'Names in a list divided by hairlines, the chosen one dark with a mark at its start, its content alongside.'
+					},
+					{
+						app: 'Ada',
+						url: 'https://mobbin.com/sites/sections/9b10b8f3-262e-497f-9d9a-6dabc7e14593',
+						taken:
+							'A short vertical list where the chosen name is filled in and changes what is beside it.'
+					},
+					{
+						app: 'Sonos',
+						url: 'https://mobbin.com/screens/c67331c3-0a11-4971-b098-f1144046f003',
+						taken: 'On a phone, a row of pills that scrolls sideways, the chosen one solid black.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '31-quiz',
+		title: 'Quiz component',
+		scope:
+			'The fifth interactive component: a few multiple-choice questions that match the reader to one of a few results, as readers see it on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One question at a time',
+				chosen: true,
+				summary:
+					'One question with its answers as full-width rows, a bar in segments above it, and Back and Next under it. Nothing moves until the reader presses Next, so a wrong tap costs nothing. It needs no pictures and has the most room for long answers.',
+				mobbin: [
+					{
+						app: 'Calm Sleep',
+						url: 'https://mobbin.com/screens/54b48274-453e-4f41-af46-17445bf27172',
+						taken:
+							'Answers as full-width rows with a round mark at the end, the chosen one outlined and ticked, and Next under them.'
+					},
+					{
+						app: 'SKIMS',
+						url: 'https://mobbin.com/screens/504fbea0-a4bc-4dfa-a159-206ed4012e1a',
+						taken:
+							'A bar with one segment for each question, and Continue greyed out until one is chosen.'
+					},
+					{
+						app: 'Speechify',
+						url: 'https://mobbin.com/screens/7098210e-e083-4635-badd-e77692e3474c',
+						taken: '“Question 2 of 10” in small grey type over the question.'
+					},
+					{
+						app: 'Amazon Shopping',
+						url: 'https://mobbin.com/screens/8a76bb41-a051-4605-af80-1474aaba217c',
+						taken: 'The result in place of the questions, with a quiet link to take the quiz again.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Picture cards',
+				summary:
+					'One question at a time, each answer a card with a picture. One tap chooses and moves on, so three questions take three taps. The most inviting, but the designer has to supply a picture for every answer.',
+				mobbin: [
+					{
+						app: 'Amazon Shopping',
+						url: 'https://mobbin.com/screens/a332d434-2e2e-4ceb-b34f-cff2ca6c3e08',
+						taken:
+							'Four outlined cards, two by two, each a simple drawing over its name, with “1 / 8” and a thin line above the question.'
+					},
+					{
+						app: 'Tock',
+						url: 'https://mobbin.com/screens/3e78187d-72b8-4844-aec3-6df3287e079b',
+						taken: 'Plain line drawings in one style, so the answers read as a set.'
+					},
+					{
+						app: 'Shop',
+						url: 'https://mobbin.com/screens/743d9c5b-419a-44aa-9639-89978655e843',
+						taken: '“Tap one”: the tap itself is the answer, with no button to confirm it.'
+					},
+					{
+						app: 'Warby Parker',
+						url: 'https://mobbin.com/screens/76f48f23-f647-4d14-838e-6d60b7199428',
+						taken: 'The result as one large picture of the product with its name under it.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'All on one page',
+				summary:
+					'Every question in view at once, answers as short pills, and the result in a box under them that fills in after the last answer. Readers see how short it is, and can change one answer and watch the result change. Best for two or three quick questions.',
+				mobbin: [
+					{
+						app: 'Patreon',
+						url: 'https://mobbin.com/screens/a9f5c3a1-d4b0-4266-9546-d23cc1a5c9c3',
+						taken:
+							'Several headed groups of outlined pills on one page, the chosen ones solid black.'
+					},
+					{
+						app: 'Cosmos',
+						url: 'https://mobbin.com/screens/526d39a3-4416-4756-88df-5aedc49d8f99',
+						taken: 'A count of the answers so far at the bottom, “3 / 3”.'
+					},
+					{
+						app: 'Hims',
+						url: 'https://mobbin.com/screens/6ad7b868-2243-49ad-8510-8249fa532447',
+						taken:
+							'The reader’s answers still in view as pills right above the product they led to.'
+					}
+				]
+			}
+		]
+	},
+	{
+		slug: '32-before-and-after',
+		title: 'Before-and-after slider',
+		scope:
+			'The sixth interactive component: two pictures of the same thing, before and after, as readers see them on a wide and a narrow pane and with reduced motion, and how the designer sets it up and styles it with custom properties and ::part().',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 280,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Drag the divider',
+				chosen: true,
+				summary:
+					'The two pictures share one frame, split by a white line with a round handle. The reader drags the line, or taps anywhere on the picture to bring it there. It takes the least room and is the kind most readers know, but the line and handle always cover a little of the picture.',
+				mobbin: [
+					{
+						app: 'Photoroom',
+						url: 'https://mobbin.com/screens/c81968f1-67c1-4652-bd13-bf8595e8605c',
+						taken:
+							'Both versions of a photo in one frame, cut by a straight line that starts in the middle.'
+					},
+					{
+						app: 'Hers',
+						url: 'https://mobbin.com/screens/dc7b6682-eff4-4591-be82-a6d5d9fd6f62',
+						taken: 'A small white pill in the corner of each half, naming it.'
+					},
+					{
+						app: 'Butter',
+						url: 'https://mobbin.com/sites/sections/3e1db400-2e9f-477c-bdc7-f9209d245ca5',
+						taken:
+							'A thin white line down the full height of what it cuts, with its marker in white too.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'Slider under the picture',
+				summary:
+					'The same split picture with only a thin line on it, and the control below: a wide track between “Before” and “After”, with room for a sentence on each side. A finger never covers the picture or gets in the way of scrolling, and there is a place for words, but it is the tallest option.',
+				mobbin: [
+					{
+						app: 'Photoroom',
+						url: 'https://mobbin.com/screens/581c0f2a-743c-4464-bb1a-c5ac3c2c2625',
+						taken:
+							'A thick rounded track with a large white knob under the picture, between the words Before and After.'
+					},
+					{
+						app: 'Canva',
+						url: 'https://mobbin.com/screens/7c27899a-7b1e-4178-92c6-7c985ed42764',
+						taken: 'The picture left clear, with the slider in its own area below it.'
+					},
+					{
+						app: 'Yazio',
+						url: 'https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664',
+						taken: 'A caption under each half of the picture, in small grey type.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Two buttons',
+				summary:
+					'One whole picture at a time, and a switch between Before and After under it. A tap fades one into the other, so the change shows in place, over the whole picture. No dragging at all, and the easiest to use with one hand or a switch device, but readers can’t look at both at once.',
+				mobbin: [
+					{
+						app: 'Google Arts & Culture',
+						url: 'https://mobbin.com/screens/379dc3f4-fcff-4a8a-a4cb-3e5a3356dfce',
+						taken: 'Two joined buttons that change how one picture is shown, the chosen one filled.'
+					},
+					{
+						app: 'Depop',
+						url: 'https://mobbin.com/screens/6ddbe876-edc9-4d7b-ba12-90646da8aa7f',
+						taken: 'A grey switch as wide as the picture above it, the chosen part raised in white.'
+					},
+					{
+						app: 'Yazio',
+						url: 'https://mobbin.com/screens/7f05927d-90a9-4fc4-be2b-633648fb1664',
+						taken: 'Plain Before and After as the only words the pictures need.'
+					}
+				]
+			}
+		]
 	}
 ];
