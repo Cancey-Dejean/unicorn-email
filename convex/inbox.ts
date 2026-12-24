@@ -1,6 +1,7 @@
 import {
 	paginationOptsValidator,
 	paginationResultValidator,
+	type IndexRange,
 	type OrderedQuery
 } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
@@ -9,6 +10,7 @@ import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { bump } from './lib/promotionStats';
+import { change as countsChange, inboxChanged, visibleCounts } from './lib/inboxCounts';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import { ownLabel } from './labels';
@@ -148,60 +150,82 @@ async function ownDelivery(
 	return delivery;
 }
 
+/** Deliveries received at or after (`from: 'newer'`) or at or before (`'older'`) `at`. */
+type Around = { from: 'newer' | 'older'; at: number };
+
 /**
  * The caller's deliveries in a folder, newest first, optionally from one publisher only. Each
  * folder reads its own index. With a publisher, Inbox and Archive read the publisher index,
- * Unread filters within it, and Favorites filters the caller's favorites by publisher.
+ * Unread filters within it, and Favorites filters the caller's favorites by publisher. With
+ * `around`, only those received from a time on, oldest first for `'newer'`.
  */
 function inFolder(
 	ctx: QueryCtx,
 	subscriberId: Id<'users'>,
 	folder: Folder,
-	publisherId: Id<'publishers'> | undefined
+	publisherId: Id<'publishers'> | undefined,
+	around?: Around
 ): OrderedQuery<DataModel['inboxDeliveries']> {
 	const deliveries = ctx.db.query('inboxDeliveries');
 	const archived = folder === 'archive';
+	const order = around?.from === 'newer' ? 'asc' : 'desc';
+	// Every folder index ends with `receivedAt`, after the equalities.
+	const bounded = (
+		range: IndexRange & {
+			gte(field: 'receivedAt', value: number): IndexRange;
+			lte(field: 'receivedAt', value: number): IndexRange;
+		}
+	): IndexRange =>
+		around === undefined
+			? range
+			: around.from === 'newer'
+				? range.gte('receivedAt', around.at)
+				: range.lte('receivedAt', around.at);
 
 	if (folder === 'favorites') {
 		// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
 		// favorites to keep them newest first.
 		const favorites = deliveries
 			.withIndex('by_subscriber_favorite', (q) =>
-				q.eq('subscriberId', subscriberId).eq('hidden', false).eq('favorite', true)
+				bounded(q.eq('subscriberId', subscriberId).eq('hidden', false).eq('favorite', true))
 			)
-			.order('desc');
+			.order(order);
 		if (publisherId === undefined) return favorites;
 		return favorites.filter((q) => q.eq(q.field('publisherId'), publisherId));
 	}
 	if (publisherId !== undefined) {
 		const fromPublisher = deliveries
 			.withIndex('by_subscriber_publisher', (q) =>
-				q
-					.eq('subscriberId', subscriberId)
-					.eq('publisherId', publisherId)
-					.eq('hidden', false)
-					.eq('archived', archived)
+				bounded(
+					q
+						.eq('subscriberId', subscriberId)
+						.eq('publisherId', publisherId)
+						.eq('hidden', false)
+						.eq('archived', archived)
+				)
 			)
-			.order('desc');
+			.order(order);
 		if (folder !== 'unread') return fromPublisher;
 		return fromPublisher.filter((q) => q.eq(q.field('read'), false));
 	}
 	if (folder === 'unread') {
 		return deliveries
 			.withIndex('by_subscriber_unread', (q) =>
-				q
-					.eq('subscriberId', subscriberId)
-					.eq('hidden', false)
-					.eq('archived', false)
-					.eq('read', false)
+				bounded(
+					q
+						.eq('subscriberId', subscriberId)
+						.eq('hidden', false)
+						.eq('archived', false)
+						.eq('read', false)
+				)
 			)
-			.order('desc');
+			.order(order);
 	}
 	return deliveries
 		.withIndex('by_subscriber_archived', (q) =>
-			q.eq('subscriberId', subscriberId).eq('hidden', false).eq('archived', archived)
+			bounded(q.eq('subscriberId', subscriberId).eq('hidden', false).eq('archived', archived))
 		)
-		.order('desc');
+		.order(order);
 }
 
 /** One page of a folder, newest first, optionally from one publisher only. */
@@ -239,8 +263,8 @@ export const list = query({
 });
 
 /**
- * How many of the caller's deliveries each folder holds, for the folder tabs. Reads every
- * delivery the caller can see once; fine at inbox sizes, revisit with the scale work (Phase 12).
+ * How many of the caller's deliveries each folder holds, for the folder tabs. Read from the counts
+ * kept as deliveries change (issue 80), less taken-down promotions: see `lib/inboxCounts.ts`.
  */
 export const counts = query({
 	args: {},
@@ -255,37 +279,33 @@ export const counts = query({
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
 		if (user === null) return { inbox: 0, unread: 0, favorites: 0, archive: 0 };
-		const visible = await withoutTakenDown(
-			ctx,
-			await ctx.db
-				.query('inboxDeliveries')
-				.withIndex('by_subscriber_archived', (q) =>
-					q.eq('subscriberId', user._id).eq('hidden', false)
-				)
-				.collect()
-		);
-		const count = (keep: (d: Doc<'inboxDeliveries'>) => boolean) => visible.filter(keep).length;
-		return {
-			inbox: count((d) => !d.archived),
-			unread: count((d) => !d.archived && !d.read),
-			favorites: count((d) => d.favorite),
-			archive: count((d) => d.archived)
-		};
+		return await visibleCounts(ctx, user._id);
 	}
 });
+
+/** How many deliveries the reader counts past to place one, before it stops saying "3 of 8". */
+export const maxPlace = 1000;
+
+const newestFirst = (a: Doc<'inboxDeliveries'>, b: Doc<'inboxDeliveries'>) =>
+	b.receivedAt - a.receivedAt || b._creationTime - a._creationTime;
 
 /**
  * Where a delivery sits in a folder, for the reader's "3 of 8" and previous / next. A delivery
  * that has just left the folder (Unread, once opening marks it read) keeps the place it had, so
  * paging carries on from it. Null when the delivery isn't the caller's to read.
+ *
+ * Previous and next are read from the folder's index on either side of the delivery (issue 80),
+ * so they work in an inbox of any size. Its place is counted up to `maxPlace` deliveries in; past
+ * that, `position` is null. `total` is the folder's stored count, or for a filtered view counted
+ * the same way, null past `maxPlace`.
  */
 export const neighbors = query({
 	args: { deliveryId: v.string(), folder, ...filters },
 	returns: v.union(
 		v.null(),
 		v.object({
-			position: v.number(),
-			total: v.number(),
+			position: v.union(v.number(), v.null()),
+			total: v.union(v.number(), v.null()),
 			previousId: v.union(v.id('inboxDeliveries'), v.null()),
 			nextId: v.union(v.id('inboxDeliveries'), v.null())
 		})
@@ -299,30 +319,92 @@ export const neighbors = query({
 		const current = await ownDelivery(ctx, user._id, deliveryId);
 		if (current === null) return null;
 		if ((await withoutTakenDown(ctx, [current])).length === 0) return null;
-		let items = await withoutTakenDown(
-			ctx,
-			await inFolder(ctx, user._id, folder, publisherId).collect()
-		);
-		if (view.unread) items = items.filter((d) => !d.read);
 		if (view.labelId !== undefined) {
 			if ((await ownLabel(ctx, user._id, view.labelId)) === null) return null;
-			items = await withLabel(ctx, items, view.labelId);
+			return await placeInLabel(ctx, user._id, current, { ...view, labelId: view.labelId });
 		}
-		let index = items.findIndex((d) => d._id === current._id);
-		const missing = index === -1;
-		if (missing) {
-			// Newest first, so its place is before the first older delivery.
-			index = items.findIndex((d) => d.receivedAt < current.receivedAt);
-			if (index === -1) index = items.length;
-		}
-		return {
-			position: index + 1,
-			total: items.length + (missing ? 1 : 0),
-			previousId: items[index - 1]?._id ?? null,
-			nextId: items[missing ? index : index + 1]?._id ?? null
+
+		const removed = new Map<Id<'promotions'>, boolean>();
+		const shown = async (d: Doc<'inboxDeliveries'>) => {
+			if (view.unread && d.read) return false;
+			let taken = removed.get(d.promotionId);
+			if (taken === undefined) {
+				taken = (await ctx.db.get(d.promotionId))?.status === 'removed';
+				removed.set(d.promotionId, taken);
+			}
+			return !taken;
 		};
+		const newer = (d: Doc<'inboxDeliveries'>) => newestFirst(d, current) < 0;
+		const older = (d: Doc<'inboxDeliveries'>) => newestFirst(d, current) > 0;
+		const at = current.receivedAt;
+
+		// Newer ones, nearest first: the one above it, and how many are above it.
+		let previousId: Id<'inboxDeliveries'> | null = null;
+		let above = 0;
+		for await (const d of inFolder(ctx, user._id, folder, publisherId, { from: 'newer', at })) {
+			if (!newer(d) || !(await shown(d))) continue;
+			previousId ??= d._id;
+			if (++above > maxPlace) break;
+		}
+		// Older ones, nearest first: the one below it, and for a filtered view how many.
+		const filtered = publisherId !== undefined || view.unread === true;
+		let nextId: Id<'inboxDeliveries'> | null = null;
+		let below = 0;
+		for await (const d of inFolder(ctx, user._id, folder, publisherId, { from: 'older', at })) {
+			if (!older(d) || !(await shown(d))) continue;
+			nextId ??= d._id;
+			if (!filtered || ++below > maxPlace) break;
+		}
+
+		let total: number | null;
+		if (filtered) {
+			total = above > maxPlace || below > maxPlace ? null : above + below + 1;
+		} else {
+			// The stored count, plus this one if it has just left the folder.
+			total = (await visibleCounts(ctx, user._id))[folder] + (passes(current, view) ? 0 : 1);
+		}
+		return { position: above > maxPlace ? null : above + 1, total, previousId, nextId };
 	}
 });
+
+/**
+ * `neighbors` within a label: the label's deliveries are few enough to place in memory, as they
+ * are labelled one action at a time.
+ */
+async function placeInLabel(
+	ctx: QueryCtx,
+	subscriberId: Id<'users'>,
+	current: Doc<'inboxDeliveries'>,
+	view: Filters & { labelId: Id<'labels'> }
+) {
+	const labelled = await ctx.db
+		.query('deliveryLabels')
+		.withIndex('by_label', (q) => q.eq('labelId', view.labelId))
+		.collect();
+	const deliveries = await Promise.all(labelled.map((r) => ctx.db.get(r.deliveryId)));
+	const items = (
+		await withoutTakenDown(
+			ctx,
+			deliveries.filter(
+				(d): d is Doc<'inboxDeliveries'> =>
+					d !== null && d.subscriberId === subscriberId && passes(d, view)
+			)
+		)
+	).sort(newestFirst);
+	let index = items.findIndex((d) => d._id === current._id);
+	const missing = index === -1;
+	if (missing) {
+		// Newest first, so its place is before the first older delivery.
+		index = items.findIndex((d) => newestFirst(d, current) > 0);
+		if (index === -1) index = items.length;
+	}
+	return {
+		position: index + 1,
+		total: items.length + (missing ? 1 : 0),
+		previousId: items[index - 1]?._id ?? null,
+		nextId: items[missing ? index : index + 1]?._id ?? null
+	};
+}
 
 /** One page of the caller's deliveries in `folder` matching `text` in title or publisher. */
 export const search = query({
@@ -603,6 +685,7 @@ export const update = mutation({
 		);
 		for (const delivery of deliveries as Doc<'inboxDeliveries'>[]) {
 			await ctx.db.patch(delivery._id, patch);
+			await inboxChanged(ctx, user._id, countsChange(delivery, { ...delivery, ...patch }));
 			// The publisher's favorites total (issue 67) follows each change, up or down.
 			if (change.favorite !== undefined && change.favorite !== delivery.favorite) {
 				await bump(ctx, delivery, 'favorited', change.favorite ? 1 : -1);

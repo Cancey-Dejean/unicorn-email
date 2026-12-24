@@ -210,6 +210,8 @@ describe('deleteMine', () => {
 			on: true
 		});
 		await as('jordan').mutation(api.views.create, { name: 'Kept', folder: 'inbox', q: 'oak' });
+		// Stores the inbox's folder counts (issue 80).
+		await as('jordan').mutation(api.inbox.update, { deliveryIds: [deliveryId], read: true });
 		await as('jordan').mutation(api.account.deleteMine, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 
@@ -221,6 +223,7 @@ describe('deleteMine', () => {
 			limits: await ctx.db.query('rateLimits').collect(),
 			notifications: await ctx.db.query('notificationSettings').collect(),
 			browsers: await ctx.db.query('pushSubscriptions').collect(),
+			inboxCounts: await ctx.db.query('inboxCounts').collect(),
 			organized: [
 				...(await ctx.db.query('labels').collect()),
 				...(await ctx.db.query('deliveryLabels').collect()),
@@ -230,6 +233,7 @@ describe('deleteMine', () => {
 		expect(data.notifications).toEqual([]);
 		expect(data.organized).toEqual([]);
 		expect(data.browsers).toEqual([]);
+		expect(data.inboxCounts).toEqual([]);
 		expect(data.user).toMatchObject({
 			tokenIdentifier: `deleted|${jordan}`,
 			clerkId: `deleted|${jordan}`,
