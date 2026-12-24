@@ -2,6 +2,7 @@ import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
 import { describe, expect, test } from 'vite-plus/test';
 import { api } from './_generated/api';
+import { maxUserResults, userSearchText } from './lib/userSearch';
 import { publishRevision, storeArtifact } from './promotions';
 import schema from './schema';
 import { modules } from './test.setup';
@@ -19,6 +20,7 @@ async function seed() {
 				clerkId,
 				name,
 				email,
+				searchText: userSearchText(name, email),
 				deletedAt
 			});
 		const admin = await user('admin', 'Morgan Reyes', 'morgan@unicornemail.com');
@@ -111,6 +113,46 @@ describe('admin.users', () => {
 		).toEqual(['Hannah Okafor']);
 		expect((await asAdmin.query(api.admin.users, { search: 'brooks' })).users).toHaveLength(1);
 		expect((await asAdmin.query(api.admin.users, { search: 'nobody' })).users).toEqual([]);
+	});
+
+	test('every search word has to start a word of the name or email', async () => {
+		const { asAdmin } = await seed();
+		const names = async (search: string) =>
+			(await asAdmin.query(api.admin.users, { search })).users.map((u) => u.name);
+		expect(await names('han oka')).toEqual(['Hannah Okafor']);
+		expect(await names('hannah brooks')).toEqual([]);
+		expect(await names('example.com')).toEqual(['Ava Brooks']);
+		expect(await names('morgan@unicornemail')).toEqual(['Morgan Reyes']);
+		// Not from the middle of a word.
+		expect(await names('annah')).toEqual([]);
+		// Only punctuation is no search at all.
+		expect(await names(' @. ')).toHaveLength(3);
+	});
+
+	test('reads at most a page of users, however many there are (issue 80)', async () => {
+		const { t, asAdmin } = await seed();
+		await t.run(async (ctx) => {
+			for (let n = 0; n < 600; n++) {
+				const name = `Reader ${String(n).padStart(3, '0')}`;
+				const email = `reader${n}@example.org`;
+				await ctx.db.insert('users', {
+					tokenIdentifier: `clerk|reader${n}`,
+					clerkId: `reader${n}`,
+					name,
+					email,
+					searchText: userSearchText(name, email)
+				});
+			}
+		});
+		const all = await asAdmin.query(api.admin.users, {});
+		expect(all.users).toHaveLength(maxUserResults);
+		expect(all.more).toBe(true);
+		const readers = await asAdmin.query(api.admin.users, { search: 'reader' });
+		expect(readers.users).toHaveLength(maxUserResults);
+		expect(readers.more).toBe(true);
+		expect(readers.users[0].name).toBe('Reader 000');
+		const one = await asAdmin.query(api.admin.users, { search: 'reader 042' });
+		expect(one).toEqual({ users: [expect.objectContaining({ name: 'Reader 042' })], more: false });
 	});
 });
 

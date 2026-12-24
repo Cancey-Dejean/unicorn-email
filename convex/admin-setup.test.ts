@@ -40,4 +40,18 @@ describe('makeFirstSuperAdmin', () => {
 			t.mutation(internal.admin.makeFirstSuperAdmin, { email: 'new@example.com' })
 		).rejects.toEqual(refusal('NOT_FOUND'));
 	});
+
+	test('refuses an email two people share', async () => {
+		const { t } = await seed();
+		await t.run((ctx) =>
+			ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|sam2',
+				clerkId: 'sam2',
+				email: 'sam@example.com'
+			})
+		);
+		await expect(
+			t.mutation(internal.admin.makeFirstSuperAdmin, { email: 'sam@example.com' })
+		).rejects.toEqual(refusal('NOT_FOUND'));
+	});
 });

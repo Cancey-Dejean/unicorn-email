@@ -20,6 +20,7 @@ import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './l
 import { sessionTokenClaims } from './lib/clerkSessions';
 import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
 import { redactNote } from './lib/redact';
+import { displayName, searchUsers, soleUserWithEmail } from './lib/userSearch';
 import { auditAction, membershipRole, promotionStatus, publisherStatus } from './schema';
 
 // Light admin (issue 53): a SuperAdmin approves, suspends and reinstates publishers. Every
@@ -310,9 +311,6 @@ export const reverseAppeal = mutation({
 // User lookup (issue 65, design 17 option 2): find a user and read what they belong to and do.
 // Read only. Which brands someone follows and what they reported stay private: only counts.
 
-/** The most users a search returns; narrow it down to find others. */
-export const maxUserResults = 100;
-
 const userRow = v.object({
 	_id: v.id('users'),
 	name: v.string(),
@@ -331,34 +329,25 @@ async function superAdminIds(ctx: Ctx) {
 
 const toUserRow = (user: Doc<'users'>, admins: Set<Id<'users'>>): Infer<typeof userRow> => ({
 	_id: user._id,
-	name: user.name ?? user.email ?? 'No name',
+	name: displayName(user),
 	email: user.email,
 	joinedAt: user._creationTime,
 	superAdmin: admins.has(user._id)
 });
 
 /**
- * Users whose name or email contains `search`, by name; everyone when it's empty. Deleted
- * accounts are left out. At most `maxUserResults`, with `more` when there were others.
+ * Users whose name or email has a word starting with each word of `search`, by name; everyone
+ * when it's empty. Deleted accounts are left out. At most `maxUserResults`, with `more` when there
+ * may be others. Uses indexes, so it works however many users there are (issue 80).
  */
 export const users = query({
 	args: { search: v.optional(v.string()) },
 	returns: v.object({ users: v.array(userRow), more: v.boolean() }),
 	handler: async (ctx, { search }) => {
 		await requireSuperAdmin(ctx);
-		const words = (search ?? '').trim().toLowerCase();
 		const admins = await superAdminIds(ctx);
-		const found = (await ctx.db.query('users').collect())
-			.filter((u) => u.deletedAt === undefined)
-			.filter(
-				(u) =>
-					!words ||
-					(u.name ?? '').toLowerCase().includes(words) ||
-					(u.email ?? '').toLowerCase().includes(words)
-			)
-			.map((u) => toUserRow(u, admins))
-			.sort((a, b) => a.name.localeCompare(b.name));
-		return { users: found.slice(0, maxUserResults), more: found.length > maxUserResults };
+		const { users, more } = await searchUsers(ctx, search);
+		return { users: users.map((u) => toUserRow(u, admins)), more };
 	}
 });
 
@@ -653,10 +642,9 @@ export const makeFirstSuperAdmin = internalMutation({
 		if ((await ctx.db.query('platformRoles').first()) !== null) {
 			throw new ConvexError({ code: 'ALREADY_SET_UP' });
 		}
-		const users = await ctx.db.query('users').collect();
-		const matches = users.filter((user) => user.email === email);
-		if (matches.length !== 1) throw new ConvexError({ code: 'NOT_FOUND' });
-		await ctx.db.insert('platformRoles', { userId: matches[0]._id, role: 'superadmin' });
+		const user = await soleUserWithEmail(ctx, email);
+		if (user === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		await ctx.db.insert('platformRoles', { userId: user._id, role: 'superadmin' });
 		return null;
 	}
 });
