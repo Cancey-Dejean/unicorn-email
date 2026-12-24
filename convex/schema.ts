@@ -142,6 +142,9 @@ export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('
 export const notifyMode = v.union(v.literal('digest'), v.literal('browser'), v.literal('both'));
 export const digestFrequency = v.union(v.literal('daily'), v.literal('weekly'));
 
+/** How often a series comes round (issue 79), as in `convex/lib/series.ts`. */
+export const seriesRhythm = v.union(v.literal('week'), v.literal('fortnight'), v.literal('month'));
+
 /** A subscriber's label colours (issue 72), named so the app picks the shades. */
 export const labelColor = v.union(
 	v.literal('sky'),
@@ -518,12 +521,49 @@ export default defineSchema({
 		 */
 		reviewedAt: v.optional(v.number()),
 		/** The `reviewedAt` before the last Keep, so Undo can put it back. */
-		previousReviewedAt: v.optional(v.number())
+		previousReviewedAt: v.optional(v.number()),
+		/** The series that made it (issue 79), and which of its issues it is, from 1. */
+		seriesId: v.optional(v.id('series')),
+		issue: v.optional(v.number())
 	})
 		.index('by_publisher', ['publisherId'])
+		.index('by_series', ['seriesId'])
 		.index('by_publisher_visibility', ['publisherId', 'visibility'])
 		// Taken-down promotions, which the inbox's folder counts leave out (issue 80).
 		.index('by_status', ['status']),
+
+	/**
+	 * A promotion that comes round on a rhythm (issue 79, design 35): `convex/series.ts` makes a
+	 * draft before each date, and it goes out only once someone approves it. Whether the next issue
+	 * is approved is its campaign's to say, not this row's. Deleted when the series is removed.
+	 */
+	series: defineTable({
+		publisherId: v.id('publishers'),
+		/** Only the team sees it. */
+		name: v.string(),
+		rhythm: seriesRhythm,
+		/** The first date, `yyyy-mm-dd`, which all the others are counted from. */
+		first: v.string(),
+		/** `hh:mm`, in `timeZone`. */
+		time: v.string(),
+		timeZone: v.string(),
+		/** Days before each date that its draft is made. */
+		lead: v.number(),
+		/** The gallery template the first issue starts from. Absent for blank. */
+		startFrom: v.optional(v.id('templates')),
+		/** Which date is next, counted from the first as 0. */
+		turn: v.number(),
+		/** The next date's issue, once its draft is made. */
+		nextId: v.optional(v.id('promotions')),
+		/** Issues made so far. */
+		issues: v.number(),
+		/** The date before, when it went by with an issue nobody approved. */
+		missedDay: v.optional(v.string()),
+		paused: v.optional(v.literal(true)),
+		/** The scheduled `series.wake`, so pausing can call it off. */
+		wakeJob: v.optional(v.id('_scheduled_functions')),
+		createdBy: v.id('users')
+	}).index('by_publisher', ['publisherId']),
 
 	/**
 	 * A subscriber's report of a promotion they received (issue 54), at most one per subscriber

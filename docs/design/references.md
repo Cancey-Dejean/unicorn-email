@@ -1001,3 +1001,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - Added in the build: ending early asks once more, since delivered copies can't be taken back; a
     paused test waits, and chooses on Resume if its time ran out; a send held for review shows
     admins both subjects; the lists and the editor say Testing while it runs.
+
+### 35 — Recurring campaigns
+
+- **Date:** 2026-12-24
+- **Issue:** #79, the third of its three parts. Each option shows Alder & Oak sending on a rhythm: setting it up, what goes out next, and what happens when there is nothing new to send. Controls at the bottom right switch between the screens. In every option the audience is counted again each time, so anyone who unfollowed is left out; pausing stops everything still to come; the limit on how many a brand sends in a day still holds; and a brand not yet verified has each send reviewed. All numbers are made up, and today is always October 12, 2026.
+- **Options:**
+  1. [`designs/35-recurring-campaigns/option-1.tsx`](../../designs/35-recurring-campaigns/option-1.tsx) — One promotion on repeat: repeating is a choice in the Publish panel, and the promotion goes out again on every date as last saved. The least to learn and to run, and right for something kept up to date. A date with nothing changed since the last one is skipped, so nobody gets the same thing twice, but the brand has to remember to edit.
+     - Mobbin: [Midday](https://mobbin.com/screens/1e57a708-b16d-47f0-9810-b07dc9e34905) — the coming dates listed right under the settings, and how it ends
+     - Mobbin: [HoneyBook](https://mobbin.com/screens/02b94ed9-700f-46e9-99cb-1ef82a1f32cd) — one time or recurring as one choice in the side panel, its settings opening below
+     - Mobbin: [PayPal](https://mobbin.com/screens/c21ea516-8c07-4850-b23b-11d911076096) — only a start, how often, and never or after a number of times
+  2. [`designs/35-recurring-campaigns/option-2.tsx`](../../designs/35-recurring-campaigns/option-2.tsx) — A series you approve: a named series makes a new draft from the last issue some days before each date, and it goes out only once the brand approves it. Every issue is new and somebody has read it, but someone has to come back each time; without a yes nothing is sent and the draft waits for the next date.
+     - Mobbin: [Xero](https://mobbin.com/screens/a9fd4294-4ac4-4d6f-94b6-cd3fd90634e1) — each round is saved as a draft first, and approving is what lets it go
+     - Mobbin: [Revolut Business](https://mobbin.com/screens/aa49498c-0d6f-4be5-96f3-60bba18a04df) — a list of series, each with how often and the next date, and one open beside it
+     - Mobbin: [Contra](https://mobbin.com/screens/765d853d-ab8a-4015-ae35-c90bb9fb8906) — the schedule repeated back in plain words before it starts
+  3. [`designs/35-recurring-campaigns/option-3.tsx`](../../designs/35-recurring-campaigns/option-3.tsx) — Regular times and a line-up: the brand picks its regular times and lines up finished promotions; each time takes the next one, on a calendar that shows the gaps. A month can be prepared in one afternoon and an empty time sends nothing, but it is the most to learn and to build, and a promotion tied to a date can slip when the order changes.
+     - Mobbin: [Buffer](https://mobbin.com/screens/c1d2277e-00b7-4acc-aac0-19a548da5754) — days switched on and off with a time each, and the queue filling the next ones
+     - Mobbin: [Typefully](https://mobbin.com/screens/727da80d-c6e8-4a90-be51-659268a29937) — empty times drawn on the calendar as faint outlines among the filled ones
+     - Mobbin: [Hootsuite](https://mobbin.com/screens/8f8a2fdb-0356-4437-9847-50d5e121f771) — a week read across, each send a small card under its day
+- **Pick:** Option 2. Built as: [`designs/35-recurring-campaigns/option-2.tsx`](../../designs/35-recurring-campaigns/option-2.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Series:** a new Series page in the studio. Each has a name only the team sees, a rhythm (every week, 2 weeks or month), a first date and time, and a draft made 1, 3 or 5 days before. Up to ten per brand. A monthly one on the 31st uses the last day of a shorter month, and times hold when the clocks change.
+  - **Approving:** an issue is an ordinary promotion, approved from the editor's Publish panel for its own date and no other, so it has the same checks, topics, subject test, review and report. It counts toward the limit on sends in a day.
+  - **Without a yes:** nothing is sent, and the same draft waits for the next date. Added in the build: the page says which date went by.
+  - **Changing an approved issue:** any change to its content takes the approval back at once. Saving it unchanged doesn't.
+  - **Pausing:** stops drafts, and takes back whatever was approved or in review. Resuming goes on from the first date still ahead, with the draft there was, to be approved again.
+  - **The subject:** added in the build, it starts empty, because the draft is named after the series and followers shouldn't see that name.
+  - **The first issue:** added in the build, it starts blank or from one of the brand's templates. Later ones are copied from the issue before.
+  - **Being told:** one email when a draft is ready, to whoever made the series, or the owner once they have left the team.
+  - **Removing:** added in the build, it asks first. Issues already sent, and the unsent draft, stay in Promotions. The rhythm can't be edited: remove the series and make another.

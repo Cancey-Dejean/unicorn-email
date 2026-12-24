@@ -114,6 +114,9 @@ import AskThenSaveGroups from './33-segments/option-3';
 import WinnerToTheRest from './34-ab-subjects/option-1';
 import HalfAndHalf from './34-ab-subjects/option-2';
 import TestThenChoose from './34-ab-subjects/option-3';
+import OnePromotionOnRepeat from './35-recurring-campaigns/option-1';
+import SeriesYouApprove from './35-recurring-campaigns/option-2';
+import RegularTimes from './35-recurring-campaigns/option-3';
 import type { builtDesigns } from './built';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
@@ -227,5 +230,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'33-segments/option-3': AskThenSaveGroups,
 	'34-ab-subjects/option-1': WinnerToTheRest,
 	'34-ab-subjects/option-2': HalfAndHalf,
-	'34-ab-subjects/option-3': TestThenChoose
+	'34-ab-subjects/option-3': TestThenChoose,
+	'35-recurring-campaigns/option-1': OnePromotionOnRepeat,
+	'35-recurring-campaigns/option-2': SeriesYouApprove,
+	'35-recurring-campaigns/option-3': RegularTimes
 };

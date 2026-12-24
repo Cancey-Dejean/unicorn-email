@@ -20,6 +20,8 @@ import { audienceOf, topicsOf } from './lib/topicCounts';
 import { openTest, settleTest } from './lib/subjectTests';
 import { eachOf, minimumEach, sameSubject, testHours, testShares } from './lib/subjects';
 import { publisherCount } from './lib/topics';
+import { issueTitle } from './lib/series';
+import { callOff, nextTurn, seriesOfNext } from './lib/seriesIssues';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
@@ -362,6 +364,26 @@ async function checkTestRate(ctx: MutationCtx, userId: Id<'users'>, now: number)
 }
 
 /**
+ * Holds a series' next issue to its date (issue 79): approving it is publishing it for exactly
+ * then. Refuses with `SERIES_DATE` for any other time, or with too little left before it, and
+ * `SERIES_PAUSED` while the series is. Any other promotion goes when its publisher likes.
+ */
+async function checkSeries(
+	ctx: MutationCtx,
+	promotion: Doc<'promotions'>,
+	scheduledFor: number | undefined,
+	now: number
+) {
+	const series = await seriesOfNext(ctx, promotion);
+	if (series === null) return;
+	if (series.paused) throw new ConvexError({ code: 'SERIES_PAUSED' });
+	const { at } = nextTurn(series);
+	if (scheduledFor !== at || at < now + minScheduleAhead) {
+		throw new ConvexError({ code: 'SERIES_DATE' });
+	}
+}
+
+/**
  * Freezes the draft as the promotion's next revision and starts the fan-out, in one
  * transaction. `css` is the draft's CSS as compiled for publishing; the HTML is read here.
  */
@@ -399,6 +421,7 @@ export const start = internalMutation({
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
 		const now = Date.now();
 		const scheduledFor = args.scheduledFor;
+		await checkSeries(ctx, promotion, scheduledFor, now);
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
 		const { audience, topics } = await checkTopics(ctx, publisherId, args.topics);
 		const test = args.test && checkTest(args.test, { title, preheader }, audience);
@@ -669,18 +692,15 @@ export const cancel = mutation({
 		const campaign = await getCampaign(ctx, campaignId);
 		await requirePublisherMember(ctx, campaign.publisherId);
 		expectStatus(campaign, 'review', 'scheduled', 'paused');
-		if (campaign.status === 'scheduled' && campaign.scheduledStart) {
-			await ctx.scheduler.cancel(campaign.scheduledStart);
-		}
-		const now = Date.now();
-		await ctx.db.patch(campaignId, { status: 'canceled', finishedAt: now });
-		const job = await jobOf(ctx, campaignId);
-		await ctx.db.patch(job._id, { status: 'canceled', updatedAt: now });
+		await callOff(ctx, campaign);
 		return null;
 	}
 });
 
-/** Reschedule: a new time for a scheduled campaign, or now when `scheduledFor` is omitted. */
+/**
+ * Reschedule: a new time for a scheduled campaign, or now when `scheduledFor` is omitted. Refused
+ * with `SERIES_DATE` for a series' next issue, which goes out on its date (issue 79).
+ */
 export const reschedule = mutation({
 	args: { campaignId: v.id('campaigns'), scheduledFor: v.optional(v.number()) },
 	returns: v.null(),
@@ -688,6 +708,10 @@ export const reschedule = mutation({
 		const campaign = await getCampaign(ctx, campaignId);
 		await requirePublisherMember(ctx, campaign.publisherId);
 		expectStatus(campaign, 'scheduled');
+		const promotion = await ctx.db.get(campaign.promotionId);
+		if (promotion && (await seriesOfNext(ctx, promotion))) {
+			throw new ConvexError({ code: 'SERIES_DATE' });
+		}
 		const now = Date.now();
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
 		if (campaign.scheduledStart) await ctx.scheduler.cancel(campaign.scheduledStart);
@@ -763,7 +787,19 @@ export const forDraft = query({
 			visibility: promotionVisibility,
 			/** For the link to its report. */
 			promotionId: v.id('promotions'),
-			latest: v.union(campaignRow, v.null())
+			latest: v.union(campaignRow, v.null()),
+			/** The series it is the next issue of (issue 79), and the date it can be approved for. */
+			series: v.optional(
+				v.object({
+					_id: v.id('series'),
+					name: v.string(),
+					at: v.number(),
+					timeZone: v.string(),
+					paused: v.boolean(),
+					/** It is the series' first, so it wasn't copied from one before. */
+					first: v.boolean()
+				})
+			)
 		})
 	),
 	handler: async (ctx, { templateId }) => {
@@ -779,14 +815,27 @@ export const forDraft = query({
 		const revisionId = latest?.revisionId ?? promotion.currentRevisionId;
 		const revision = revisionId ? await ctx.db.get(revisionId) : null;
 		const publisher = (await ctx.db.get(template.publisherId))!;
+		const series = await seriesOfNext(ctx, promotion);
+		// Named by its series, which only the team sees, it has no subject to suggest yet.
+		const named = !series || promotion.title !== issueTitle(series.name, promotion.issue ?? 0);
 		return {
 			publisher: publisher.name,
 			followers: await followerCount(ctx, template.publisherId),
-			subject: revision?.title ?? promotion.title,
+			subject: revision?.title ?? (named ? promotion.title : ''),
 			preheader: revision?.preheader ?? '',
 			visibility: promotion.visibility ?? 'subscribers',
 			promotionId: promotion._id,
-			latest: latest ? await rowOf(ctx, latest, template) : null
+			latest: latest ? await rowOf(ctx, latest, template) : null,
+			series: series
+				? {
+						_id: series._id,
+						name: series.name,
+						at: nextTurn(series).at,
+						timeZone: series.timeZone,
+						paused: series.paused ?? false,
+						first: promotion.issue === 1
+					}
+				: undefined
 		};
 	}
 });

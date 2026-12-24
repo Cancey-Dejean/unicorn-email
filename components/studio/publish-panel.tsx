@@ -8,7 +8,8 @@
 // interactive draft (issue 77, design 29) gets three rows above the checks: Components, Static
 // version, and HTML and CSS, from the same pure checks the server runs. A publisher that lists
 // topics is first asked who it is for (issue 79, design 33): everyone, or by topic. A second
-// subject turns the send into a test of the two (issue 79, design 34).
+// subject turns the send into a test of the two (issue 79, design 34). For a series' next issue
+// (issue 79, design 35) the same steps approve it for its own date, and Take back undoes that.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
@@ -93,6 +94,9 @@ const refusals: Record<string, string> = {
 	GROUP_TOO_SMALL:
 		'It would now reach fewer than 10 people. Go back and add a topic, or choose Everyone.',
 	TEST_TOO_SMALL: `Fewer than ${minimumEach} people would get each subject now. Go back and test on more followers, or send one subject.`,
+	SERIES_DATE:
+		'Its date has changed, or is less than a minute away. Close the panel and open it again.',
+	SERIES_PAUSED: 'This series was paused, so nothing in it can be approved until it’s resumed.',
 	WRONG_STATUS: 'Its status changed meanwhile. Close the panel and open it again.',
 	NOT_AVAILABLE:
 		'Interactive promotions are switched off, so this draft can’t be published or sent as a test.'
@@ -268,14 +272,18 @@ export function PublishPanel({
 	const visibilityChoice = visibility ?? info?.visibility ?? 'subscribers';
 
 	const latest = info?.latest ?? null;
-	// A published campaign's status gives way to Publish changes; a stopped one to the start.
+	/** The series this is the next issue of: its date is fixed, and publishing is approving. */
+	const issue = info?.series;
+	// A finished or rejected campaign's status gives way to publishing again; a stopped one to the
+	// start. An issue's is shown above the draft instead.
 	const showStatus =
+		!issue &&
 		latest !== null &&
 		latest.status !== 'canceled' &&
 		rescheduling === null &&
-		(latest.status !== 'published' || !again);
+		((latest.status !== 'published' && latest.status !== 'rejected') || !again);
 	/** The time Later means, or null for Now. */
-	const at = when.when === 'later' ? laterAt(when) : null;
+	const at = issue ? issue.at : when.when === 'later' ? laterAt(when) : null;
 	/** Who the send being set up reaches; a reschedule keeps what was frozen with it. */
 	const audience: Audience =
 		rescheduling !== null && latest !== null && latest.topics
@@ -295,7 +303,7 @@ export function PublishPanel({
 		eachOf(audience.followers, test.share) < minimumEach;
 	/** Why Continue can't go on from the when step yet. */
 	const [whenWhy, setWhenWhy] = useState<string | null>(null);
-	const incomplete = when.when === 'later' && at === null;
+	const incomplete = !issue && when.when === 'later' && at === null;
 
 	const badge = !count
 		? { text: 'Checking…', variant: 'secondary' as const }
@@ -313,17 +321,19 @@ export function PublishPanel({
 			? 'Start a promotion from this template to publish it.'
 			: !count || info === undefined || topicInfo === undefined
 				? 'Checking…'
-				: count.blocking
-					? 'Fix what’s marked Must fix to continue.'
-					: !saved
-						? 'Continue once your changes are saved.'
-						: !subjectText.trim()
-							? 'Add a subject to continue.'
-							: test && !test.subject.trim()
-								? 'Write subject B to continue, or remove it.'
-								: test && sameSubject(test.subject, subjectText)
-									? 'The two subjects are the same.'
-									: null;
+				: issue?.paused
+					? 'Resume the series to approve this issue.'
+					: count.blocking
+						? 'Fix what’s marked Must fix to continue.'
+						: !saved
+							? 'Continue once your changes are saved.'
+							: !subjectText.trim()
+								? 'Add a subject to continue.'
+								: test && !test.subject.trim()
+									? 'Write subject B to continue, or remove it.'
+									: test && sameSubject(test.subject, subjectText)
+										? 'The two subjects are the same.'
+										: null;
 
 	/** The test send: null once it is in the designer's inbox, otherwise why not. */
 	const sendTestToMe = async () => {
@@ -362,6 +372,8 @@ export function PublishPanel({
 				});
 				idempotencyKey.current = null;
 				setAgain(false);
+				// Approved, the panel gives way to Take back.
+				if (issue) setOpen(false);
 				// The next send starts from what this one said.
 				setSubject(null);
 				setTest(null);
@@ -373,11 +385,21 @@ export function PublishPanel({
 		} catch (error) {
 			// A refusal made nothing, so the next try is a new request.
 			if (error instanceof ConvexError) idempotencyKey.current = null;
-			setRefusal(refusalOf(error, 'publish', 'Couldn’t publish. Try again.'));
+			setRefusal(
+				refusalOf(
+					error,
+					'publish',
+					issue ? 'Couldn’t approve it. Try again.' : 'Couldn’t publish. Try again.'
+				)
+			);
 		} finally {
 			setPublishing(false);
 		}
 	};
+
+	if (issue && (latest?.status === 'scheduled' || latest?.status === 'review')) {
+		return <TakeBack onTakeBack={() => cancel({ campaignId: latest._id })} />;
+	}
 
 	return (
 		<Popover
@@ -402,7 +424,7 @@ export function PublishPanel({
 			}}
 		>
 			<PopoverTrigger render={<Button size="sm" />}>
-				{showStatus ? 'Status' : 'Publish'}
+				{issue ? 'Approve' : showStatus ? 'Status' : 'Publish'}
 			</PopoverTrigger>
 			<PopoverContent
 				align="end"
@@ -471,15 +493,19 @@ export function PublishPanel({
 									<ChevronLeftIcon className="rtl:rotate-180" />
 								</Button>
 							) : null}
-							<h2 className="text-base font-semibold">When should it go out?</h2>
+							<h2 className="text-base font-semibold">
+								{issue ? `It goes out ${atLabel(issue.at)}` : 'When should it go out?'}
+							</h2>
 						</div>
-						<WhenChoice
-							value={when}
-							onChange={(next) => {
-								setWhen(next);
-								setWhenWhy(null);
-							}}
-						/>
+						{issue ? null : (
+							<WhenChoice
+								value={when}
+								onChange={(next) => {
+									setWhen(next);
+									setWhenWhy(null);
+								}}
+							/>
+						)}
 						{/* A reschedule changes only the time; visibility is changed from Promotions. */}
 						{rescheduling ? null : (
 							<VisibilityChoice value={visibilityChoice} onChange={setVisibility} />
@@ -494,7 +520,11 @@ export function PublishPanel({
 								onClick={() => {
 									// The server refuses a time this soon too; say so before confirming.
 									if (at !== null && at < Date.now() + 60_000) {
-										setWhenWhy('Choose a time at least a minute from now.');
+										setWhenWhy(
+											issue
+												? 'Its date is less than a minute away. The draft waits for the next one.'
+												: 'Choose a time at least a minute from now.'
+										);
 									} else setStage('confirm');
 								}}
 							>
@@ -514,12 +544,17 @@ export function PublishPanel({
 					</div>
 				) : stage === 'confirm' && info ? (
 					<div className="grid gap-4 p-4">
-						<h2 className="text-base font-semibold">{confirmTitle(at, testing !== undefined)}</h2>
+						<h2 className="text-base font-semibold">
+							{issue
+								? `Approve for ${atLabel(issue.at)}?`
+								: confirmTitle(at, testing !== undefined)}
+						</h2>
 						<ConfirmText
 							audience={audience}
 							at={at}
 							test={testing}
 							isPublic={!rescheduling && visibilityChoice === 'public'}
+							issue={issue !== undefined}
 						/>
 						{refusal ? (
 							<p role="alert" className="text-sm text-destructive">
@@ -541,17 +576,21 @@ export function PublishPanel({
 								disabled={publishing || audienceGone || testTooSmall}
 								onClick={() => void confirm()}
 							>
-								{at === null
+								{issue
 									? publishing
-										? testing
-											? 'Starting…'
-											: 'Publishing…'
-										: testing
-											? 'Start the test'
-											: 'Publish now'
-									: publishing
-										? 'Scheduling…'
-										: 'Schedule'}
+										? 'Approving…'
+										: 'Approve'
+									: at === null
+										? publishing
+											? testing
+												? 'Starting…'
+												: 'Publishing…'
+											: testing
+												? 'Start the test'
+												: 'Publish now'
+										: publishing
+											? 'Scheduling…'
+											: 'Schedule'}
 							</Button>
 						</div>
 					</div>
@@ -559,7 +598,9 @@ export function PublishPanel({
 					<>
 						<div className="grid gap-4 p-4">
 							<div className="grid gap-1">
-								<h2 className="text-base font-semibold">Publish this promotion</h2>
+								<h2 className="text-base font-semibold">
+									{issue ? 'Approve this issue' : 'Publish this promotion'}
+								</h2>
 								{interactive ? (
 									<p className="text-sm text-muted-foreground">
 										Readers get the interactive version where it can run, and the static version
@@ -567,7 +608,7 @@ export function PublishPanel({
 									</p>
 								) : null}
 							</div>
-							{latest?.status === 'canceled' ? (
+							{latest?.status === 'canceled' && !issue ? (
 								<p className="text-sm text-muted-foreground">{stoppedNote(latest)}</p>
 							) : null}
 							{info ? (
@@ -647,6 +688,35 @@ export function PublishPanel({
 				)}
 			</PopoverContent>
 		</Popover>
+	);
+}
+
+/** An approved issue's one action, until it goes out. */
+function TakeBack({ onTakeBack }: { onTakeBack: () => Promise<unknown> }) {
+	const [busy, setBusy] = useState(false);
+	const [failed, setFailed] = useState(false);
+	return (
+		<>
+			{failed ? (
+				<span role="alert" className="text-xs text-destructive">
+					Couldn’t take it back
+				</span>
+			) : null}
+			<Button
+				size="sm"
+				variant="outline"
+				disabled={busy}
+				onClick={() => {
+					setBusy(true);
+					setFailed(false);
+					void onTakeBack()
+						.catch(() => setFailed(true))
+						.finally(() => setBusy(false));
+				}}
+			>
+				Take back
+			</Button>
+		</>
 	);
 }
 

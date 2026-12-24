@@ -159,3 +159,21 @@ export const EndedEarly: Story = {
 		<Report opened={[210, 251]} state="chosen" chosen={1} how="picked" chosenAt={chosenAt} />
 	)
 };
+
+/** An ordinary send an admin refused: Publish again starts the panel over. */
+export const PublishAgain: Story = {
+	render: () => (
+		<Panel
+			latest={{
+				_id: 'campaign',
+				status: 'rejected',
+				audience: 18_400,
+				delivered: 0,
+				revisionNumber: 1,
+				draftChanged: false,
+				startedAt: now,
+				rejectedReason: 'Spam or misleading'
+			}}
+		/>
+	)
+};

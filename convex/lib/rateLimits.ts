@@ -29,6 +29,8 @@ export const rateLimits = {
 	follow: { limit: 60, window: hour },
 	/** New topics (issue 79). Per publisher. */
 	topic: { limit: 60, window: hour },
+	/** New series (issue 79). Per publisher. */
+	series: { limit: 20, window: hour },
 	/** Publisher applications. Per person. */
 	apply: { limit: 5, window: hour },
 	/** New reports. Per subscriber. */

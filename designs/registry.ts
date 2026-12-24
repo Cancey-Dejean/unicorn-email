@@ -3120,5 +3120,88 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '35-recurring-campaigns',
+		title: 'Recurring campaigns',
+		scope:
+			'Sending on a rhythm: setting it up, what goes out next, skipping, pausing and ending it, and what happens when there is nothing new to send.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 79,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'One promotion on repeat',
+				summary:
+					'Repeating is a choice in the Publish panel, and the promotion goes out again on every date as last saved. The least to learn and to run, and right for something kept up to date. A date with nothing changed since the last one is skipped, so nobody gets the same thing twice, but the brand has to remember to edit.',
+				mobbin: [
+					{
+						app: 'Midday',
+						url: 'https://mobbin.com/screens/1e57a708-b16d-47f0-9810-b07dc9e34905',
+						taken: 'The coming dates listed right under the settings, and how it ends.'
+					},
+					{
+						app: 'HoneyBook',
+						url: 'https://mobbin.com/screens/02b94ed9-700f-46e9-99cb-1ef82a1f32cd',
+						taken:
+							'One time or recurring as one choice in the side panel, its settings opening below.'
+					},
+					{
+						app: 'PayPal',
+						url: 'https://mobbin.com/screens/c21ea516-8c07-4850-b23b-11d911076096',
+						taken: 'Only a start, how often, and never or after a number of times.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'A series you approve',
+				chosen: true,
+				summary:
+					'A named series makes a new draft from the last issue some days before each date, and it goes out only once the brand approves it. Every issue is new and somebody has read it, but someone has to come back each time; without a yes nothing is sent and the draft waits for the next date.',
+				mobbin: [
+					{
+						app: 'Xero',
+						url: 'https://mobbin.com/screens/a9fd4294-4ac4-4d6f-94b6-cd3fd90634e1',
+						taken: 'Each round is saved as a draft first, and approving is what lets it go.'
+					},
+					{
+						app: 'Revolut Business',
+						url: 'https://mobbin.com/screens/aa49498c-0d6f-4be5-96f3-60bba18a04df',
+						taken:
+							'A list of series, each with how often and the next date, and one open beside it.'
+					},
+					{
+						app: 'Contra',
+						url: 'https://mobbin.com/screens/765d853d-ab8a-4015-ae35-c90bb9fb8906',
+						taken: 'The schedule repeated back in plain words before it starts.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Regular times and a line-up',
+				summary:
+					'The brand picks its regular times and lines up finished promotions; each time takes the next one, on a calendar that shows the gaps. A month can be prepared in one afternoon and an empty time sends nothing, but it is the most to learn and to build, and a promotion tied to a date can slip when the order changes.',
+				mobbin: [
+					{
+						app: 'Buffer',
+						url: 'https://mobbin.com/screens/c1d2277e-00b7-4acc-aac0-19a548da5754',
+						taken: 'Days switched on and off with a time each, and the queue filling the next ones.'
+					},
+					{
+						app: 'Typefully',
+						url: 'https://mobbin.com/screens/727da80d-c6e8-4a90-be51-659268a29937',
+						taken: 'Empty times drawn on the calendar as faint outlines among the filled ones.'
+					},
+					{
+						app: 'Hootsuite',
+						url: 'https://mobbin.com/screens/8f8a2fdb-0356-4437-9847-50d5e121f771',
+						taken: 'A week read across, each send a small card under its day.'
+					}
+				]
+			}
+		]
 	}
 ];

@@ -68,6 +68,10 @@ function shown(raw: Raw) {
 	};
 }
 
+/** A promotion's totals as its publisher may see them, over everything it was sent in. */
+export const totalsOf = async (ctx: QueryCtx, promotionId: Id<'promotions'>) =>
+	shown(await rawTotals(ctx, promotionId, await sendsOf(ctx, promotionId)));
+
 const firstSent = (sends: Doc<'campaigns'>[]) => Math.min(...sends.map((c) => c.startedAt));
 
 async function titleOf(ctx: QueryCtx, promotion: Doc<'promotions'>) {

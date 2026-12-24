@@ -15,6 +15,7 @@ Unicorn Email is an inbox: what a subscriber received is theirs to keep, and wha
 | Promotions, published revisions and their artifacts              | Kept, so inboxes keep showing what was sent. A takedown removes a promotion from view, not the record               |
 | Templates, their history, snippets and assets                    | The publisher deletes them. Uploads never registered as assets are removed after a day (`assets.removeOrphanFiles`) |
 | Campaigns, their jobs and counts                                 | Kept: they are the publisher's send history and the totals in its reports                                           |
+| Series: their name, rhythm and dates                             | The publisher removes them. The promotions they made stay, like any others                                          |
 | `auditEvents`, `teamEvents`, appeals, reports, verifications     | Kept. Admin and team records are append-only, for accountability                                                    |
 | Engagement: `promotionEngagements`, `engagementCounts`           | Kept: one row per delivery and event, so a count can't be inflated by repeating it                                  |
 

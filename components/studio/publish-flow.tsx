@@ -20,6 +20,7 @@ import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './lists/status-badge';
+import { SeriesNotice } from './series/series-notice';
 import { hoursLabel } from './subject-test';
 
 export type Publishing = NonNullable<FunctionReturnType<typeof api.campaigns.forDraft>>;
@@ -45,7 +46,7 @@ const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric
 const timeFormat = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
 
 /** The reader's time zone by name, such as "Eastern Time". */
-const timeZoneName =
+export const timeZoneName =
 	new Intl.DateTimeFormat('en', { timeZoneName: 'longGeneric' })
 		.formatToParts(new Date())
 		.find((part) => part.type === 'timeZoneName')?.value ?? 'local time';
@@ -205,7 +206,8 @@ export function ConfirmText({
 	audience,
 	at,
 	test,
-	isPublic = false
+	isPublic = false,
+	issue = false
 }: {
 	audience: Audience;
 	at: number | null;
@@ -213,6 +215,8 @@ export function ConfirmText({
 	test?: { share: number; hours: number };
 	/** It will also show on the publisher's public brand page. */
 	isPublic?: boolean;
+	/** It approves a series' next issue (issue 79). */
+	issue?: boolean;
 }) {
 	const total = <span className="font-medium tabular-nums">{followersOf(audience)}</span>;
 	const { topics } = audience;
@@ -251,7 +255,9 @@ export function ConfirmText({
 			<p className="mt-2 text-sm text-muted-foreground">
 				{at === null
 					? 'A copy that has been delivered cannot be changed or taken back. You can pause the rest while it is still going out.'
-					: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
+					: issue
+						? 'You can take this back until then, and if anyone changes the draft it needs approving again. Delivered copies cannot be changed or taken back.'
+						: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
 			</p>
 		</div>
 	);
@@ -517,7 +523,9 @@ export function stoppedNote(campaign: Campaign) {
 
 /** With the panel closed, one quiet line under the bar keeps the status in view. */
 export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> }) {
-	const campaign = useQuery(api.campaigns.forDraft, { templateId })?.latest;
+	const info = useQuery(api.campaigns.forDraft, { templateId });
+	if (info?.series) return <SeriesNotice issue={info.series} latest={info.latest} />;
+	const campaign = info?.latest;
 	if (!campaign || campaign.status === 'canceled') return null;
 	return (
 		<output className="flex items-center justify-center gap-2 pb-2 text-sm">
