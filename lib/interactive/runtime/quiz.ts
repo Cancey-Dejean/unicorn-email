@@ -11,8 +11,10 @@
 // - Every question and every result sits in the same grid cell with only the current one visible,
 //   so the quiz is always as tall as its tallest step and nothing below it moves. The others are
 //   `visibility: hidden`, out of reach of the keyboard and screen readers.
-// - The answers and the result never leave the frame. It reports `started` with the first answer
-//   and `finished` with the first result, once each, and the bridge carries only those names (T7).
+// - It never sends the answers or the result. It reports `started` with the first answer and
+//   `finished` with the first result, once each, and the bridge carries only those names (T7). If
+//   the reader opens their result's link, its address goes to the app to open, so a site with a
+//   link of its own for each result can tell which one they got.
 //   Every result's image is loaded alongside the others, never just the matched one, so an image
 //   request can't tell which result a reader got.
 // - A result's link is a button that asks the app to open it, through the bridge, in a new tab, as

@@ -213,9 +213,9 @@ export const registry: readonly RegistryEntry[] = [
 			'The line slides to the chosen tab and its panel fades in; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
 		libraries: [],
 		review: {
-			by: 'PENDING: owner review',
+			by: 'Cancey Dejean',
 			on: '2026-12-24',
-			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/312'
 		}
 	},
 	{
@@ -290,9 +290,9 @@ export const registry: readonly RegistryEntry[] = [
 			'Questions fade from one to the next and the bar fills; with reduced motion both change at once. The height never changes, and nothing moves by itself.',
 		libraries: [],
 		review: {
-			by: 'PENDING: owner review',
+			by: 'Cancey Dejean',
 			on: '2026-12-24',
-			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/312'
 		}
 	},
 	{
@@ -341,9 +341,9 @@ export const registry: readonly RegistryEntry[] = [
 		motion: 'None of its own: the line only follows the reader, so reduced motion changes nothing.',
 		libraries: [],
 		review: {
-			by: 'PENDING: owner review',
+			by: 'Cancey Dejean',
 			on: '2026-12-24',
-			link: 'https://github.com/Cancey-Dejean/unicorn-email/issues/280'
+			link: 'https://github.com/Cancey-Dejean/unicorn-email/pull/312'
 		}
 	}
 ];

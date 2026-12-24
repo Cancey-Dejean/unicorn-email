@@ -86,6 +86,7 @@ The reviewer checks each item at the commit named above, or a later one they nam
 
 ## Changes since
 
-- **2026-12-24:** `tabs@1.0.0` added (`lib/interactive/runtime/tabs.ts`), our own code with no libraries. The bundle is now 31,932 bytes, SHA-256 `965fb6ec…5b4771`. The owner's review of its code is pending ([#280](https://github.com/Cancey-Dejean/unicorn-email/issues/280)).
-- **2026-12-24:** `quiz@1.0.0` added (`lib/interactive/runtime/quiz.ts`), our own code with no libraries. The bundle is now 40,953 bytes, SHA-256 `29d8d921…aff0c3`. The owner's review of its code is pending ([#280](https://github.com/Cancey-Dejean/unicorn-email/issues/280)).
-- **2026-12-24:** `before-after@1.0.0` added (`lib/interactive/runtime/before-after.ts`), our own code with no libraries. The bundle is now 46,748 bytes, SHA-256 `871a04fa…b7e8d8`. The owner's review of its code is pending ([#280](https://github.com/Cancey-Dejean/unicorn-email/issues/280)).
+- **2026-12-24:** `tabs@1.0.0` added (`lib/interactive/runtime/tabs.ts`), our own code with no libraries. The bundle is now 31,932 bytes, SHA-256 `965fb6ec…5b4771`. The owner reviewed and approved its code on 2026-12-24 ([#312](https://github.com/Cancey-Dejean/unicorn-email/pull/312)).
+- **2026-12-24:** `quiz@1.0.0` added (`lib/interactive/runtime/quiz.ts`), our own code with no libraries. The bundle is now 40,953 bytes, SHA-256 `29d8d921…aff0c3`. The owner reviewed and approved its code on 2026-12-24 ([#312](https://github.com/Cancey-Dejean/unicorn-email/pull/312)).
+- **2026-12-24:** `before-after@1.0.0` added (`lib/interactive/runtime/before-after.ts`), our own code with no libraries. The bundle is now 46,748 bytes, SHA-256 `871a04fa…b7e8d8`. The owner reviewed and approved its code on 2026-12-24 ([#312](https://github.com/Cancey-Dejean/unicorn-email/pull/312)).
+- **2026-12-24:** the owner's reviews of `tabs@1.0.0`, `quiz@1.0.0` and `before-after@1.0.0` recorded in the registry. No component's code changed, only comments, but the bundle holds the registry, so it is now 46,718 bytes, SHA-256 `8546b9ba…50a16d`.
