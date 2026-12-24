@@ -19,6 +19,8 @@ import { followerCount } from './lib/followers';
 import { audienceOf, topicsOf } from './lib/topicCounts';
 import { openTest, settleTest } from './lib/subjectTests';
 import { eachOf, minimumEach, sameSubject, testHours, testShares } from './lib/subjects';
+import { monthOf } from './lib/plans';
+import { checkSend, sendLimit } from './lib/planUsage';
 import { publisherCount } from './lib/topics';
 import { issueTitle } from './lib/series';
 import { callOff, nextTurn, seriesOfNext } from './lib/seriesIssues';
@@ -26,7 +28,7 @@ import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
 import { publishRevision, storeArtifact, storeInteractiveArtifact } from './promotions';
-import { campaignStatus, interactiveDraft, promotionVisibility } from './schema';
+import { campaignStatus, interactiveDraft, planLimit, promotionVisibility } from './schema';
 import { change, inboxChanged } from './lib/inboxCounts';
 
 // Publishing (issue 48). Publish runs the prepublish checks and the Tailwind compile on the
@@ -79,7 +81,8 @@ async function campaignsOf(ctx: Ctx, promotionId: Id<'promotions'>) {
  * the designer reviewed: if the draft has changed since, nothing is published (`CHANGED`).
  * Refuses with `CHECKS_FAILED` when a prepublish check blocks. With `topics`, only followers who
  * chose one of them, or who get everything, are sent it: see `checkTopics`. With `test`, part of
- * them get one of two subjects first: see `checkTest`. Repeating a request with the same
+ * them get one of two subjects first: see `checkTest`. Refuses with `PLAN_LIMIT` when the
+ * publisher's plan has no room for it (issue 78): see `checkSend`. Repeating a request with the same
  * `idempotencyKey` returns the campaign it made.
  */
 export const publish = action({
@@ -426,6 +429,7 @@ export const start = internalMutation({
 		const { audience, topics } = await checkTopics(ctx, publisherId, args.topics);
 		const test = args.test && checkTest(args.test, { title, preheader }, audience);
 		await checkPublishRate(ctx, publisher, now);
+		await checkSend(ctx, publisher, scheduledFor ?? now);
 		// A publisher who isn't verified yet has every send held until an admin approves it
 		// (issue 64): nothing is scheduled or delivered, and it doesn't become current.
 		const held = publisher.verifiedAt === undefined;
@@ -699,7 +703,8 @@ export const cancel = mutation({
 
 /**
  * Reschedule: a new time for a scheduled campaign, or now when `scheduledFor` is omitted. Refused
- * with `SERIES_DATE` for a series' next issue, which goes out on its date (issue 79).
+ * with `SERIES_DATE` for a series' next issue, which goes out on its date (issue 79), and with
+ * `PLAN_LIMIT` for a month whose sends are used up (issue 78).
  */
 export const reschedule = mutation({
 	args: { campaignId: v.id('campaigns'), scheduledFor: v.optional(v.number()) },
@@ -714,6 +719,11 @@ export const reschedule = mutation({
 		}
 		const now = Date.now();
 		if (scheduledFor !== undefined) checkSchedule(scheduledFor, now);
+		// Within its month it takes no other send of the plan's.
+		if (monthOf(scheduledFor ?? now) !== monthOf(campaign.startedAt)) {
+			const publisher = (await ctx.db.get(campaign.publisherId))!;
+			await checkSend(ctx, publisher, scheduledFor ?? now);
+		}
 		if (campaign.scheduledStart) await ctx.scheduler.cancel(campaign.scheduledStart);
 		const at = scheduledFor ?? now;
 		const scheduledStart = await ctx.scheduler.runAt(at, internal.fanout.begin, { campaignId });
@@ -799,7 +809,9 @@ export const forDraft = query({
 					/** It is the series' first, so it wasn't copied from one before. */
 					first: v.boolean()
 				})
-			)
+			),
+			/** Why the plan has no room for it now, or on its series' date (issue 78). */
+			planLimit: v.optional(planLimit)
 		})
 	),
 	handler: async (ctx, { templateId }) => {
@@ -835,7 +847,9 @@ export const forDraft = query({
 						paused: series.paused ?? false,
 						first: promotion.issue === 1
 					}
-				: undefined
+				: undefined,
+			planLimit:
+				(await sendLimit(ctx, publisher, series ? nextTurn(series).at : Date.now())) ?? undefined
 		};
 	}
 });

@@ -118,6 +118,9 @@ import OnePromotionOnRepeat from './35-recurring-campaigns/option-1';
 import SeriesYouApprove from './35-recurring-campaigns/option-2';
 import RegularTimes from './35-recurring-campaigns/option-3';
 import type { builtDesigns } from './built';
+import ThreePlans from './36-plans/option-1';
+import FollowsYourFollowers from './36-plans/option-2';
+import AddWhatYouNeed from './36-plans/option-3';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'01-overall-direction/option-1': WorkhorseInbox,
@@ -233,5 +236,8 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'34-ab-subjects/option-3': TestThenChoose,
 	'35-recurring-campaigns/option-1': OnePromotionOnRepeat,
 	'35-recurring-campaigns/option-2': SeriesYouApprove,
-	'35-recurring-campaigns/option-3': RegularTimes
+	'35-recurring-campaigns/option-3': RegularTimes,
+	'36-plans/option-1': ThreePlans,
+	'36-plans/option-2': FollowsYourFollowers,
+	'36-plans/option-3': AddWhatYouNeed
 };

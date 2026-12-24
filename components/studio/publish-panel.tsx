@@ -10,6 +10,8 @@
 // topics is first asked who it is for (issue 79, design 33): everyone, or by topic. A second
 // subject turns the send into a test of the two (issue 79, design 34). For a series' next issue
 // (issue 79, design 35) the same steps approve it for its own date, and Take back undoes that.
+// When the publisher's plan has no room for a send (issue 78, design 36), a dialog offers the ways
+// on, with everything chosen here kept.
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import {
@@ -42,7 +44,9 @@ import { interactivePrepublishChecks } from '@/convex/lib/interactive/publishChe
 import { usesTailwind } from '@/convex/lib/tailwind';
 import { eachOf, minimumEach, sameSubject } from '@/convex/lib/subjects';
 import { maxPreheaderLength } from '@/convex/lib/templateLimits';
+import type { PlanLimit } from '@/convex/lib/plans';
 import { registry } from '@/lib/interactive/registry';
+import { limitReached, planLimitOf } from '@/lib/plans';
 import { atLabel, rateLimitRefusal } from '@/lib/rate-limits';
 import { assetOrigin } from '@/lib/studio';
 import { languageName } from '@/lib/template-source';
@@ -62,6 +66,7 @@ import {
 	type Audience,
 	type When
 } from './publish-flow';
+import { PlanNotice, PlanStop } from './plan/plan-stop';
 import { SubjectFields, type SubjectTest } from './subject-test';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
@@ -107,6 +112,11 @@ function refusalOf(error: unknown, kind: 'publish' | 'test', fallback: string) {
 	if (!(error instanceof ConvexError)) return fallback;
 	const limited = rateLimitRefusal(error);
 	if (limited) return limited;
+	const full = planLimitOf(error);
+	// Only a reschedule says it here; publishing opens the dialog.
+	if (full) {
+		return `${limitReached(full)}. ${full.kind === 'sends' ? 'Choose a time in another month.' : 'It can still go out in the month it was scheduled for.'}`;
+	}
 	const data = error.data as { code?: string; limit?: number; retryAt?: number };
 	if (data.code === 'RATE_LIMITED' && data.retryAt) {
 		const when = atLabel(data.retryAt);
@@ -219,6 +229,8 @@ export function PublishPanel({
 	const [rescheduling, setRescheduling] = useState<Id<'campaigns'> | null>(null);
 	const [publishing, setPublishing] = useState(false);
 	const [refusal, setRefusal] = useState<string | null>(null);
+	/** The plan's limit that stopped the last try (issue 78). */
+	const [stopped, setStopped] = useState<PlanLimit | null>(null);
 	// One key per Publish request, kept until it is answered, so retrying after a lost
 	// connection can't publish twice.
 	const idempotencyKey = useRef<string | null>(null);
@@ -350,48 +362,61 @@ export function PublishPanel({
 		}
 	};
 
-	const confirm = async () => {
+	/** Publishes, or schedules for `scheduledFor`, what the panel holds. */
+	const send = async (scheduledFor: number | undefined) => {
 		idempotencyKey.current ??= crypto.randomUUID();
+		await publish({
+			templateId,
+			version: editor.version,
+			subject: subjectText,
+			preheader: preheaderText,
+			idempotencyKey: idempotencyKey.current,
+			scheduledFor,
+			visibility: visibilityChoice,
+			topics: byTopic ? aboutIds : undefined,
+			test: test ?? undefined
+		});
+		idempotencyKey.current = null;
+		setAgain(false);
+		// Approved, the panel gives way to Take back.
+		if (issue) setOpen(false);
+		// The next send starts from what this one said.
+		setSubject(null);
+		setTest(null);
+		setVisibility(null);
+		setByTopic(false);
+		setPickedTopics([]);
+		setStage('review');
+	};
+
+	/** What to say about a refused publish; null when the plan's dialog says it. */
+	const refused = (error: unknown) => {
+		// A refusal made nothing, so the next try is a new request.
+		if (error instanceof ConvexError) idempotencyKey.current = null;
+		const full = rescheduling ? null : planLimitOf(error);
+		if (full) {
+			setStopped(full);
+			setOpen(false);
+			return null;
+		}
+		return refusalOf(
+			error,
+			'publish',
+			issue ? 'Couldn’t approve it. Try again.' : 'Couldn’t publish. Try again.'
+		);
+	};
+
+	const confirm = async () => {
 		setPublishing(true);
 		setRefusal(null);
 		try {
 			if (rescheduling) {
 				await reschedule({ campaignId: rescheduling, scheduledFor: at ?? undefined });
 				setRescheduling(null);
-			} else {
-				await publish({
-					templateId,
-					version: editor.version,
-					subject: subjectText,
-					preheader: preheaderText,
-					idempotencyKey: idempotencyKey.current,
-					scheduledFor: at ?? undefined,
-					visibility: visibilityChoice,
-					topics: byTopic ? aboutIds : undefined,
-					test: test ?? undefined
-				});
-				idempotencyKey.current = null;
-				setAgain(false);
-				// Approved, the panel gives way to Take back.
-				if (issue) setOpen(false);
-				// The next send starts from what this one said.
-				setSubject(null);
-				setTest(null);
-				setVisibility(null);
-				setByTopic(false);
-				setPickedTopics([]);
-			}
-			setStage('review');
+				setStage('review');
+			} else await send(at ?? undefined);
 		} catch (error) {
-			// A refusal made nothing, so the next try is a new request.
-			if (error instanceof ConvexError) idempotencyKey.current = null;
-			setRefusal(
-				refusalOf(
-					error,
-					'publish',
-					issue ? 'Couldn’t approve it. Try again.' : 'Couldn’t publish. Try again.'
-				)
-			);
+			setRefusal(refused(error));
 		} finally {
 			setPublishing(false);
 		}
@@ -401,7 +426,7 @@ export function PublishPanel({
 		return <TakeBack onTakeBack={() => cancel({ campaignId: latest._id })} />;
 	}
 
-	return (
+	const panel = (
 		<Popover
 			open={open}
 			onOpenChange={(next) => {
@@ -608,6 +633,9 @@ export function PublishPanel({
 									</p>
 								) : null}
 							</div>
+							{info?.planLimit ? (
+								<PlanNotice limit={info.planLimit} fixed={issue !== undefined} />
+							) : null}
 							{latest?.status === 'canceled' && !issue ? (
 								<p className="text-sm text-muted-foreground">{stoppedNote(latest)}</p>
 							) : null}
@@ -688,6 +716,27 @@ export function PublishPanel({
 				)}
 			</PopoverContent>
 		</Popover>
+	);
+	return (
+		<>
+			{panel}
+			{stopped ? (
+				<PlanStop
+					limit={stopped}
+					fixed={issue !== undefined}
+					onSchedule={async (time) => {
+						try {
+							await send(time);
+							setStopped(null);
+							return null;
+						} catch (error) {
+							return refused(error);
+						}
+					}}
+					onClose={() => setStopped(null)}
+				/>
+			) : null}
+		</>
 	);
 }
 

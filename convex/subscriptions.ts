@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { unfollowWindowMs } from './lib/analytics';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { followersChanged } from './lib/followers';
+import { followed } from './lib/planUsage';
 import { bump } from './lib/promotionStats';
 import { spendRate } from './lib/rateLimits';
 import { topicChoiceChanged, topicsOf } from './lib/topicCounts';
@@ -124,6 +125,7 @@ export const follow = mutation({
 		if (active === null) {
 			await spendRate(ctx, 'follow', user._id);
 			await recordConsent(ctx, { subscriberId: user._id, publisherId, source, topics: asked });
+			await followed(ctx, publisher);
 		} else if (asked) {
 			// Followed meanwhile, as in another tab: what they just picked still counts.
 			await chooseTopics(ctx, active, asked);

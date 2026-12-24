@@ -124,6 +124,18 @@ bunx convex env set --prod FRAMES_ORIGIN https://unicorn-email-frames.vercel.app
 
 The flag stays off until #63's review and #76's components are done (ADR-004, "Order of work"). Turning it off later, or withdrawing a component version in the registry, switches open readers to the static fallback and stops links already handed out (ADR-004, "Kill switches").
 
+## Plans
+
+Plans and their limits (issue 78) are off until the `plans` flag is on. **The prices and limits in `convex/lib/plans.ts` are placeholders, and no payment service is connected:** set the real ones, and connect one, before turning it on. From then on every brand without a plan is on Starter, so put existing brands on theirs first. Turning the flag off lifts every limit at once:
+
+```bash
+bunx convex run --prod plans:set '{"slug": "alder-oak", "plan": "studio"}'
+bunx convex run --prod featureFlags:set '{"name": "plans", "enabled": true}'
+bunx convex run --prod featureFlags:set '{"name": "plans", "enabled": false}'
+```
+
+The owner is emailed from `studio@unicornemail.com` when four fifths of a limit is used, with the same settings as the team invites below.
+
 ## Team invite emails
 
 Team invites (issue 69) are emailed from `invites@unicornemail.com` through Resend, with the Convex Resend component. The `unicornemail.com` domain is verified in Resend with sending on and open and click tracking off. Each deployment needs an API key, pasted straight in so it never appears on screen, and the app's origin for the link in the email:

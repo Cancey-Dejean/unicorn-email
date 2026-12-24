@@ -16,8 +16,24 @@ export const publisherStatus = v.union(
 export const featureFlagName = v.union(
 	v.literal('contentOrigin'),
 	// Interactive promotions (ADR-004), off by default. Off, the third origin serves nothing.
-	v.literal('interactivePromotions')
+	v.literal('interactivePromotions'),
+	// Plans and their limits (issue 78). Off, nothing is limited and the studio has no Plan page.
+	v.literal('plans')
 );
+
+/** A publisher's plan and what it limits (issue 78), as in `convex/lib/plans.ts`. */
+export const planId = v.union(v.literal('starter'), v.literal('studio'), v.literal('brand'));
+export const planKind = v.union(v.literal('followers'), v.literal('sends'), v.literal('seats'));
+
+/** What a `PLAN_LIMIT` refusal carries: `PlanLimit` in `convex/lib/plans.ts`. */
+export const planLimit = v.object({
+	code: v.literal('PLAN_LIMIT'),
+	kind: planKind,
+	plan: planId,
+	limit: v.number(),
+	used: v.number(),
+	month: v.optional(v.number())
+});
 
 /** A member's role (issue 69). `publisher_admin` runs the team; see `managerRoles`. */
 export const membershipRole = v.union(
@@ -231,9 +247,24 @@ export default defineSchema({
 		verifiedAt: v.optional(v.number()),
 		/**
 		 * Publishes and schedules allowed in any 24 hours, in place of `campaigns.publishLimit`.
-		 * Set only by the seed, for the core-flow e2e test's publisher; plan limits come later.
+		 * Set only by the seed, for the core-flow e2e test's publisher. Apart from the plan's sends a month.
 		 */
-		publishLimit: v.optional(v.number())
+		publishLimit: v.optional(v.number()),
+		/** Its plan (issue 78). Absent until one is chosen or set: the first, free one. */
+		plan: v.optional(planId),
+		/** A smaller plan the owner chose, and the start of the month it takes over. */
+		nextPlan: v.optional(v.object({ plan: planId, at: v.number() })),
+		/**
+		 * What the owner was last emailed about being almost used up, so each is said once: the
+		 * limit for followers and seats, the start of the month for sends.
+		 */
+		toldNear: v.optional(
+			v.object({
+				followers: v.optional(v.number()),
+				sends: v.optional(v.number()),
+				seats: v.optional(v.number())
+			})
+		)
 	})
 		.index('by_slug', ['slug'])
 		.index('by_status', ['status'])
@@ -829,6 +860,8 @@ export default defineSchema({
 		flagged: v.optional(v.literal(true))
 	})
 		.index('by_publisher', ['publisherId'])
+		// For a month's sends (issue 78): `startedAt` is when it went, or is due to.
+		.index('by_publisher_started', ['publisherId', 'startedAt'])
 		.index('by_status', ['status'])
 		.index('by_flagged', ['flagged'])
 		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
