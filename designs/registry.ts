@@ -3203,5 +3203,89 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '36-plans',
+		title: 'Plans, limits and billing',
+		scope:
+			'What a brand pays and gets: followers, sends a month and team seats, how much is used, changing it, and what happens at a limit.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 78,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Three plans side by side',
+				chosen: true,
+				summary:
+					'Three fixed plans, each with its own followers, sends and seats, under what the brand has used so far. The bill is the same every month and the plans are easy to compare, but a brand that runs out of one thing has to buy more of all three.',
+				mobbin: [
+					{
+						app: 'Jasper',
+						url: 'https://mobbin.com/screens/bfd8e944-973b-4452-8552-7ffe9dfffc82',
+						taken: 'What is used of each limit first, and the plans right below on the same page.'
+					},
+					{
+						app: 'Kajabi',
+						url: 'https://mobbin.com/screens/328744fa-7f77-4991-a1bb-ac62d6ce1bfd',
+						taken: 'A bar for every limit, with what remains in words and the full ones in red.'
+					},
+					{
+						app: 'Proton',
+						url: 'https://mobbin.com/screens/a2e721e7-315b-4555-bfb8-229ab8be1b01',
+						taken: 'At a limit, the way to go on without paying is offered beside the upgrade.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'One price that follows your followers',
+				summary:
+					'One plan whose price depends only on how many people follow the brand, rising by itself up to a most the owner sets. Sends and seats are the same for everyone. Nothing to compare, and nobody is stopped for growing, but the bill can change and a brand that rarely writes pays the same as one that writes daily.',
+				mobbin: [
+					{
+						app: 'ManyChat',
+						url: 'https://mobbin.com/screens/904d49ff-b2b2-4e0d-8a64-d3097cf6b59e',
+						taken:
+							'A price set by the size of the audience, and the owner’s own limit on how far it goes.'
+					},
+					{
+						app: 'Seline',
+						url: 'https://mobbin.com/screens/63d576de-38cd-4246-9971-a73d8cb57d71',
+						taken: 'One plan with a slider, the size and the price in large type above it.'
+					},
+					{
+						app: 'Amplitude',
+						url: 'https://mobbin.com/screens/ddb6e909-526f-418f-b998-21e2a3dd97f8',
+						taken: 'What you have now said right under the slider, so the choice has a reference.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Free to start, add what you need',
+				summary:
+					'Every brand has the same free allowance and buys more followers, sends or seats separately. A brand pays only for what it runs out of, and can add it at that moment, even for one month, but there are three things to watch and the bill is the hardest to guess before starting.',
+				mobbin: [
+					{
+						app: 'MagicPath',
+						url: 'https://mobbin.com/screens/e8e3bf36-4fc4-4cf4-8417-4c37177470ad',
+						taken:
+							'Minus and plus beside each extra, what one step holds and costs, and the sum below.'
+					},
+					{
+						app: 'Tailscale',
+						url: 'https://mobbin.com/screens/79594632-a8ef-4309-a9ce-e779c6c38ea5',
+						taken: 'The total a month and when it next renews side by side, beside the quantities.'
+					},
+					{
+						app: 'Vimeo',
+						url: 'https://mobbin.com/screens/32dff193-47e3-4f84-a606-f5e4455d443d',
+						taken:
+							'Adding more in a small dialog where it ran out, with today’s amount apart from later’s.'
+					}
+				]
+			}
+		]
 	}
 ];

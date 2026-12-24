@@ -1,6 +1,7 @@
 import { membershipRole, publisherStatus } from './schema';
 import { v } from 'convex/values';
 import { query } from './_generated/server';
+import { isEnabled } from './featureFlags';
 import { followerCount } from './campaigns';
 import { openTest } from './lib/subjectTests';
 import { publisherCount } from './lib/topics';
@@ -41,7 +42,9 @@ export const publishers = query({
 			slug: v.string(),
 			status: publisherStatus,
 			/** The caller's role there (issue 69). */
-			role: membershipRole
+			role: membershipRole,
+			/** Plans are switched on (issue 78), so the studio shows the Plan page. */
+			plans: v.boolean()
 		})
 	),
 	handler: async (ctx) => {
@@ -53,6 +56,7 @@ export const publishers = query({
 			.query('publisherMemberships')
 			.withIndex('by_user', (q) => q.eq('userId', user._id))
 			.collect();
+		const plans = await isEnabled(ctx, 'plans');
 		const rows = await Promise.all(
 			memberships.map(async (m) => {
 				const publisher = await ctx.db.get(m.publisherId);
@@ -62,7 +66,8 @@ export const publishers = query({
 						name: publisher.name,
 						slug: publisher.slug,
 						status: publisher.status,
-						role: m.role
+						role: m.role,
+						plans
 					}
 				);
 			})

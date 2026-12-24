@@ -38,6 +38,7 @@ import {
 	type InvitableRole,
 	type Role
 } from '@/convex/lib/team';
+import { limitReached, planLimitOf } from '@/lib/plans';
 import { useStudioPublisher } from '../lists/use-studio-publisher';
 
 const errors: Record<string, string> = {
@@ -49,9 +50,16 @@ const errors: Record<string, string> = {
 	NOT_WAITING: 'That invite isn’t waiting any more.'
 };
 
-const messageFor = (error: unknown) =>
-	(error instanceof ConvexError && errors[(error.data as { code?: string }).code ?? '']) ||
-	'Something went wrong. Try again.';
+function messageFor(error: unknown) {
+	const full = planLimitOf(error);
+	if (full) {
+		return `${limitReached(full)}. ${full.limit === 1 ? 'Inviting anyone needs a larger plan.' : 'Free one, or move to a larger plan.'}`;
+	}
+	return (
+		(error instanceof ConvexError && errors[(error.data as { code?: string }).code ?? '']) ||
+		'Something went wrong. Try again.'
+	);
+}
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const dateWithYear = new Intl.DateTimeFormat('en', {

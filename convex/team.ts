@@ -9,6 +9,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { getUser, isManager, managerRoles, requirePublisherMember, requireUser } from './lib/auth';
+import { checkSeat } from './lib/planUsage';
 import { spendRate } from './lib/rateLimits';
 import {
 	asRole,
@@ -124,7 +125,8 @@ export const team = query({
 
 /**
  * Invite someone by email, as an admin or designer. Inviting an address already waiting changes
- * its role and emails it again. Owner and admins only; limited per publisher.
+ * its role and emails it again. Owner and admins only; limited per publisher, and refused with
+ * `PLAN_LIMIT` when the plan has no seat left (issue 78).
  */
 export const invite = mutation({
 	args: { publisherId: v.id('publishers'), email: v.string(), role: invitableRole },
@@ -154,6 +156,10 @@ export const invite = mutation({
 				.collect()
 		).find((i) => i.status === 'waiting');
 
+		// One still waiting holds its seat already; one that expired needs it again.
+		if (!existing || existing.expiresAt <= now) {
+			await checkSeat(ctx, (await ctx.db.get(publisherId))!, now);
+		}
 		let inviteId: Id<'publisherInvites'>;
 		if (existing) {
 			await ctx.db.patch(existing._id, { role, emailedAt: now, expiresAt, invitedBy: user._id });
@@ -194,6 +200,9 @@ export const resend = mutation({
 		await requirePublisherMember(ctx, invite.publisherId, managerRoles);
 		if (invite.status !== 'waiting') throw new ConvexError({ code: 'NOT_WAITING' });
 		const now = Date.now();
+		if (invite.expiresAt <= now) {
+			await checkSeat(ctx, (await ctx.db.get(invite.publisherId))!, now);
+		}
 		await ctx.db.patch(inviteId, { emailedAt: now, expiresAt: now + inviteLifetimeMs });
 		await emailInvite(ctx, (await ctx.db.get(inviteId))!);
 		return null;

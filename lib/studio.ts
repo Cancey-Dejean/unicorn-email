@@ -16,7 +16,13 @@ export const newPromotionHref = (templateId?: string) =>
 export const seriesHref = (seriesId: string) =>
 	`/studio/series?${new URLSearchParams({ open: seriesId })}`;
 
-/** The studio's pages, in the order the header shows them. */
+/** The studio's Plan page (issue 78). */
+export const planHref = '/studio/plan';
+
+/**
+ * The studio's pages, in the order the header shows them. Plan is left out while plans are
+ * switched off.
+ */
 export const studioSurfaces = [
 	{ title: 'Dashboard', href: '/studio' },
 	{ title: 'Promotions', href: '/studio/promotions' },
@@ -26,7 +32,8 @@ export const studioSurfaces = [
 	{ title: 'Topics', href: '/studio/topics' },
 	{ title: 'Verification', href: '/studio/verification' },
 	{ title: 'Standing', href: '/studio/standing' },
-	{ title: 'Team', href: '/studio/team' }
+	{ title: 'Team', href: '/studio/team' },
+	{ title: 'Plan', href: planHref }
 ] as const;
 
 export type StudioPromotion = FunctionReturnType<typeof api.studio.promotions>[number];

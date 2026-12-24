@@ -1031,3 +1031,33 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **The first issue:** added in the build, it starts blank or from one of the brand's templates. Later ones are copied from the issue before.
   - **Being told:** one email when a draft is ready, to whoever made the series, or the owner once they have left the team.
   - **Removing:** added in the build, it asks first. Issues already sent, and the unsent draft, stay in Promotions. The rhythm can't be edited: remove the series and make another.
+
+### 36 — Plans, limits and billing
+
+- **Date:** 2026-12-24
+- **Issue:** #78. Each option shows Alder & Oak’s Plan page in the studio, and what happens when a limit is met while publishing. Controls at the bottom right switch between the screens. **Every price and limit is a placeholder**, and no payment service is connected. In every option people can always follow a brand, whatever it pays; one send is one promotion to its followers, and test sends don’t count; sends start again on the 1st; a waiting invite holds its seat; at a limit the promotion is kept and nothing is charged without a yes; only the owner changes the plan, and the rest of the team sees what is used; cards and invoices stay with the payment service. Today is always October 12, 2026.
+- **Options:**
+  1. [`designs/36-plans/option-1.tsx`](../../designs/36-plans/option-1.tsx) — Three plans side by side: three fixed plans, each with its own followers, sends and seats, under what the brand has used so far. The bill is the same every month and the plans are easy to compare, but a brand that runs out of one thing has to buy more of all three.
+     - Mobbin: [Jasper](https://mobbin.com/screens/bfd8e944-973b-4452-8552-7ffe9dfffc82) — what is used of each limit first, and the plans right below on the same page
+     - Mobbin: [Kajabi](https://mobbin.com/screens/328744fa-7f77-4991-a1bb-ac62d6ce1bfd) — a bar for every limit, with what remains in words and the full ones in red
+     - Mobbin: [Proton](https://mobbin.com/screens/a2e721e7-315b-4555-bfb8-229ab8be1b01) — at a limit, the way to go on without paying is offered beside the upgrade
+  2. [`designs/36-plans/option-2.tsx`](../../designs/36-plans/option-2.tsx) — One price that follows your followers: one plan whose price depends only on how many people follow the brand, rising by itself up to a most the owner sets. Sends and seats are the same for everyone. Nothing to compare, and nobody is stopped for growing, but the bill can change and a brand that rarely writes pays the same as one that writes daily.
+     - Mobbin: [ManyChat](https://mobbin.com/screens/904d49ff-b2b2-4e0d-8a64-d3097cf6b59e) — a price set by the size of the audience, and the owner’s own limit on how far it goes
+     - Mobbin: [Seline](https://mobbin.com/screens/63d576de-38cd-4246-9971-a73d8cb57d71) — one plan with a slider, the size and the price in large type above it
+     - Mobbin: [Amplitude](https://mobbin.com/screens/ddb6e909-526f-418f-b998-21e2a3dd97f8) — what you have now said right under the slider, so the choice has a reference
+  3. [`designs/36-plans/option-3.tsx`](../../designs/36-plans/option-3.tsx) — Free to start, add what you need: every brand has the same free allowance and buys more followers, sends or seats separately. A brand pays only for what it runs out of, and can add it at that moment, even for one month, but there are three things to watch and the bill is the hardest to guess before starting.
+     - Mobbin: [MagicPath](https://mobbin.com/screens/e8e3bf36-4fc4-4cf4-8417-4c37177470ad) — minus and plus beside each extra, what one step holds and costs, and the sum below
+     - Mobbin: [Tailscale](https://mobbin.com/screens/79594632-a8ef-4309-a9ce-e779c6c38ea5) — the total a month and when it next renews side by side, beside the quantities
+     - Mobbin: [Vimeo](https://mobbin.com/screens/32dff193-47e3-4f84-a606-f5e4455d443d) — adding more in a small dialog where it ran out, with today’s amount apart from later’s
+- **Pick:** Option 1. Built as: [`designs/36-plans/option-1.tsx`](../../designs/36-plans/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-24.
+- **What this settles:**
+  - **Three plans:** Starter, Studio and Brand, each with its own followers, sends a month and team seats. The numbers are still placeholders, in `convex/lib/plans.ts`. A brand that never chose one is on Starter.
+  - **Off for now:** everything is behind the `plans` flag. While it's off nothing is limited and the studio has no Plan page.
+  - **Sends:** counted by calendar month, in UTC. A scheduled one counts in the month it goes out, and gives its place back when it's cancelled or refused before anyone got it. Moving one within its month is always allowed.
+  - **Followers:** nobody is stopped from following. With more than the plan covers, the next send is refused; what was already scheduled still goes out.
+  - **Seats:** members, and invites still waiting. An expired invite gives its seat back.
+  - **At a limit:** the Publish panel says so at the start, and the dialog comes at the end, with everything chosen kept. Waiting schedules it for 9:00 in the morning on the 1st. A series' issue can't wait, since it goes out only on its date.
+  - **Moving down:** starts on the 1st and can be called off until then. Invites and sends for after that are held to the smaller plan at once. A plan too small for what the brand has says why, from an icon beside its name.
+  - **Moving up:** shown, but not possible until a payment service is connected; until then an operator sets a plan from the command line. The amount for the rest of the month, cards and invoices wait for that too.
+  - **Being told:** the owner is emailed once when four fifths of a limit is used, for sends once a month.

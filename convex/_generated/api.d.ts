@@ -45,6 +45,8 @@ import type * as lib_interactive_publishChecks from "../lib/interactive/publishC
 import type * as lib_interactiveLinks from "../lib/interactiveLinks.js";
 import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_organize from "../lib/organize.js";
+import type * as lib_planUsage from "../lib/planUsage.js";
+import type * as lib_plans from "../lib/plans.js";
 import type * as lib_promotionDocument from "../lib/promotionDocument.js";
 import type * as lib_promotionStats from "../lib/promotionStats.js";
 import type * as lib_publisherApplication from "../lib/publisherApplication.js";
@@ -75,6 +77,8 @@ import type * as loadTest from "../loadTest.js";
 import type * as memberships from "../memberships.js";
 import type * as notificationSender from "../notificationSender.js";
 import type * as notifications from "../notifications.js";
+import type * as planEmails from "../planEmails.js";
+import type * as plans from "../plans.js";
 import type * as promotions from "../promotions.js";
 import type * as publishers from "../publishers.js";
 import type * as retention from "../retention.js";
@@ -137,6 +141,8 @@ declare const fullApi: ApiFromModules<{
   "lib/interactiveLinks": typeof lib_interactiveLinks;
   "lib/notifications": typeof lib_notifications;
   "lib/organize": typeof lib_organize;
+  "lib/planUsage": typeof lib_planUsage;
+  "lib/plans": typeof lib_plans;
   "lib/promotionDocument": typeof lib_promotionDocument;
   "lib/promotionStats": typeof lib_promotionStats;
   "lib/publisherApplication": typeof lib_publisherApplication;
@@ -167,6 +173,8 @@ declare const fullApi: ApiFromModules<{
   memberships: typeof memberships;
   notificationSender: typeof notificationSender;
   notifications: typeof notifications;
+  planEmails: typeof planEmails;
+  plans: typeof plans;
   promotions: typeof promotions;
   publishers: typeof publishers;
   retention: typeof retention;

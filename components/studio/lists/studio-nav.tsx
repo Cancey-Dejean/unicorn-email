@@ -5,22 +5,25 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { studioSurfaces } from '@/lib/studio';
+import { planHref, studioSurfaces } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { NewPromotionButton } from './new-promotion';
+import { useStudioPublisher } from './use-studio-publisher';
 
 export function StudioNav() {
 	const pathname = usePathname();
+	const plans = useStudioPublisher()?.plans;
+	const surfaces = studioSurfaces.filter((surface) => plans || surface.href !== planHref);
 	// On phones the links scroll sideways; keep the current one in view.
 	const current = useRef<HTMLAnchorElement>(null);
 	useEffect(() => {
 		current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-	}, [pathname]);
+	}, [pathname, plans]);
 	return (
 		<>
 			<nav aria-label="Studio" className="min-w-0 overflow-x-auto">
 				<ul className="inline-flex h-8 items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
-					{studioSurfaces.map((surface) => {
+					{surfaces.map((surface) => {
 						const isCurrent = pathname === surface.href;
 						return (
 							<li key={surface.href} className="h-full">
