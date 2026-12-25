@@ -13,6 +13,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { slotCount, staticFromInteractive } from '@/lib/interactive/studio';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { maxSourceLength } from '@/convex/lib/templateLimits';
 import {
 	cssProblems,
@@ -186,8 +187,8 @@ export function CodePanel({
 						<TabsTrigger value="css">CSS</TabsTrigger>
 						{interactive ? (
 							<TabsTrigger value="static">
-								<span className="@max-md/code:sr-only">Static version</span>
-								<span className="@md/code:hidden" aria-hidden>
+								<span className="@max-sm/code:sr-only">Static version</span>
+								<span className="@sm/code:hidden" aria-hidden>
 									Static
 								</span>
 								{fallback.trim() === '' ? (
@@ -201,7 +202,7 @@ export function CodePanel({
 					</TabsList>
 				</Tabs>
 				{interactive ? (
-					<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-md/code:hidden">
+					<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-[27rem]/code:hidden">
 						{slotCount(draft.html)} {slotCount(draft.html) === 1 ? 'slot' : 'slots'}
 					</span>
 				) : null}
@@ -215,16 +216,24 @@ export function CodePanel({
 					{(text.length / 1000).toFixed(1)}k / {maxSourceLength / 1000}k
 					<span className="sr-only"> characters</span>
 				</span>
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={() => void format()}
-					aria-keyshortcuts="Shift+Alt+F"
-					title="Format (Shift+Alt+F)"
-				>
-					<WandSparklesIcon />
-					<span className="@max-md/code:sr-only">Format</span>
-				</Button>
+				<TooltipProvider>
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									onClick={() => void format()}
+									aria-label="Format"
+									aria-keyshortcuts="Shift+Alt+F"
+								/>
+							}
+						>
+							<WandSparklesIcon />
+						</TooltipTrigger>
+						<TooltipContent side="bottom">Format (Shift+Alt+F)</TooltipContent>
+					</Tooltip>
+				</TooltipProvider>
 			</div>
 			{blocker ? (
 				<Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
