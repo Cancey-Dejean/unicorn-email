@@ -173,7 +173,7 @@ export function CodePanel({
 	};
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
+		<div className="@container/code flex h-full min-h-0 flex-col">
 			<div className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
 				<Tabs
 					value={file}
@@ -186,8 +186,8 @@ export function CodePanel({
 						<TabsTrigger value="css">CSS</TabsTrigger>
 						{interactive ? (
 							<TabsTrigger value="static">
-								<span className="max-sm:sr-only">Static version</span>
-								<span className="sm:hidden" aria-hidden>
+								<span className="@max-md/code:sr-only">Static version</span>
+								<span className="@md/code:hidden" aria-hidden>
 									Static
 								</span>
 								{fallback.trim() === '' ? (
@@ -201,7 +201,7 @@ export function CodePanel({
 					</TabsList>
 				</Tabs>
 				{interactive ? (
-					<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums max-md:hidden">
+					<span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-md/code:hidden">
 						{slotCount(draft.html)} {slotCount(draft.html) === 1 ? 'slot' : 'slots'}
 					</span>
 				) : null}
@@ -223,7 +223,7 @@ export function CodePanel({
 					title="Format (Shift+Alt+F)"
 				>
 					<WandSparklesIcon />
-					<span className="max-md:sr-only">Format</span>
+					<span className="@max-md/code:sr-only">Format</span>
 				</Button>
 			</div>
 			{blocker ? (

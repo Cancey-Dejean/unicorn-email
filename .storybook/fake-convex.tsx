@@ -1,5 +1,6 @@
 // A Convex client that answers from fixed values, for stories of components that ask the server.
-// Mutations and actions do nothing but log, or are refused with an error given as their answer.
+// Mutations and actions do nothing but log and return their answer, or are refused with it when it's
+// an error.
 import { ConvexProviderWithAuth, type ConvexReactClient } from 'convex/react';
 import { getFunctionName, type FunctionReference } from 'convex/server';
 
@@ -37,7 +38,7 @@ export function FakeConvex({
 		const answer = answers[getFunctionName(fn)];
 		log(fn, args);
 		if (answer instanceof Error) throw answer;
-		return null;
+		return answer ?? null;
 	};
 	const client = {
 		watchQuery: (query: AnyFunction) => ({

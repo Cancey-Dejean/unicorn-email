@@ -59,14 +59,16 @@ export function WidthMenu({
 					<Button
 						variant="outline"
 						size="sm"
-						className="w-56 justify-start rounded-full bg-background font-normal max-lg:w-auto"
+						className="w-52 justify-start bg-background font-normal @max-3xl/bar:w-auto"
 						aria-label={`Preview width: ${preset.label} ${size}`}
 					/>
 				}
 			>
 				<PresetIcon className="text-muted-foreground" />
-				<span className="max-sm:sr-only">{preset.label}</span>{' '}
-				<span className="ms-auto text-muted-foreground tabular-nums max-lg:hidden">{size}</span>
+				<span>{preset.label}</span>{' '}
+				<span className="ms-auto text-muted-foreground tabular-nums @max-3xl/bar:hidden">
+					{size}
+				</span>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="center" className="w-56">
 				<DropdownMenuRadioGroup

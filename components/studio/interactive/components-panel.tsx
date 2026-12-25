@@ -1,6 +1,6 @@
 'use client';
 
-// The components panel down the right of the studio editor (issue 77; design 29, option 1): the
+// The components panel in the right sidebar of the studio editor (issue 77; design 29, option 1): the
 // components placed in this promotion in slot order, Insert, the problems at the top, and the
 // chosen component's props with its "For designers" notes a tab away.
 import {
@@ -16,7 +16,6 @@ import {
 	TimerIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
-	XIcon,
 	type LucideIcon
 } from 'lucide-react';
 import { useState } from 'react';
@@ -67,8 +66,7 @@ export function ComponentsPanel({
 	onMove,
 	onChangeProps,
 	onGo,
-	onMakeStatic,
-	onClose
+	onMakeStatic
 }: {
 	/** Undefined while the draft is static: the panel then offers to insert the first one. */
 	interactive: InteractiveDraft | undefined;
@@ -83,8 +81,6 @@ export function ComponentsPanel({
 	/** Goes to a problem that isn't one component's: the HTML or the static version. */
 	onGo: (problem: StudioProblem) => void;
 	onMakeStatic: () => void;
-	/** Closes the panel; offered only while the draft is static. */
-	onClose?: () => void;
 }) {
 	const [tab, setTab] = useState('props');
 	const manifest = interactive?.manifest ?? [];
@@ -101,10 +97,7 @@ export function ComponentsPanel({
 	};
 
 	return (
-		<aside
-			aria-label="Components"
-			className="m-2 ms-1 flex w-80 shrink-0 flex-col overflow-hidden rounded-2xl border bg-background max-lg:hidden"
-		>
+		<div className="flex min-h-0 flex-1 flex-col">
 			{problems.length ? (
 				<div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto p-3 pb-0">
 					<p className="text-sm font-medium">
@@ -185,11 +178,6 @@ export function ComponentsPanel({
 									onInsert(entry);
 								}}
 							/>
-							{onClose ? (
-								<Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
-									<XIcon />
-								</Button>
-							) : null}
 						</div>
 						{manifest.length ? (
 							<PlacedList
@@ -225,7 +213,7 @@ export function ComponentsPanel({
 					</div>
 				</ScrollArea>
 			)}
-		</aside>
+		</div>
 	);
 }
 

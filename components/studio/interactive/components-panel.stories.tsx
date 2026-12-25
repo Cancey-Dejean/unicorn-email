@@ -44,7 +44,7 @@ function Harness({ initial }: { initial: InteractiveDraft | undefined }) {
 		? findProblems({ html: source.html, interactive, assets: { origin: assetOrigin } }, registry)
 		: [];
 	return (
-		<div className="flex h-[720px] justify-end bg-muted/60">
+		<div className="ms-auto flex h-[720px] w-80 border-s bg-sidebar">
 			<ComponentsPanel
 				interactive={interactive}
 				problems={problems}

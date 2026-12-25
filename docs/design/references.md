@@ -198,6 +198,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
 - **Built in #43:**
   - **Use Tailwind CSS** in the name menu adds `@import "tailwindcss";` to the top of the CSS, or removes it. The import is what turns Tailwind on, as in any Tailwind v4 project, so history, edit conflicts and copies carry the setting with the CSS.
   - Tailwind's problems (`@plugin`, `@config`, other imports, an unknown class in `@apply`) are underlined in the CSS while typing, like the syntax problems from #42. While the CSS doesn't compile, the preview keeps the last version that did.
+- **Layout replaced:** 2026-12-25, at the owner's request, with shadcn's [`sidebar-15`](https://ui.shadcn.com/blocks/sidebar#sidebar-15) block: the code in a left sidebar (resizable), the preview in the middle, the components (design 29) in a right sidebar. Only the block's structure is used, not its sample calendars and menus. The bar's controls and the Publish panel are still option 4's.
 
 ### 08 — Studio: audience, schedule, publish confirmation and campaign status
 

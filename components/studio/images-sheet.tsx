@@ -61,10 +61,10 @@ export function ImagesSheet({
 			}}
 		>
 			<SheetTrigger
-				render={<Button variant="outline" size="sm" className="rounded-full bg-background" />}
+				render={<Button variant="outline" size="sm" className="bg-background" title="Images" />}
 			>
 				<ImageIcon />
-				<span className="max-md:sr-only">Images</span>
+				<span className="@max-4xl/bar:sr-only">Images</span>
 			</SheetTrigger>
 			<SheetContent
 				side="right"
