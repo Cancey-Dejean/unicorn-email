@@ -262,7 +262,8 @@ export const seedInbox = internalMutation({
 				inbox: delta.inbox + d.inbox,
 				unread: delta.unread + d.unread,
 				favorites: delta.favorites + d.favorites,
-				archive: delta.archive + d.archive
+				archive: delta.archive + d.archive,
+				deleted: delta.deleted + d.deleted
 			};
 			await ctx.db.insert('inboxDeliveries', {
 				subscriberId: owner._id,

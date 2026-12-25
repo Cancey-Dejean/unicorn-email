@@ -126,7 +126,8 @@ describe('load test', () => {
 			inbox: counted((i) => i % 10 !== 0),
 			unread: counted((i) => i % 10 !== 0 && i % 3 !== 0),
 			favorites: counted((i) => i % 50 === 0),
-			archive: counted((i) => i % 10 === 0)
+			archive: counted((i) => i % 10 === 0),
+			deleted: 0
 		});
 
 		await t.mutation(internal.loadTest.tearDown, {});

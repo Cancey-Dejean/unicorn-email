@@ -9,20 +9,27 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 
-export type FolderCounts = { inbox: number; unread: number; favorites: number; archive: number };
+export type FolderCounts = {
+	inbox: number;
+	unread: number;
+	favorites: number;
+	archive: number;
+	deleted: number;
+};
 type Flags = Pick<Doc<'inboxDeliveries'>, 'hidden' | 'archived' | 'read' | 'favorite'>;
 
-const folders = ['inbox', 'unread', 'favorites', 'archive'] as const;
-export const noCounts: FolderCounts = { inbox: 0, unread: 0, favorites: 0, archive: 0 };
+const folders = ['inbox', 'unread', 'favorites', 'archive', 'deleted'] as const;
+export const noCounts: FolderCounts = { inbox: 0, unread: 0, favorites: 0, archive: 0, deleted: 0 };
 
-/** The folders a delivery counts in: none when hidden. */
+/** The folders a delivery counts in: only Deleted once deleted. */
 export function countsOf(d: Flags): FolderCounts {
-	if (d.hidden) return noCounts;
+	if (d.hidden) return { ...noCounts, deleted: 1 };
 	return {
 		inbox: Number(!d.archived),
 		unread: Number(!d.archived && !d.read),
 		favorites: Number(d.favorite),
-		archive: Number(d.archived)
+		archive: Number(d.archived),
+		deleted: 0
 	};
 }
 
@@ -31,7 +38,8 @@ function plus(a: FolderCounts, b: FolderCounts, sign = 1): FolderCounts {
 		inbox: a.inbox + sign * b.inbox,
 		unread: a.unread + sign * b.unread,
 		favorites: a.favorites + sign * b.favorites,
-		archive: a.archive + sign * b.archive
+		archive: a.archive + sign * b.archive,
+		deleted: a.deleted + sign * b.deleted
 	};
 }
 
@@ -47,17 +55,28 @@ async function countRow(ctx: QueryCtx | MutationCtx, subscriberId: Id<'users'>) 
 		.unique();
 }
 
-/** Reads every delivery the subscriber can see: only for an inbox with no stored counts yet. */
+/** Reads every delivery the subscriber has: only for an inbox with no stored counts yet. */
 async function countDeliveries(ctx: QueryCtx | MutationCtx, subscriberId: Id<'users'>) {
 	let counts = noCounts;
 	for await (const d of ctx.db
 		.query('inboxDeliveries')
-		.withIndex('by_subscriber_archived', (q) =>
-			q.eq('subscriberId', subscriberId).eq('hidden', false)
-		)) {
+		.withIndex('by_subscriber_received', (q) => q.eq('subscriberId', subscriberId))) {
 		counts = plus(counts, countsOf(d));
 	}
 	return counts;
+}
+
+/** Counts the deleted ones, for counts stored before Deleted was a folder. */
+async function countDeleted(ctx: QueryCtx | MutationCtx, subscriberId: Id<'users'>) {
+	let deleted = 0;
+	for await (const _ of ctx.db
+		.query('inboxDeliveries')
+		.withIndex('by_subscriber_hidden', (q) =>
+			q.eq('subscriberId', subscriberId).eq('hidden', true)
+		)) {
+		deleted++;
+	}
+	return deleted;
 }
 
 /**
@@ -78,12 +97,15 @@ export async function inboxChanged(
 			...(await countDeliveries(ctx, subscriberId))
 		});
 	} else {
-		const next = plus(row, delta);
+		// Counted after the change, so take it off again before adding it with the rest.
+		const deleted = row.deleted ?? (await countDeleted(ctx, subscriberId)) - delta.deleted;
+		const next = plus({ ...row, deleted }, delta);
 		await ctx.db.patch(row._id, {
 			inbox: Math.max(0, next.inbox),
 			unread: Math.max(0, next.unread),
 			favorites: Math.max(0, next.favorites),
-			archive: Math.max(0, next.archive)
+			archive: Math.max(0, next.archive),
+			deleted: Math.max(0, next.deleted)
 		});
 	}
 }
@@ -95,7 +117,7 @@ export async function forgetInbox(ctx: MutationCtx, subscriberId: Id<'users'>) {
 }
 
 /**
- * Each folder's count, leaving out hidden deliveries and those of taken-down promotions. Reads the
+ * Each folder's count, with deleted deliveries only in Deleted, leaving out those of taken-down promotions. Reads the
  * stored row, then the subscriber's deliveries of each taken-down promotion.
  */
 export async function visibleCounts(
@@ -104,7 +126,13 @@ export async function visibleCounts(
 ): Promise<FolderCounts> {
 	const row = await countRow(ctx, subscriberId);
 	let counts: FolderCounts = row
-		? { inbox: row.inbox, unread: row.unread, favorites: row.favorites, archive: row.archive }
+		? {
+				inbox: row.inbox,
+				unread: row.unread,
+				favorites: row.favorites,
+				archive: row.archive,
+				deleted: row.deleted ?? (await countDeleted(ctx, subscriberId))
+			}
 		: await countDeliveries(ctx, subscriberId);
 	for await (const promotion of ctx.db
 		.query('promotions')

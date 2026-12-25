@@ -12,6 +12,8 @@ import {
 	SearchIcon,
 	StarIcon,
 	TagIcon,
+	Trash2Icon,
+	Undo2Icon,
 	VolumeXIcon
 } from 'lucide-react';
 import { useState } from 'react';
@@ -65,6 +67,8 @@ export function Palette({
 	onSaveSearch: () => void;
 }) {
 	const [typed, setTyped] = useState('');
+	/** In Deleted, a promotion can only be restored or marked read. */
+	const deleted = view.folder === 'deleted';
 	const close = () => onOpenChange(false);
 	const act = (action: ShortcutAction) => {
 		close();
@@ -102,30 +106,44 @@ export function Palette({
 						<CommandEmpty>Nothing matches.</CommandEmpty>
 						{targets.length ? (
 							<CommandGroup heading={subject}>
+								{deleted ? null : (
+									<>
+										<Action
+											icon={ArchiveIcon}
+											label="Archive or move to Inbox"
+											action="archive"
+											onSelect={act}
+										/>
+										<Action icon={StarIcon} label="Favorite" action="favorite" onSelect={act} />
+									</>
+								)}
 								<Action
-									icon={ArchiveIcon}
-									label="Archive or move to Inbox"
-									action="archive"
+									icon={deleted ? Undo2Icon : Trash2Icon}
+									label={deleted ? 'Restore' : 'Delete'}
+									action="delete"
 									onSelect={act}
 								/>
-								<Action icon={StarIcon} label="Favorite" action="favorite" onSelect={act} />
 								<Action
 									icon={MailOpenIcon}
 									label="Mark read or unread"
 									action="read"
 									onSelect={act}
 								/>
-								<CommandItem value="Label…" onSelect={() => onPageChange('label')}>
-									<TagIcon />
-									Label…
-									<CommandShortcut>{keysOf('label').join(' ')}</CommandShortcut>
-								</CommandItem>
-								<Action
-									icon={VolumeXIcon}
-									label="Mute the publisher…"
-									action="mute"
-									onSelect={act}
-								/>
+								{deleted ? null : (
+									<>
+										<CommandItem value="Label…" onSelect={() => onPageChange('label')}>
+											<TagIcon />
+											Label…
+											<CommandShortcut>{keysOf('label').join(' ')}</CommandShortcut>
+										</CommandItem>
+										<Action
+											icon={VolumeXIcon}
+											label="Mute the publisher…"
+											action="mute"
+											onSelect={act}
+										/>
+									</>
+								)}
 							</CommandGroup>
 						) : null}
 						{typed.trim() ? (

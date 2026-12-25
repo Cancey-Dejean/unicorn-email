@@ -179,7 +179,9 @@ export const inboxFolder = v.union(
 	v.literal('inbox'),
 	v.literal('unread'),
 	v.literal('favorites'),
-	v.literal('archive')
+	v.literal('archive'),
+	/** What the subscriber deleted: `hidden` deliveries, which are in no other folder. */
+	v.literal('deleted')
 );
 
 /**
@@ -519,7 +521,7 @@ export default defineSchema({
 	}).index('by_publisher_key', ['publisherId', 'key']),
 
 	/**
-	 * How many of a subscriber's deliveries each folder holds, hidden ones left out, kept as each
+	 * How many of a subscriber's deliveries each folder holds, deleted ones only in Deleted, kept as each
 	 * delivery arrives or changes (issue 80), so the folder tabs don't read the whole inbox. Taken
 	 * down promotions still count here; `inbox.counts` takes them off. See
 	 * `convex/lib/inboxCounts.ts`.
@@ -529,7 +531,9 @@ export default defineSchema({
 		inbox: v.number(),
 		unread: v.number(),
 		favorites: v.number(),
-		archive: v.number()
+		archive: v.number(),
+		/** Missing on a row stored before Deleted was a folder, until the inbox next changes. */
+		deleted: v.optional(v.number())
 	}).index('by_subscriber', ['subscriberId']),
 
 	/** A publisher's promotion. Its content lives in immutable `publicationRevisions`. */
@@ -942,7 +946,7 @@ export default defineSchema({
 		read: v.boolean(),
 		favorite: v.boolean(),
 		archived: v.boolean(),
-		/** Hidden by the subscriber: in no folder, but the record stays. */
+		/** Deleted by the subscriber: only in the Deleted folder, until they restore it. */
 		hidden: v.boolean(),
 		/** A test send to the member who made it. */
 		test: v.optional(v.literal(true)),
@@ -964,6 +968,8 @@ export default defineSchema({
 		.index('by_subscriber_archived', ['subscriberId', 'hidden', 'archived', 'receivedAt'])
 		.index('by_subscriber_unread', ['subscriberId', 'hidden', 'archived', 'read', 'receivedAt'])
 		.index('by_subscriber_favorite', ['subscriberId', 'hidden', 'favorite', 'receivedAt'])
+		// Deleted, which holds both inbox and archived ones.
+		.index('by_subscriber_hidden', ['subscriberId', 'hidden', 'receivedAt'])
 		// Publisher filter on Inbox and Archive; Unread filters `read` within it. Favorites with a
 		// publisher filter `by_subscriber_favorite` instead, as they span Inbox and Archive.
 		.index('by_subscriber_publisher', [

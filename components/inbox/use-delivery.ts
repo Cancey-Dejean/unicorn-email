@@ -7,17 +7,19 @@ import {
 	FlagIcon,
 	MailIcon,
 	StarIcon,
+	Trash2Icon,
+	Undo2Icon,
 	type LucideIcon
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { api } from '@/convex/_generated/api';
-import { keepPromotion } from '@/lib/offline/store';
+import { forgetDeliveries, keepPromotion } from '@/lib/offline/store';
 
 /** `pressed` is set only for a toggle (Favorite), for `aria-pressed` and its filled star. */
 export type ReaderAction = {
 	/** Stable across label changes, so a toggled button keeps keyboard focus. */
-	id: 'favorite' | 'archive' | 'unread' | 'report';
+	id: 'favorite' | 'archive' | 'delete' | 'unread' | 'report';
 	label: string;
 	icon: LucideIcon;
 	pressed?: boolean;
@@ -75,6 +77,11 @@ export function useDelivery(
 		// Again when it's updated while open (design 37).
 		const key = `${deliveryId}:${reader?.revisionNumber}`;
 		if (!reader || kept.current === key) return;
+		// A deleted one isn't kept; restoring it while open keeps it again.
+		if (reader.delivery.deleted) {
+			kept.current = null;
+			return;
+		}
 		kept.current = key;
 		keepPromotion({ ...reader.delivery, read: true }, reader.html, reader.css).catch(
 			(error: unknown) => console.error('Could not keep the promotion offline', error)
@@ -93,27 +100,52 @@ export function useDelivery(
 	}, [reader, deliveryId, fullScreen, opened]);
 
 	const delivery = reader?.delivery;
-	const set = (change: { favorite?: boolean; archived?: boolean; read?: boolean }) => {
+	const set = (change: {
+		favorite?: boolean;
+		archived?: boolean;
+		read?: boolean;
+		hidden?: boolean;
+	}) => {
 		if (!delivery) return;
 		update({ deliveryIds: [delivery._id], ...change }).catch((error: unknown) => {
 			console.error('Could not update the promotion', error);
 		});
 	};
+	const setDeleted = (deleted: boolean) => {
+		if (!delivery) return;
+		set({ hidden: deleted });
+		if (!deleted) return;
+		forgetDeliveries([delivery._id]).catch((error: unknown) =>
+			console.error('Could not drop the offline copy', error)
+		);
+	};
 
 	const actions: ReaderAction[] = delivery
 		? [
+				// Deleted: it's in no other folder, so only getting it back makes sense.
+				...(delivery.deleted
+					? []
+					: [
+							{
+								id: 'favorite' as const,
+								label: delivery.favorite ? 'Favorited' : 'Favorite',
+								icon: StarIcon,
+								pressed: delivery.favorite,
+								run: () => set({ favorite: !delivery.favorite })
+							},
+							{
+								id: 'archive' as const,
+								label: delivery.archived ? 'Unarchive' : 'Archive',
+								icon: delivery.archived ? ArchiveRestoreIcon : ArchiveIcon,
+								run: () => set({ archived: !delivery.archived })
+							}
+						]),
 				{
-					id: 'favorite',
-					label: delivery.favorite ? 'Favorited' : 'Favorite',
-					icon: StarIcon,
-					pressed: delivery.favorite,
-					run: () => set({ favorite: !delivery.favorite })
-				},
-				{
-					id: 'archive',
-					label: delivery.archived ? 'Unarchive' : 'Archive',
-					icon: delivery.archived ? ArchiveRestoreIcon : ArchiveIcon,
-					run: () => set({ archived: !delivery.archived })
+					// One button for both, so it keeps keyboard focus.
+					id: 'delete',
+					label: delivery.deleted ? 'Restore' : 'Delete',
+					icon: delivery.deleted ? Undo2Icon : Trash2Icon,
+					run: () => setDeleted(!delivery.deleted)
 				},
 				{ id: 'unread', label: 'Mark unread', icon: MailIcon, run: () => set({ read: false }) },
 				// A test send is the member's own, so there is nothing to report.

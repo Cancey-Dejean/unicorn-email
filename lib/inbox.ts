@@ -7,7 +7,8 @@ export const folders = [
 	{ value: 'inbox', label: 'Inbox' },
 	{ value: 'unread', label: 'Unread' },
 	{ value: 'favorites', label: 'Favorites' },
-	{ value: 'archive', label: 'Archive' }
+	{ value: 'archive', label: 'Archive' },
+	{ value: 'deleted', label: 'Deleted' }
 ] as const;
 export type Folder = (typeof folders)[number]['value'];
 

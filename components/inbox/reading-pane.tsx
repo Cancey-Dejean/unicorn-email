@@ -93,7 +93,7 @@ export function ReadingPane() {
 							onClick={action.run}
 						>
 							<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
-							{action.label}
+							<span className="sr-only sm:not-sr-only">{action.label}</span>
 						</Button>
 					))}
 					<Button

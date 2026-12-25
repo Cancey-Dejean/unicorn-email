@@ -28,15 +28,15 @@ Decisions locked for the MVP:
 
 ## Roles
 
-| Capability                                                  | SuperAdmin                      | Designer                | Subscriber | Visitor (signed out) |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- | -------------------- |
-| Approve / suspend publishers, take down promotions          | Yes, audited                    | No                      | No         | No                   |
-| Create, edit, preview, publish own publisher's promotions   | No (support access is post-MVP) | Yes, own publisher only | No         | No                   |
-| Set a promotion's visibility (Subscribers only / Public)    | No                              | Yes, own publisher only | No         | No                   |
-| See own publisher's audience                                | Audited                         | Aggregate counts only   | No         | No                   |
-| Browse brands; read public promotions                       | Yes                             | Yes                     | Yes        | Yes                  |
-| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
-| Compose / reply / forward                                   | No                              | No                      | No         | No                   |
+| Capability                                                             | SuperAdmin                      | Designer                | Subscriber | Visitor (signed out) |
+| ---------------------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- | -------------------- |
+| Approve / suspend publishers, take down promotions                     | Yes, audited                    | No                      | No         | No                   |
+| Create, edit, preview, publish own publisher's promotions              | No (support access is post-MVP) | Yes, own publisher only | No         | No                   |
+| Set a promotion's visibility (Subscribers only / Public)               | No                              | Yes, own publisher only | No         | No                   |
+| See own publisher's audience                                           | Audited                         | Aggregate counts only   | No         | No                   |
+| Browse brands; read public promotions                                  | Yes                             | Yes                     | Yes        | Yes                  |
+| Follow / unfollow publishers; read, favorite, archive, delete, restore | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
+| Compose / reply / forward                                              | No                              | No                      | No         | No                   |
 
 Authorization rules:
 
@@ -150,7 +150,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 ## Phase 3 — Subscriber inbox on real data
 
 - Tables: `subscriptions` (consent timestamp/source/revoked), `promotions`, `publicationRevisions`, `renderArtifacts`, `inboxDeliveries` (index `by_subscriber_received`, `by_campaign_subscriber`, search index on title/publisher).
-- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/hide.
+- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/delete. Deleted promotions move to a Deleted folder and can be restored.
 - Wire Phase 1 inbox screens; `/inbox/[deliveryId]` and `/inbox/[deliveryId]/expand` share one renderer; preserve filter and scroll; mark read on reader entry.
 - Follow/unfollow with consent record; unfollow stops future deliveries only.
 - Seeded, hand-reviewed artifacts until the studio exists.

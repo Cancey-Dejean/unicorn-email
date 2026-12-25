@@ -429,7 +429,8 @@ describe('takedown', () => {
 			inbox: 0,
 			unread: 0,
 			favorites: 0,
-			archive: 0
+			archive: 0,
+			deleted: 0
 		});
 		// Someone else's delivery still reads as not theirs, taken down or not.
 		expect(await as('designer').query(api.inbox.get, { deliveryId })).toBeNull();
@@ -782,13 +783,14 @@ describe('reports', () => {
 		expect(
 			await errorCode(t.mutation(api.inbox.report, { deliveryId: first, reason: 'Other' }))
 		).toBe('UNAUTHENTICATED');
-		// A taken-down promotion can't be reported; a hidden delivery isn't theirs to report.
+		// A taken-down promotion can't be reported; one they deleted still can.
 		await admin.mutation(api.admin.takeDown, { promotionId, reason: 'Impersonation' });
 		expect(await report('Impersonation')).toBe('NOT_FOUND');
 		await admin.mutation(api.admin.restore, { promotionId });
 		await subscriber.mutation(api.inbox.update, { deliveryIds: [first], hidden: true });
-		expect(await report('Impersonation')).toBe('NOT_FOUND');
 		expect(await t.run((ctx) => ctx.db.query('promotionReports').collect())).toEqual([]);
+		await subscriber.mutation(api.inbox.report, { deliveryId: first, reason: 'Impersonation' });
+		expect(await t.run((ctx) => ctx.db.query('promotionReports').collect())).toHaveLength(1);
 	});
 
 	test("a test send can't be reported", async () => {

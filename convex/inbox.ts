@@ -10,7 +10,7 @@ import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { bump } from './lib/promotionStats';
-import { change as countsChange, inboxChanged, visibleCounts } from './lib/inboxCounts';
+import { change as countsChange, inboxChanged, noCounts, visibleCounts } from './lib/inboxCounts';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import { ownLabel } from './labels';
@@ -53,6 +53,8 @@ const row = v.object({
 	read: v.boolean(),
 	favorite: v.boolean(),
 	archived: v.boolean(),
+	/** The caller deleted it: it is only in Deleted, until they restore it. */
+	deleted: v.boolean(),
 	/** A test send from the caller's own publisher (issue 50). */
 	test: v.boolean(),
 	/** The caller's labels on it (issue 72). */
@@ -75,6 +77,7 @@ function toRow(
 		read: d.read,
 		favorite: d.favorite,
 		archived: d.archived,
+		deleted: d.hidden,
 		test: d.test === true,
 		labelIds
 	};
@@ -117,7 +120,6 @@ type Filters = {
 /** Whether a delivery passes the filters, for lists read some other way than its folder index. */
 function passes(d: Doc<'inboxDeliveries'>, { folder, publisherId, unread }: Filters) {
 	return (
-		!d.hidden &&
 		belongsIn(d, folder) &&
 		(publisherId === undefined || d.publisherId === publisherId) &&
 		(!unread || !d.read)
@@ -137,8 +139,8 @@ async function withLabel(
 }
 
 /**
- * The caller's delivery, or null when it is someone else's, hidden or doesn't exist. Takes any
- * string, as the reader's comes from the URL: one that isn't a delivery ID is simply not found.
+ * The caller's delivery, or null when it is someone else's or doesn't exist. One they deleted
+ * is still theirs, to read or restore. Takes any string, as the reader's comes from the URL: one that isn't a delivery ID is simply not found.
  */
 async function ownDelivery(
 	ctx: QueryCtx,
@@ -147,7 +149,7 @@ async function ownDelivery(
 ): Promise<Doc<'inboxDeliveries'> | null> {
 	const id = ctx.db.normalizeId('inboxDeliveries', deliveryId);
 	const delivery = id && (await ctx.db.get(id));
-	if (delivery === null || delivery.subscriberId !== subscriberId || delivery.hidden) return null;
+	if (delivery === null || delivery.subscriberId !== subscriberId) return null;
 	return delivery;
 }
 
@@ -183,6 +185,15 @@ function inFolder(
 				? range.gte('receivedAt', around.at)
 				: range.lte('receivedAt', around.at);
 
+	if (folder === 'deleted') {
+		const deleted = deliveries
+			.withIndex('by_subscriber_hidden', (q) =>
+				bounded(q.eq('subscriberId', subscriberId).eq('hidden', true))
+			)
+			.order(order);
+		if (publisherId === undefined) return deleted;
+		return deleted.filter((q) => q.eq(q.field('publisherId'), publisherId));
+	}
 	if (folder === 'favorites') {
 		// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
 		// favorites to keep them newest first.
@@ -273,13 +284,14 @@ export const counts = query({
 		inbox: v.number(),
 		unread: v.number(),
 		favorites: v.number(),
-		archive: v.number()
+		archive: v.number(),
+		deleted: v.number()
 	}),
 	handler: async (ctx) => {
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
-		if (user === null) return { inbox: 0, unread: 0, favorites: 0, archive: 0 };
+		if (user === null) return noCounts;
 		return await visibleCounts(ctx, user._id);
 	}
 });
@@ -424,10 +436,11 @@ export const search = query({
 		const page = await ctx.db
 			.query('inboxDeliveries')
 			.withSearchIndex('search_title_publisher', (q) => {
-				let s = q.search('searchText', text).eq('subscriberId', user._id).eq('hidden', false);
+				let s = q.search('searchText', text).eq('subscriberId', user._id);
+				s = s.eq('hidden', folder === 'deleted');
 				if (publisherId !== undefined) s = s.eq('publisherId', publisherId);
-				s =
-					folder === 'favorites' ? s.eq('favorite', true) : s.eq('archived', folder === 'archive');
+				if (folder === 'favorites') s = s.eq('favorite', true);
+				else if (folder !== 'deleted') s = s.eq('archived', folder === 'archive');
 				return folder === 'unread' || unread ? s.eq('read', false) : s;
 			})
 			.paginate(paginationOpts);
@@ -489,7 +502,7 @@ export const get = query({
 export const maxStillHere = 700;
 
 /**
- * Which of these deliveries the caller can still read (issue 73): their own, not hidden, and not
+ * Which of these deliveries a device should keep (issue 73): the caller's own, not deleted, and not
  * taken down. A device keeps promotions to read offline and drops the rest when it's back online,
  * so nothing removed stays readable there.
  */
@@ -506,7 +519,7 @@ export const stillHere = query({
 		const found: Doc<'inboxDeliveries'>[] = [];
 		for (const id of new Set(deliveryIds)) {
 			const delivery = await ownDelivery(ctx, user._id, id);
-			if (delivery) found.push(delivery);
+			if (delivery && !delivery.hidden) found.push(delivery);
 		}
 		return (await withoutTakenDown(ctx, found)).map((d) => d._id);
 	}
@@ -666,9 +679,10 @@ export const report = mutation({
 export const maxUpdate = 100;
 
 /**
- * Sets read, favorite, archived or hidden on some of the caller's deliveries, for the reader
+ * Sets read, favorite, archived or hidden (deleted) on some of the caller's deliveries, for the reader
  * and the list's bulk actions. Throws `NOT_FOUND`, changing nothing, if any ID isn't the
- * caller's. Hiding takes a delivery out of every folder; the record stays.
+ * caller's. Deleting moves a delivery to Deleted and out of every other folder;
+ * restoring it puts it back where it was, with its flags as they were.
  */
 export const update = mutation({
 	args: {
@@ -676,7 +690,7 @@ export const update = mutation({
 		read: v.optional(v.boolean()),
 		favorite: v.optional(v.boolean()),
 		archived: v.optional(v.boolean()),
-		hidden: v.optional(v.literal(true))
+		hidden: v.optional(v.boolean())
 	},
 	returns: v.null(),
 	handler: async (ctx, { deliveryIds, ...change }) => {

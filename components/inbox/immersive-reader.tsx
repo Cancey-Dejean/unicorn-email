@@ -13,6 +13,7 @@ import { PromotionView } from '@/components/promotion-view';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { VerifiedMark } from '@/components/verified-mark';
 import { api } from '@/convex/_generated/api';
 import {
@@ -29,6 +30,27 @@ import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
 import { ReaderSkeleton, readerRemoved, readerUnavailable, StateMessage } from './states';
 import { useDelivery } from './use-delivery';
+
+/** An icon button in the top bar, named by its tooltip on hover or keyboard focus. */
+function IconAction({ label, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label={label}
+						focusableWhenDisabled
+						className="aria-disabled:opacity-50"
+						{...props}
+					/>
+				}
+			/>
+			<TooltipContent side="bottom">{label}</TooltipContent>
+		</Tooltip>
+	);
+}
 
 /** Back to Inbox, with the folder and filters the reader was opened from. */
 function BackToInbox() {
@@ -53,7 +75,10 @@ export function ReaderChrome({
 		<div className="flex h-svh flex-col bg-background">
 			<header className="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:px-4">
 				<BackToInbox />
-				<Separator orientation="vertical" className="mx-1 hidden sm:block data-vertical:h-5" />
+				<Separator
+					orientation="vertical"
+					className="mx-1 hidden sm:block data-vertical:h-5 data-vertical:self-center"
+				/>
 				{loading ? (
 					<>
 						<Skeleton className="size-7 rounded-full" />
@@ -111,7 +136,10 @@ export function ImmersiveReader() {
 		<div className="flex h-svh flex-col bg-background">
 			<header className="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:px-4">
 				<BackToInbox />
-				<Separator orientation="vertical" className="mx-1 hidden sm:block data-vertical:h-5" />
+				<Separator
+					orientation="vertical"
+					className="mx-1 hidden sm:block data-vertical:h-5 data-vertical:self-center"
+				/>
 				<PublisherAvatar name={delivery.publisherName} className="size-7" />
 				<div className="min-w-0">
 					<h1 className="truncate text-sm font-medium">
@@ -128,51 +156,47 @@ export function ImmersiveReader() {
 				</div>
 
 				<div className="ms-auto hidden items-center gap-1 sm:flex">
-					{actions.map((action) => (
-						<Button
-							key={action.id}
-							variant="ghost"
-							size="sm"
-							aria-pressed={action.pressed}
-							disabled={action.disabled}
-							focusableWhenDisabled
-							className="aria-disabled:opacity-50"
-							onClick={action.run}
-						>
-							<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
-							<span className="hidden lg:inline">{action.label}</span>
-							<span className="sr-only lg:hidden">{action.label}</span>
-						</Button>
-					))}
-					{place ? (
-						<>
-							<Separator orientation="vertical" className="mx-1 data-vertical:h-5" />
-							{/* Unknown deep in a very large folder (issue 80): previous and next still work. */}
-							{place.position !== null && place.total !== null ? (
-								<span className="text-xs text-muted-foreground tabular-nums">
-									{place.position} of {place.total}
-								</span>
-							) : null}
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								aria-label="Previous promotion"
-								disabled={!place.previousId}
-								onClick={() => go(place.previousId)}
+					<TooltipProvider delay={300}>
+						{actions.map((action) => (
+							<IconAction
+								key={action.id}
+								label={action.label}
+								aria-pressed={action.pressed}
+								disabled={action.disabled}
+								onClick={action.run}
 							>
-								<ChevronUpIcon />
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								aria-label="Next promotion"
-								disabled={!place.nextId}
-								onClick={() => go(place.nextId)}
-							>
-								<ChevronDownIcon />
-							</Button>
-						</>
-					) : null}
+								<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
+							</IconAction>
+						))}
+						{place ? (
+							<>
+								<Separator
+									orientation="vertical"
+									className="mx-1 data-vertical:h-5 data-vertical:self-center"
+								/>
+								{/* Unknown deep in a very large folder (issue 80): previous and next still work. */}
+								{place.position !== null && place.total !== null ? (
+									<span className="text-xs text-muted-foreground tabular-nums">
+										{place.position} of {place.total}
+									</span>
+								) : null}
+								<IconAction
+									label="Previous promotion"
+									disabled={!place.previousId}
+									onClick={() => go(place.previousId)}
+								>
+									<ChevronUpIcon />
+								</IconAction>
+								<IconAction
+									label="Next promotion"
+									disabled={!place.nextId}
+									onClick={() => go(place.nextId)}
+								>
+									<ChevronDownIcon />
+								</IconAction>
+							</>
+						) : null}
+					</TooltipProvider>
 				</div>
 			</header>
 

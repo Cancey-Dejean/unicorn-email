@@ -30,8 +30,16 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VerifiedMark } from '@/components/verified-mark';
-import { folders, formatReceived, frameTitle, isFolder, viewFrom, type Folder } from '@/lib/inbox';
-import { countIn, rowsIn, type KeptPromotion, type KeptRow } from '@/lib/offline/logic';
+import { formatReceived, frameTitle, viewFrom } from '@/lib/inbox';
+import {
+	countIn,
+	isOfflineFolder,
+	offlineFolders,
+	rowsIn,
+	type KeptPromotion,
+	type KeptRow,
+	type OfflineFolder
+} from '@/lib/offline/logic';
 import {
 	changeOffline,
 	emptySnapshot,
@@ -74,7 +82,9 @@ const change = (deliveryId: string, next: Parameters<typeof changeOffline>[1]) =
 export function OfflineInbox() {
 	const kept = useKept();
 	const view = viewFrom(useSearchParams());
-	const [folder, setFolder] = useState<Folder>(view.folder);
+	const [folder, setFolder] = useState<OfflineFolder>(
+		isOfflineFolder(view.folder) ? view.folder : 'inbox'
+	);
 	// A promotion that was open in the reading pane stays open, from this device's copy.
 	const paneId = usePathname().match(/^\/inbox\/([^/]+)/)?.[1] ?? null;
 	const [openId, setOpenId] = useState<string | null>(paneId);
@@ -102,9 +112,9 @@ export function OfflineInbox() {
 		<>
 			<SiteHeader title="Inbox" />
 			<nav aria-label="Folders" className="flex h-12 shrink-0 items-center border-b px-4">
-				<Tabs value={folder} onValueChange={(value) => isFolder(value) && setFolder(value)}>
+				<Tabs value={folder} onValueChange={(value) => isOfflineFolder(value) && setFolder(value)}>
 					<TabsList aria-label="Folders">
-						{folders.map((f) => (
+						{offlineFolders.map((f) => (
 							<TabsTrigger key={f.value} value={f.value}>
 								{f.label}{' '}
 								<span className="text-muted-foreground tabular-nums">
