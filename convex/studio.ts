@@ -5,6 +5,8 @@ import { isEnabled } from './featureFlags';
 import { followerCount } from './campaigns';
 import { openTest } from './lib/subjectTests';
 import { publisherCount } from './lib/topics';
+import { contentLinkResult, linkExpiry } from './lib/contentLinks';
+import { signedInteractiveLink } from './lib/interactiveLinks';
 import { sentAt, updatable } from './lib/updates';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 import { promotionVisibility } from './schema';
@@ -226,5 +228,27 @@ export const published = query({
 		const artifact = revision && (await ctx.db.get(revision.artifactId));
 		if (!revision || !artifact) return null;
 		return { title: revision.title, html: artifact.html, css: artifact.css };
+	}
+});
+
+/**
+ * A signed link to a published promotion's current interactive version on the frames server
+ * (ADR-004, issue 76), for Preview, by the same rules as readers get one. Null when there's none
+ * to show (`signedInteractiveLink` says when); Preview then shows the static version.
+ */
+export const interactiveLink = query({
+	args: { promotionId: v.id('promotions'), window: v.number() },
+	returns: contentLinkResult,
+	handler: async (ctx, { promotionId, window }) => {
+		const promotion = await ctx.db.get(promotionId);
+		if (promotion === null) return null;
+		await requirePublisherMember(ctx, promotion.publisherId);
+		const expires = linkExpiry(window, Date.now());
+		if (expires === null || promotion.status === 'removed') return null;
+		const revision = promotion.currentRevisionId
+			? await ctx.db.get(promotion.currentRevisionId)
+			: null;
+		if (revision === null) return null;
+		return signedInteractiveLink(ctx, { promotionId, revision, expires });
 	}
 });

@@ -53,6 +53,7 @@ async function seed({ flag = true, interactive = true } = {}) {
 			description: 'Test publisher.',
 			createdBy: designer
 		});
+		await ctx.db.insert('publisherMemberships', { publisherId, userId: designer, role: 'owner' });
 		await recordConsent(ctx, { subscriberId: subscriber, publisherId, source: 'seed' });
 		const promotionId = await ctx.db.insert('promotions', {
 			publisherId,
@@ -95,7 +96,7 @@ async function seed({ flag = true, interactive = true } = {}) {
 	});
 	const as = (clerkId: string) =>
 		t.withIdentity({ issuer: 'clerk', subject: clerkId, tokenIdentifier: `clerk|${clerkId}` });
-	/** The link each of the three queries gives, as the reader, the public and the admin. */
+	/** The link each of the four queries gives, as the reader, the public, the admin and the studio. */
 	const links = async () => ({
 		inbox: await as('subscriber').query(api.inbox.interactiveLink, {
 			deliveryId: ids.deliveryId,
@@ -107,6 +108,10 @@ async function seed({ flag = true, interactive = true } = {}) {
 			window
 		}),
 		admin: await as('admin').query(api.admin.interactiveLink, {
+			promotionId: ids.promotionId,
+			window
+		}),
+		studio: await as('designer').query(api.studio.interactiveLink, {
 			promotionId: ids.promotionId,
 			window
 		})
@@ -141,6 +146,9 @@ describe('interactive links', () => {
 		await expect(
 			as('other').query(api.admin.interactiveLink, { promotionId, window })
 		).rejects.toThrow();
+		await expect(
+			as('other').query(api.studio.interactiveLink, { promotionId, window })
+		).rejects.toThrow();
 		await t.run((ctx) => ctx.db.patch(promotionId, { visibility: 'subscribers' }));
 		expect(
 			await t.query(api.brands.interactiveLink, { slug: 'alder-oak', promotionId, window })
@@ -156,12 +164,12 @@ describe('interactive links', () => {
 
 	test('a promotion with no interactive version gets no link', async () => {
 		const { links } = await seed({ interactive: false });
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 
 	test('the flag off stops every link at once', async () => {
 		const { links } = await seed({ flag: false });
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 
 	test('a component withdrawn since it was published stops the links for it', async () => {
@@ -172,7 +180,7 @@ describe('interactive links', () => {
 				manifest: [{ name: 'sample', version: '0.9.0', props: { label: 'Ends' } }]
 			})
 		);
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 
 	test('a component no longer in the registry stops the links for it', async () => {
@@ -182,22 +190,22 @@ describe('interactive links', () => {
 				manifest: [{ name: 'carousel', version: '1.0.0', props: {} }]
 			})
 		);
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 
 	test('a promotion taken down gets no link', async () => {
 		const { links, t, promotionId } = await seed();
 		await t.run((ctx) => ctx.db.patch(promotionId, { status: 'removed' }));
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 
 	test('without a signing secret or frames origin, there are no links', async () => {
 		const { links } = await seed();
 		vi.stubEnv('FRAMES_ORIGIN', '');
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 		vi.stubEnv('FRAMES_ORIGIN', frames);
 		vi.stubEnv('CONTENT_SIGNING_SECRET', '');
-		expect(await links()).toEqual({ inbox: null, brand: null, admin: null });
+		expect(await links()).toEqual({ inbox: null, brand: null, admin: null, studio: null });
 	});
 });
 

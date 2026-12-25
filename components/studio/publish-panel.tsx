@@ -788,7 +788,8 @@ export function PublishPanel({
 						_id: info.promotionId,
 						title: info.subject,
 						status: 'published',
-						preview: undefined
+						preview: undefined,
+						draftId: templateId
 					}}
 					onClose={() => setPreviewing(false)}
 				/>
