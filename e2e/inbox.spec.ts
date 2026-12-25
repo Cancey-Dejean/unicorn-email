@@ -61,12 +61,14 @@ test('the folder and the list position survive a trip to the reader', async ({ p
 	await page.goto('/inbox?folder=inbox');
 	await expect(row(page, stride.title)).toBeVisible();
 
+	// Scrolled to the row that opens, not the end: the inbox may hold more than the seed gave it,
+	// and clicking a row out of view would scroll the list again.
 	const viewport = listViewport(page);
-	await viewport.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+	const last = 'Pack list: three days on the coast trail';
+	await row(page, last).evaluate((element) => element.scrollIntoView({ block: 'center' }));
 	const scrolled = await viewport.evaluate((element) => element.scrollTop);
 	expect(scrolled).toBeGreaterThan(0);
 
-	const last = 'Pack list: three days on the coast trail';
 	await row(page, last).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Expand' }).click();
 	await expect(page).toHaveURL(/\/expand$/);

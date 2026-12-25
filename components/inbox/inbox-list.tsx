@@ -15,7 +15,6 @@ import {
 	BookmarkIcon,
 	BookmarkXIcon,
 	ChevronDownIcon,
-	EyeOffIcon,
 	MailIcon,
 	MailOpenIcon,
 	MoreHorizontalIcon,
@@ -23,6 +22,8 @@ import {
 	SearchIcon,
 	StarIcon,
 	TagIcon,
+	Trash2Icon,
+	Undo2Icon,
 	Volume2Icon,
 	RefreshCwIcon,
 	VolumeXIcon,
@@ -77,9 +78,10 @@ import {
 } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { EmptyInbox } from './empty-inbox';
+import { EraseDialog, type Erasing } from './erase-dialog';
 import { readPosition, writePosition } from './list-position';
 import { LabelChip, LabelDot, LabelList, type Label } from './organize/labels';
-import { keepRows } from '@/lib/offline/store';
+import { forgetDeliveries, keepRows } from '@/lib/offline/store';
 import { InstallApp } from './install-app';
 import { useSynced } from './offline/sync';
 import { MuteDialog, type Muting } from './organize/mute-dialog';
@@ -97,7 +99,7 @@ import { TestBadge } from './test-badge';
 import { emptyFolder, noResults, SkeletonTable, StateMessage } from './states';
 
 type Row = FunctionReturnType<typeof api.inbox.list>['page'][number];
-type Flags = { read?: boolean; favorite?: boolean; archived?: boolean; hidden?: true };
+type Flags = { read?: boolean; favorite?: boolean; archived?: boolean; hidden?: boolean };
 
 /** The element that scrolls inside a `ScrollArea`. */
 const viewportOf = (area: HTMLElement | null) =>
@@ -155,17 +157,18 @@ export function InboxList() {
 		{ initialNumItems }
 	);
 	const { results, status, loadMore } = view.q ? searched : listed;
+	const inDeleted = view.folder === 'deleted';
 	const unreadOnly = view.folder === 'unread' || view.unread;
 	const rows = useStickyOpenRow(results, unreadOnly && !view.q ? openId : null);
 	const [synced, dismissSynced] = useSynced();
 	// The latest copy of each row shown is kept on this device for the offline inbox (issue 73).
 	const keepShown = useEffectEvent(() => {
-		keepRows(results).catch((error: unknown) =>
+		keepRows(results.filter((r) => !r.deleted)).catch((error: unknown) =>
 			console.error('Could not keep rows offline', error)
 		);
 	});
 	const shownRows = results
-		.map((r) => `${r._id}:${+r.read}${+r.favorite}${+r.archived}:${r.title}`)
+		.map((r) => `${r._id}:${+r.read}${+r.favorite}${+r.archived}${+r.deleted}:${r.title}`)
 		.join(',');
 	useEffect(() => keepShown(), [shownRows]);
 
@@ -179,7 +182,11 @@ export function InboxList() {
 		const position = readPosition(query);
 		if (!position) return;
 		const element = viewportOf(area.current);
-		if (element && element.scrollTop === 0) element.scrollTop = position.scrollTop;
+		// Back from a reader, always: the loading rows are shorter than the list, so the browser may
+		// have moved it up to fit them. Otherwise only a list at its top, not one scrolled since.
+		if (element && (position.openedId || element.scrollTop === 0)) {
+			element.scrollTop = position.scrollTop;
+		}
 		if (!position.openedId) return;
 		const opened = element?.querySelector<HTMLElement>(
 			`[data-delivery-id="${position.openedId}"] [data-row-open]`
@@ -235,6 +242,8 @@ export function InboxList() {
 			for (let i = 0; i < ids.length; i += batchSize) {
 				await update({ deliveryIds: ids.slice(i, i + batchSize), ...flags });
 			}
+			// A deleted promotion isn't kept to read offline.
+			if (flags.hidden) await forgetDeliveries(ids);
 		} catch (error) {
 			console.error('Could not update promotions', error);
 		}
@@ -250,6 +259,8 @@ export function InboxList() {
 	const [page, setPage] = useState<PalettePage>('root');
 	const [help, setHelp] = useState(false);
 	const [muting, setMuting] = useState<Muting[]>([]);
+	/** Being asked about: deleting these permanently. */
+	const [erasing, setErasing] = useState<Erasing[]>([]);
 	const [labelling, setLabelling] = useState(false);
 	// Save as view, in the filter row; Add view, beside the tabs.
 	const [saving, setSaving] = useState(false);
@@ -309,7 +320,14 @@ export function InboxList() {
 		const ids = targets();
 		const chosen = rowsOf(ids);
 		if (!chosen.length) return;
+		// In Deleted, a promotion can't be archived, favorited or labelled.
+		if (inDeleted && !['delete', 'erase', 'read', 'mute'].includes(action)) return;
 		switch (action) {
+			case 'delete':
+				void change(ids, { hidden: !inDeleted });
+				return setChecked([]);
+			case 'erase':
+				return setErasing(chosen.filter((r) => r.deleted));
 			case 'archive':
 				void change(ids, { archived: !chosen.every((r) => r.archived) });
 				return setChecked([]);
@@ -330,6 +348,7 @@ export function InboxList() {
 			previous: () => run('previous'),
 			select: () => run('select'),
 			archive: () => run('archive'),
+			delete: () => run('delete'),
 			favorite: () => run('favorite'),
 			read: () => run('read'),
 			label: () => run('label'),
@@ -393,9 +412,12 @@ export function InboxList() {
 						{folders.map((folder) => (
 							<TabsTrigger key={folder.value} value={folder.value}>
 								{folder.label}{' '}
-								<span className="text-muted-foreground tabular-nums">
-									{counts?.[folder.value] ?? ''}
-								</span>
+								{counts ? (
+									// A circle for one digit, widening to a pill for more.
+									<span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs text-foreground tabular-nums">
+										{counts[folder.value].toLocaleString('en-US')}
+									</span>
+								) : null}
 							</TabsTrigger>
 						))}
 					</TabsList>
@@ -438,45 +460,59 @@ export function InboxList() {
 							<MailOpenIcon />
 							<span className="sr-only lg:not-sr-only">Mark read</span>
 						</Button>
-						<Button variant="outline" size="sm" onClick={() => bulk({ favorite: true })}>
-							<StarIcon />
-							<span className="sr-only lg:not-sr-only">Favorite</span>
-						</Button>
-						{view.folder === 'archive' ? (
-							<Button variant="outline" size="sm" onClick={() => bulk({ archived: false })}>
-								<ArchiveRestoreIcon />
-								<span className="sr-only sm:not-sr-only">Unarchive</span>
-							</Button>
-						) : (
-							<Button variant="outline" size="sm" onClick={() => bulk({ archived: true })}>
-								<ArchiveIcon />
-								<span className="sr-only sm:not-sr-only">Archive</span>
-							</Button>
+						{inDeleted ? null : (
+							<>
+								<Button variant="outline" size="sm" onClick={() => bulk({ favorite: true })}>
+									<StarIcon />
+									<span className="sr-only lg:not-sr-only">Favorite</span>
+								</Button>
+								{view.folder === 'archive' ? (
+									<Button variant="outline" size="sm" onClick={() => bulk({ archived: false })}>
+										<ArchiveRestoreIcon />
+										<span className="sr-only sm:not-sr-only">Unarchive</span>
+									</Button>
+								) : (
+									<Button variant="outline" size="sm" onClick={() => bulk({ archived: true })}>
+										<ArchiveIcon />
+										<span className="sr-only sm:not-sr-only">Archive</span>
+									</Button>
+								)}
+								<Popover open={labelling} onOpenChange={setLabelling}>
+									<PopoverTrigger render={<Button variant="outline" size="sm" />}>
+										<TagIcon />
+										<span className="sr-only sm:not-sr-only">Label</span>
+									</PopoverTrigger>
+									<PopoverContent align="start" className="w-64 p-0">
+										<LabelList
+											labels={labels ?? []}
+											deliveryIds={checked}
+											applied={applied(checked)}
+											onDone={() => setLabelling(false)}
+										/>
+									</PopoverContent>
+								</Popover>
+								{mutingFor(checked).length ? (
+									<Button variant="outline" size="sm" onClick={() => setMuting(mutingFor(checked))}>
+										<VolumeXIcon />
+										<span className="sr-only sm:not-sr-only">Mute</span>
+									</Button>
+								) : null}
+							</>
 						)}
-						<Popover open={labelling} onOpenChange={setLabelling}>
-							<PopoverTrigger render={<Button variant="outline" size="sm" />}>
-								<TagIcon />
-								<span className="sr-only sm:not-sr-only">Label</span>
-							</PopoverTrigger>
-							<PopoverContent align="start" className="w-64 p-0">
-								<LabelList
-									labels={labels ?? []}
-									deliveryIds={checked}
-									applied={applied(checked)}
-									onDone={() => setLabelling(false)}
-								/>
-							</PopoverContent>
-						</Popover>
-						{mutingFor(checked).length ? (
-							<Button variant="outline" size="sm" onClick={() => setMuting(mutingFor(checked))}>
-								<VolumeXIcon />
-								<span className="sr-only sm:not-sr-only">Mute</span>
+						<Button variant="outline" size="sm" onClick={() => bulk({ hidden: !inDeleted })}>
+							{inDeleted ? <Undo2Icon /> : <Trash2Icon />}
+							<span className="sr-only sm:not-sr-only">{inDeleted ? 'Restore' : 'Delete'}</span>
+						</Button>
+						{inDeleted ? (
+							<Button
+								variant="destructive"
+								size="sm"
+								onClick={() => setErasing(rowsOf(checked).filter((r) => r.deleted))}
+							>
+								<Trash2Icon />
+								<span className="sr-only sm:not-sr-only">Delete permanently</span>
 							</Button>
 						) : null}
-						<Button variant="outline" size="sm" onClick={() => bulk({ hidden: true })}>
-							<EyeOffIcon />
-							<span className="sr-only sm:not-sr-only">Hide</span>
-						</Button>
 						<Button variant="ghost" size="sm" className="ms-auto" onClick={() => setChecked([])}>
 							Clear
 						</Button>
@@ -648,6 +684,7 @@ export function InboxList() {
 									}
 									onOpen={() => open(row._id)}
 									onChange={(flags) => void change([row._id], flags)}
+									onErase={() => setErasing([row])}
 									onLabel={() => openPalette('label', row._id)}
 									onMute={() => setMuting([{ _id: row.publisherId, name: row.publisherName }])}
 									onUnmute={() => void setMuted({ publisherId: row.publisherId, muted: false })}
@@ -681,6 +718,11 @@ export function InboxList() {
 				onSaveSearch={() => setSaving(true)}
 			/>
 			<ShortcutsDialog open={help} onOpenChange={setHelp} />
+			<EraseDialog
+				promotions={erasing}
+				onClose={() => setErasing([])}
+				onErased={() => setChecked([])}
+			/>
 			<MuteDialog
 				publishers={muting}
 				onOpenChange={(isOpen) => {
@@ -717,6 +759,7 @@ function DeliveryRow({
 	onCheck,
 	onOpen,
 	onChange,
+	onErase,
 	onLabel,
 	onMute,
 	onUnmute
@@ -729,6 +772,7 @@ function DeliveryRow({
 	onCheck: () => void;
 	onOpen: () => void;
 	onChange: (flags: Flags) => void;
+	onErase: () => void;
 	onLabel: () => void;
 	onMute: () => void;
 	onUnmute: () => void;
@@ -803,19 +847,21 @@ function DeliveryRow({
 				</button>
 			</TableCell>
 			<TableCell onClick={(event) => event.stopPropagation()}>
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label={row.favorite ? 'Remove from favorites' : 'Add to favorites'}
-					aria-pressed={row.favorite}
-					onClick={() => onChange({ favorite: !row.favorite })}
-				>
-					<StarIcon
-						className={cn(
-							row.favorite ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/50'
-						)}
-					/>
-				</Button>
+				{row.deleted ? null : (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label={row.favorite ? 'Remove from favorites' : 'Add to favorites'}
+						aria-pressed={row.favorite}
+						onClick={() => onChange({ favorite: !row.favorite })}
+					>
+						<StarIcon
+							className={cn(
+								row.favorite ? 'fill-amber-500 text-amber-500' : 'text-muted-foreground/50'
+							)}
+						/>
+					</Button>
+				)}
 			</TableCell>
 			<TableCell className="hidden text-end text-muted-foreground md:table-cell">
 				{received}
@@ -830,26 +876,43 @@ function DeliveryRow({
 					<DropdownMenuContent align="end" className="w-64">
 						<DropdownMenuGroup>
 							<DropdownMenuLabel className="truncate">{row.title}</DropdownMenuLabel>
-							<DropdownMenuItem onClick={onLabel}>
-								<TagIcon />
-								Label…
-								<DropdownMenuShortcut>{keysOf('label')}</DropdownMenuShortcut>
-							</DropdownMenuItem>
+							{row.deleted ? null : (
+								<DropdownMenuItem onClick={onLabel}>
+									<TagIcon />
+									Label…
+									<DropdownMenuShortcut>{keysOf('label')}</DropdownMenuShortcut>
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem onClick={() => onChange({ read: unread })}>
 								{unread ? <MailOpenIcon /> : <MailIcon />}
 								{unread ? 'Mark read' : 'Mark unread'}
 								<DropdownMenuShortcut>{keysOf('read')}</DropdownMenuShortcut>
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={() => onChange({ archived: !row.archived })}>
-								{row.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-								{row.archived ? 'Move to Inbox' : 'Archive'}
-								<DropdownMenuShortcut>{keysOf('archive')}</DropdownMenuShortcut>
+							{row.deleted ? null : (
+								<>
+									<DropdownMenuItem onClick={() => onChange({ archived: !row.archived })}>
+										{row.archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+										{row.archived ? 'Move to Inbox' : 'Archive'}
+										<DropdownMenuShortcut>{keysOf('archive')}</DropdownMenuShortcut>
+									</DropdownMenuItem>
+									<DropdownMenuItem onClick={() => onChange({ favorite: !row.favorite })}>
+										<StarIcon />
+										{row.favorite ? 'Remove from favorites' : 'Favorite'}
+										<DropdownMenuShortcut>{keysOf('favorite')}</DropdownMenuShortcut>
+									</DropdownMenuItem>
+								</>
+							)}
+							<DropdownMenuItem onClick={() => onChange({ hidden: !row.deleted })}>
+								{row.deleted ? <Undo2Icon /> : <Trash2Icon />}
+								{row.deleted ? 'Restore' : 'Delete'}
+								<DropdownMenuShortcut>{keysOf('delete')}</DropdownMenuShortcut>
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={() => onChange({ favorite: !row.favorite })}>
-								<StarIcon />
-								{row.favorite ? 'Remove from favorites' : 'Favorite'}
-								<DropdownMenuShortcut>{keysOf('favorite')}</DropdownMenuShortcut>
-							</DropdownMenuItem>
+							{row.deleted ? (
+								<DropdownMenuItem variant="destructive" onClick={onErase}>
+									<Trash2Icon />
+									Delete permanently…
+								</DropdownMenuItem>
+							) : null}
 						</DropdownMenuGroup>
 						{followed ? (
 							<>

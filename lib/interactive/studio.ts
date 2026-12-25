@@ -7,9 +7,11 @@
 // would refuse, or the other way round.
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Doc } from '../../convex/_generated/dataModel';
+import { assetPath } from '../../convex/lib/assets';
 import { maxManifestComponents } from '../../convex/lib/interactive/manifest';
-import { validateProps } from '../../convex/lib/interactive/props';
+import { validateProps, type PropSchema } from '../../convex/lib/interactive/props';
 import { sanitizeFragment, slotTag } from '../../convex/lib/sanitize/html';
+import { isAllowedUrl } from '../../convex/lib/sanitize/urls';
 import type { RegistryEntry } from './registry';
 import type { QuizProps } from './runtime/quiz';
 import { studioDocs } from './studio-docs';
@@ -55,6 +57,15 @@ export function removeSlot(html: string, index: number) {
 	return html.slice(0, range.from) + html.slice(to);
 }
 
+/** `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+	const next = [...list];
+	const [item] = next.splice(from, 1);
+	if (item === undefined) return next;
+	next.splice(to, 0, item);
+	return next;
+}
+
 /** A first static version: the interactive HTML with each slot marked for its text. */
 export function staticFromInteractive(html: string) {
 	let index = 0;
@@ -67,6 +78,9 @@ export function staticFromInteractive(html: string) {
 	}
 	return out + html.slice(at);
 }
+
+/** The publisher's uploads: where their URLs start, and their IDs, when they have been read. */
+export type DraftAssets = { origin: string; ids?: ReadonlySet<string> };
 
 export type StudioProblem = {
 	id: string;
@@ -116,6 +130,46 @@ function valueAt(props: unknown, path: string): unknown {
 	return value;
 }
 
+/**
+ * The image props in `value` with an address the reader's frame won't load: it loads images only
+ * from Unicorn Email, so another site can't learn who opened the promotion (ADR-002).
+ */
+function unloadableImages(
+	schema: PropSchema,
+	value: unknown,
+	{ origin, ids }: DraftAssets,
+	path = ''
+): { field: string; why: 'remote' | 'missing' }[] {
+	const at = (key: string | number) => (path ? `${path}.${key}` : String(key));
+	if (schema.type === 'image') {
+		if (typeof value !== 'string' || !isAllowedUrl(value, 'image')) return [];
+		const url = value.trim();
+		if (/^data:/i.test(url)) return [];
+		const ours = `${origin}${assetPath('')}`;
+		if (!url.startsWith(ours)) return [{ field: path, why: 'remote' }];
+		const id = /^\w*/.exec(url.slice(ours.length))![0];
+		return ids && !ids.has(id) ? [{ field: path, why: 'missing' }] : [];
+	}
+	if (schema.type === 'list')
+		return Array.isArray(value)
+			? value.flatMap((item, n) => unloadableImages(schema.items, item, { origin, ids }, at(n)))
+			: [];
+	if (schema.type === 'object')
+		return typeof value === 'object' && value !== null
+			? Object.entries(schema.fields).flatMap(([key, field]) =>
+					Object.hasOwn(value, key)
+						? unloadableImages(
+								field,
+								(value as Record<string, unknown>)[key],
+								{ origin, ids },
+								at(key)
+							)
+						: []
+				)
+			: [];
+	return [];
+}
+
 /** What a quiz's schema can't say: answers that don't line up with the results, and missing alt. */
 function quizWarnings({ questions, results }: QuizProps) {
 	const warnings: { field: string; title: string; detail: string }[] = [];
@@ -146,7 +200,11 @@ function quizWarnings({ questions, results }: QuizProps) {
  * publish would refuse; a warning is worth knowing but doesn't stop it.
  */
 export function findProblems(
-	{ html, interactive }: { html: string; interactive: InteractiveDraft },
+	{
+		html,
+		interactive,
+		assets
+	}: { html: string; interactive: InteractiveDraft; assets: DraftAssets },
 	registry: readonly RegistryEntry[],
 	now = Date.now()
 ): StudioProblem[] {
@@ -222,6 +280,22 @@ export function findProblems(
 					component: index,
 					field: field || undefined
 				});
+			});
+		}
+		for (const { field, why } of unloadableImages(entry.props, item.props, assets)) {
+			const label = fieldLabel(item.name, field);
+			problems.push({
+				id: `image-${index}-${field}`,
+				level: 'blocking',
+				title:
+					why === 'remote' ? `${label} is on another site` : `${label} was deleted or isn’t yours`,
+				detail:
+					why === 'remote'
+						? 'Promotions only show images uploaded here, so other sites can’t track readers. Upload it in Images, choose Copy URL in its menu, and paste that.'
+						: 'Choose another in Images: Copy URL is in each image’s menu.',
+				where: `${where} · ${label}`,
+				component: index,
+				field
 			});
 		}
 		const endsAt = (item.props as { endsAt?: unknown } | null)?.endsAt;

@@ -28,6 +28,7 @@ export async function deliver(
 		)
 		.unique();
 	if (existing) return existing._id;
+	if (await erasedFrom(ctx, campaignId, subscriberId)) return null;
 
 	const campaign = await ctx.db.get(campaignId);
 	if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
@@ -38,6 +39,21 @@ export async function deliver(
 	const publisher = await ctx.db.get(campaign.publisherId);
 	if (revision === null || publisher === null) throw new ConvexError({ code: 'NOT_FOUND' });
 	return await insertDelivery(ctx, { campaign, revision, publisher, subscription });
+}
+
+/** Whether the subscriber got this campaign and permanently deleted it before it had all gone out. */
+export async function erasedFrom(
+	ctx: MutationCtx,
+	campaignId: Id<'campaigns'>,
+	subscriberId: Id<'users'>
+) {
+	const erased = await ctx.db
+		.query('erasedDeliveries')
+		.withIndex('by_campaign_subscriber', (q) =>
+			q.eq('campaignId', campaignId).eq('subscriberId', subscriberId)
+		)
+		.first();
+	return erased !== null;
 }
 
 /**

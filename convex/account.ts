@@ -292,6 +292,11 @@ async function erase(ctx: MutationCtx, user: Doc<'users'>) {
 		.withIndex('by_subscriber', (q) => q.eq('subscriberId', user._id))
 		.collect();
 	for (const row of labelled) await ctx.db.delete(row._id);
+	const erased = await ctx.db
+		.query('erasedDeliveries')
+		.withIndex('by_subscriber', (q) => q.eq('subscriberId', user._id))
+		.collect();
+	for (const row of erased) await ctx.db.delete(row._id);
 
 	// Notifications (issue 71): their settings, the unsubscribe token, and every browser.
 	const settings = await ctx.db

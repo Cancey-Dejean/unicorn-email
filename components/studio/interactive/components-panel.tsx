@@ -1,6 +1,6 @@
 'use client';
 
-// The components panel down the right of the studio editor (issue 77; design 29, option 1): the
+// The components panel in the right sidebar of the studio editor (issue 77; design 29, option 1): the
 // components placed in this promotion in slot order, Insert, the problems at the top, and the
 // chosen component's props with its "For designers" notes a tab away.
 import {
@@ -16,7 +16,6 @@ import {
 	TimerIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
-	XIcon,
 	type LucideIcon
 } from 'lucide-react';
 import { useState } from 'react';
@@ -41,6 +40,7 @@ import {
 import { studioDocs } from '@/lib/interactive/studio-docs';
 import { cn } from '@/lib/utils';
 import { ForDesigners } from './for-designers';
+import { PlacedList } from './placed-list';
 import { PropsForm } from './props-form';
 
 const icons: Record<string, LucideIcon> = {
@@ -63,10 +63,10 @@ export function ComponentsPanel({
 	onSelect,
 	onInsert,
 	onRemove,
+	onMove,
 	onChangeProps,
 	onGo,
-	onMakeStatic,
-	onClose
+	onMakeStatic
 }: {
 	/** Undefined while the draft is static: the panel then offers to insert the first one. */
 	interactive: InteractiveDraft | undefined;
@@ -75,12 +75,12 @@ export function ComponentsPanel({
 	onSelect: (index: number | null) => void;
 	onInsert: (entry: RegistryEntry) => void;
 	onRemove: (index: number) => void;
+	/** Moves a component to another place in the list, and so to another slot. */
+	onMove: (from: number, to: number) => void;
 	onChangeProps: (index: number, props: unknown) => void;
 	/** Goes to a problem that isn't one component's: the HTML or the static version. */
 	onGo: (problem: StudioProblem) => void;
 	onMakeStatic: () => void;
-	/** Closes the panel; offered only while the draft is static. */
-	onClose?: () => void;
 }) {
 	const [tab, setTab] = useState('props');
 	const manifest = interactive?.manifest ?? [];
@@ -97,25 +97,10 @@ export function ComponentsPanel({
 	};
 
 	return (
-		<aside
-			aria-label="Components"
-			className="m-2 ms-1 flex w-80 shrink-0 flex-col overflow-hidden rounded-2xl border bg-background max-lg:hidden"
-		>
+		<div className="flex min-h-0 flex-1 flex-col">
 			{problems.length ? (
-				<div
-					className={cn(
-						'm-3 mb-0 grid max-h-64 gap-2 overflow-y-auto rounded-lg border p-3',
-						blocking.length
-							? 'border-destructive/30 bg-destructive/5'
-							: 'border-amber-300 bg-amber-50 dark:bg-amber-950/30'
-					)}
-				>
-					<p className="flex items-center gap-2 text-sm font-medium">
-						{blocking.length ? (
-							<OctagonXIcon className="size-4 text-destructive" />
-						) : (
-							<TriangleAlertIcon className="size-4 text-amber-600" />
-						)}
+				<div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto p-3 pb-0">
+					<p className="text-sm font-medium">
 						{blocking.length
 							? `${blocking.length} to fix before publishing`
 							: `${problems.length} ${problems.length === 1 ? 'warning' : 'warnings'}`}
@@ -193,55 +178,18 @@ export function ComponentsPanel({
 									onInsert(entry);
 								}}
 							/>
-							{onClose ? (
-								<Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
-									<XIcon />
-								</Button>
-							) : null}
 						</div>
 						{manifest.length ? (
-							<ol className="grid gap-1.5">
-								{manifest.map((placed, index) => {
-									const Icon = iconOf(placed.name);
-									const own = problems.filter((p) => p.component === index);
-									const level = own.some((p) => p.level === 'blocking')
-										? 'blocking'
-										: own.length
-											? 'warning'
-											: null;
-									return (
-										<li key={index}>
-											<button
-												type="button"
-												onClick={() => {
-													onSelect(index);
-													setTab('props');
-												}}
-												className="flex w-full items-center gap-3 rounded-lg border p-2.5 text-start hover:bg-accent/60"
-											>
-												<span className="w-4 text-center text-xs text-muted-foreground tabular-nums">
-													{index + 1}
-												</span>
-												<Icon className="size-4" aria-hidden />
-												<span className="flex-1 text-sm font-medium">
-													{componentTitle(placed.name)}
-												</span>
-												{level === 'blocking' ? (
-													<OctagonXIcon
-														aria-label="Has a problem"
-														className="size-4 text-destructive"
-													/>
-												) : level === 'warning' ? (
-													<TriangleAlertIcon
-														aria-label="Has a warning"
-														className="size-4 text-amber-600"
-													/>
-												) : null}
-											</button>
-										</li>
-									);
-								})}
-							</ol>
+							<PlacedList
+								manifest={manifest}
+								problems={problems}
+								iconOf={iconOf}
+								onSelect={(index) => {
+									onSelect(index);
+									setTab('props');
+								}}
+								onMove={onMove}
+							/>
 						) : (
 							<p className="text-sm text-muted-foreground">
 								{interactive
@@ -252,6 +200,7 @@ export function ComponentsPanel({
 						{manifest.length ? (
 							<p className="text-xs text-muted-foreground">
 								Numbered in slot order: component 1 fills the first {'<unicorn-slot>'} in your HTML.
+								{manifest.length > 1 ? ' Drag one to move it to another slot.' : null}
 							</p>
 						) : null}
 						{interactive ? <MakeStatic interactive={interactive} onConfirm={onMakeStatic} /> : null}
@@ -264,7 +213,7 @@ export function ComponentsPanel({
 					</div>
 				</ScrollArea>
 			)}
-		</aside>
+		</div>
 	);
 }
 
@@ -331,9 +280,17 @@ function ProblemList({
 	onGo: (problem: StudioProblem) => void;
 }) {
 	return (
-		<ul className="grid gap-2">
+		<ul className="grid grid-cols-1 gap-2">
 			{problems.map((p) => (
-				<li key={p.id} className="flex items-start gap-2.5 text-sm">
+				<li
+					key={p.id}
+					className={cn(
+						'flex items-start gap-2.5 rounded-lg border p-3 text-sm',
+						p.level === 'blocking'
+							? 'border-destructive/30 bg-destructive/5'
+							: 'border-amber-300 bg-amber-50 dark:bg-amber-950/30'
+					)}
+				>
 					{p.level === 'blocking' ? (
 						<OctagonXIcon
 							aria-label="Must fix"

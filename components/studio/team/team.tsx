@@ -122,31 +122,42 @@ export function Team() {
 					) : null}
 				</TabsList>
 				<TabsContent value="members">
-					<table className="w-full text-sm">
+					{/* Fixed, so a long name or address is cut short instead of pushing the role off. */}
+					<table className="w-full table-fixed text-sm">
 						<thead className="text-xs text-muted-foreground">
 							<tr className="border-b">
-								<th className="py-2 text-start font-medium" colSpan={2}>
-									Name
+								<th className="py-2 pe-4 text-start font-medium">Name</th>
+								<th className="hidden py-2 pe-4 text-start font-medium sm:table-cell">Email</th>
+								<th className="hidden w-28 py-2 pe-4 text-start font-medium sm:table-cell">
+									Joined
 								</th>
-								<th className="hidden py-2 text-start font-medium sm:table-cell">Joined</th>
-								<th className="py-2 text-end font-medium">Role</th>
+								<th className="w-32 py-2 text-end font-medium">Role</th>
 							</tr>
 						</thead>
 						<tbody className="divide-y">
 							{team.members.map((m) => (
 								<tr key={m.userId}>
-									<td className="w-11 py-3" aria-hidden="true">
-										<PublisherAvatar name={m.name} />
-									</td>
-									<th scope="row" className="max-w-0 py-3 text-start font-normal">
-										<span className="block truncate font-medium">
-											{m.you ? `${m.name} (you)` : m.name}
-										</span>
-										{m.email && m.email !== m.name ? (
-											<span className="block truncate text-muted-foreground">{m.email}</span>
-										) : null}
+									<th scope="row" className="py-3 pe-4 text-start font-normal">
+										<div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
+											<span className="row-span-2 sm:row-span-1" aria-hidden="true">
+												<PublisherAvatar name={m.name} />
+											</span>
+											<span className="truncate font-medium" title={m.name}>
+												{m.you ? `${m.name} (you)` : m.name}
+											</span>
+											{/* On a phone there's no Email column. */}
+											{m.email && m.email !== m.name ? (
+												<span className="truncate text-muted-foreground sm:hidden">{m.email}</span>
+											) : null}
+										</div>
 									</th>
-									<td className="hidden py-3 whitespace-nowrap text-muted-foreground sm:table-cell">
+									<td
+										className="hidden truncate py-3 pe-4 text-muted-foreground sm:table-cell"
+										title={m.email ?? undefined}
+									>
+										{m.email ?? 'No email'}
+									</td>
+									<td className="hidden py-3 pe-4 whitespace-nowrap text-muted-foreground sm:table-cell">
 										{shortDate(m.joinedAt)}
 									</td>
 									<td className="py-3 text-end">

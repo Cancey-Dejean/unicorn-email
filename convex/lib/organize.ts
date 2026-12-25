@@ -26,6 +26,8 @@ export function cleanName(name: string, max: number) {
 
 /** Whether a delivery belongs in a folder, as the folder indexes in `inbox.ts` decide. */
 export function inFolder(d: Doc<'inboxDeliveries'>, folder: InboxFolder) {
+	// Deleted ones are in Deleted and nowhere else.
+	if (d.hidden || folder === 'deleted') return d.hidden && folder === 'deleted';
 	switch (folder) {
 		case 'inbox':
 			return !d.archived;

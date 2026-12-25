@@ -20,6 +20,7 @@ import { atLabel } from '@/lib/rate-limits';
 import { formatCount } from '@/lib/studio';
 import { cn } from '@/lib/utils';
 import { StatusBadge } from './lists/status-badge';
+import { UpdateInReview } from './update-sent';
 import { SeriesNotice } from './series/series-notice';
 import { hoursLabel } from './subject-test';
 
@@ -33,7 +34,7 @@ export type Audience = {
 	topics?: string[];
 };
 
-const followersOf = ({ followers: n, topics }: Audience) =>
+export const followersOf = ({ followers: n, topics }: Audience) =>
 	`${topics ? 'about ' : ''}${formatCount(n)} ${n === 1 ? 'follower' : 'followers'}`;
 
 /** A campaign's own audience, as counted when it was published or started. */
@@ -254,10 +255,10 @@ export function ConfirmText({
 			</p>
 			<p className="mt-2 text-sm text-muted-foreground">
 				{at === null
-					? 'A copy that has been delivered cannot be changed or taken back. You can pause the rest while it is still going out.'
+					? 'A copy that has been delivered cannot be taken back. You can pause the rest while it is still going out, and update what it says once it’s out.'
 					: issue
-						? 'You can take this back until then, and if anyone changes the draft it needs approving again. Delivered copies cannot be changed or taken back.'
-						: 'You can change or cancel it until it starts. After that, delivered copies cannot be changed or taken back.'}
+						? 'You can take this back until then, and if anyone changes the draft it needs approving again. Delivered copies cannot be taken back, but you can update what they say.'
+						: 'You can change or cancel it until it starts. After that, delivered copies cannot be taken back, but you can update what they say.'}
 			</p>
 		</div>
 	);
@@ -282,7 +283,7 @@ function deliveredOf(campaign: Campaign) {
 
 /** The status card's actions. Each resolves once done, and rejects when it was refused. */
 export type CampaignActions = {
-	/** Starts the panel over to publish the changed draft as the next revision. */
+	/** Starts the panel over, to publish a rejected send again. */
 	publishChanges: () => void;
 	/** Opens the when step to pick a new time for a scheduled campaign. */
 	reschedule: () => void;
@@ -291,6 +292,8 @@ export type CampaignActions = {
 	resume: () => Promise<void>;
 	/** Cancel schedule, or Stop for good. */
 	cancel: () => Promise<void>;
+	/** Shows a published one as followers see it. */
+	preview: () => void;
 };
 
 /** One button of the status card, with its own busy state. */
@@ -445,8 +448,11 @@ export function CampaignStatus({
 			text: 'Followers who already have it keep it. Resume to deliver to the rest, or leave it here.'
 		},
 		published: {
-			title: `Published to ${followersOf(audienceOfCampaign(campaign))}`,
-			text: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
+			// Updated without sending it again (design 37).
+			title: `${campaign.updatedAt ? 'Updated for' : 'Published to'} ${followersOf(audienceOfCampaign(campaign))}`,
+			text: campaign.updatedAt
+				? `Updated ${finished(campaign.updatedAt)}. Nobody was notified. It first went out ${finished(campaign.startedAt)}.`
+				: `Finished ${finished(campaign.finishedAt ?? campaign.startedAt)}. It is now in their inboxes.`
 		}
 	}[campaign.status];
 
@@ -503,9 +509,9 @@ export function CampaignStatus({
 					</>
 				) : (
 					<>
-						{campaign.draftChanged ? (
-							<Button onClick={actions.publishChanges}>Publish changes</Button>
-						) : null}
+						<Button variant="outline" onClick={actions.preview}>
+							See it as a reader
+						</Button>
 						{backToPromotions}
 					</>
 				)}
@@ -525,6 +531,7 @@ export function stoppedNote(campaign: Campaign) {
 export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> }) {
 	const info = useQuery(api.campaigns.forDraft, { templateId });
 	if (info?.series) return <SeriesNotice issue={info.series} latest={info.latest} />;
+	if (info?.sent?.updateHeld) return <UpdateInReview campaignId={info.sent._id} />;
 	const campaign = info?.latest;
 	if (!campaign || campaign.status === 'canceled') return null;
 	return (
@@ -543,7 +550,11 @@ export function PublishStatusLine({ templateId }: { templateId: Id<'templates'> 
 							? `Goes out ${atLabel(campaign.scheduledFor ?? campaign.startedAt)}`
 							: campaign.status === 'failed' && !campaign.delivered
 								? 'Nothing was delivered'
-								: deliveredOf(campaign).text}
+								: `${deliveredOf(campaign).text}${
+										campaign.status === 'published' && campaign.updatedAt
+											? ` · Updated ${finished(campaign.updatedAt)}`
+											: ''
+									}`}
 			</span>
 		</output>
 	);

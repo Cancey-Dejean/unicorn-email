@@ -1,19 +1,23 @@
 import * as React from 'react';
 
-const MOBILE_BREAKPOINT = 768;
-const query = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`;
-
-function subscribe(onChange: () => void) {
-	const mql = window.matchMedia(query);
-	mql.addEventListener('change', onChange);
-	return () => mql.removeEventListener('change', onChange);
-}
-
-/** True below the `md` breakpoint. False while rendering on the server. */
-export function useIsMobile() {
+/** Whether a media query matches, kept up to date. False while rendering on the server. */
+export function useMediaQuery(query: string) {
+	const subscribe = React.useCallback(
+		(onChange: () => void) => {
+			const mql = window.matchMedia(query);
+			mql.addEventListener('change', onChange);
+			return () => mql.removeEventListener('change', onChange);
+		},
+		[query]
+	);
 	return React.useSyncExternalStore(
 		subscribe,
 		() => window.matchMedia(query).matches,
 		() => false
 	);
+}
+
+/** True below the `md` breakpoint. False while rendering on the server. */
+export function useIsMobile() {
+	return useMediaQuery('(max-width: 767px)');
 }

@@ -10,10 +10,11 @@ import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
 import { bump } from './lib/promotionStats';
-import { change as countsChange, inboxChanged, visibleCounts } from './lib/inboxCounts';
+import { change as countsChange, inboxChanged, noCounts, visibleCounts } from './lib/inboxCounts';
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import { ownLabel } from './labels';
+import { shownRevision } from './lib/updates';
 import { inFolder as belongsIn } from './lib/organize';
 import { inboxFolder } from './schema';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
@@ -52,6 +53,8 @@ const row = v.object({
 	read: v.boolean(),
 	favorite: v.boolean(),
 	archived: v.boolean(),
+	/** The caller deleted it: it is only in Deleted, until they restore it or delete it permanently. */
+	deleted: v.boolean(),
 	/** A test send from the caller's own publisher (issue 50). */
 	test: v.boolean(),
 	/** The caller's labels on it (issue 72). */
@@ -74,6 +77,7 @@ function toRow(
 		read: d.read,
 		favorite: d.favorite,
 		archived: d.archived,
+		deleted: d.hidden,
 		test: d.test === true,
 		labelIds
 	};
@@ -116,7 +120,6 @@ type Filters = {
 /** Whether a delivery passes the filters, for lists read some other way than its folder index. */
 function passes(d: Doc<'inboxDeliveries'>, { folder, publisherId, unread }: Filters) {
 	return (
-		!d.hidden &&
 		belongsIn(d, folder) &&
 		(publisherId === undefined || d.publisherId === publisherId) &&
 		(!unread || !d.read)
@@ -136,8 +139,8 @@ async function withLabel(
 }
 
 /**
- * The caller's delivery, or null when it is someone else's, hidden or doesn't exist. Takes any
- * string, as the reader's comes from the URL: one that isn't a delivery ID is simply not found.
+ * The caller's delivery, or null when it is someone else's or doesn't exist. One they deleted
+ * is still theirs, to read or restore. Takes any string, as the reader's comes from the URL: one that isn't a delivery ID is simply not found.
  */
 async function ownDelivery(
 	ctx: QueryCtx,
@@ -146,7 +149,7 @@ async function ownDelivery(
 ): Promise<Doc<'inboxDeliveries'> | null> {
 	const id = ctx.db.normalizeId('inboxDeliveries', deliveryId);
 	const delivery = id && (await ctx.db.get(id));
-	if (delivery === null || delivery.subscriberId !== subscriberId || delivery.hidden) return null;
+	if (delivery === null || delivery.subscriberId !== subscriberId) return null;
 	return delivery;
 }
 
@@ -182,6 +185,15 @@ function inFolder(
 				? range.gte('receivedAt', around.at)
 				: range.lte('receivedAt', around.at);
 
+	if (folder === 'deleted') {
+		const deleted = deliveries
+			.withIndex('by_subscriber_hidden', (q) =>
+				bounded(q.eq('subscriberId', subscriberId).eq('hidden', true))
+			)
+			.order(order);
+		if (publisherId === undefined) return deleted;
+		return deleted.filter((q) => q.eq(q.field('publisherId'), publisherId));
+	}
 	if (folder === 'favorites') {
 		// Favorites span Inbox and Archive, so the publisher filter runs within the caller's
 		// favorites to keep them newest first.
@@ -272,13 +284,14 @@ export const counts = query({
 		inbox: v.number(),
 		unread: v.number(),
 		favorites: v.number(),
-		archive: v.number()
+		archive: v.number(),
+		deleted: v.number()
 	}),
 	handler: async (ctx) => {
 		await requireIdentity(ctx);
 		// Signed in, but `users.ensureUser` hasn't created their row yet: nothing to show.
 		const user = await getUser(ctx);
-		if (user === null) return { inbox: 0, unread: 0, favorites: 0, archive: 0 };
+		if (user === null) return noCounts;
 		return await visibleCounts(ctx, user._id);
 	}
 });
@@ -423,10 +436,11 @@ export const search = query({
 		const page = await ctx.db
 			.query('inboxDeliveries')
 			.withSearchIndex('search_title_publisher', (q) => {
-				let s = q.search('searchText', text).eq('subscriberId', user._id).eq('hidden', false);
+				let s = q.search('searchText', text).eq('subscriberId', user._id);
+				s = s.eq('hidden', folder === 'deleted');
 				if (publisherId !== undefined) s = s.eq('publisherId', publisherId);
-				s =
-					folder === 'favorites' ? s.eq('favorite', true) : s.eq('archived', folder === 'archive');
+				if (folder === 'favorites') s = s.eq('favorite', true);
+				else if (folder !== 'deleted') s = s.eq('archived', folder === 'archive');
 				return folder === 'unread' || unread ? s.eq('read', false) : s;
 			})
 			.paginate(paginationOpts);
@@ -453,6 +467,8 @@ export const get = query({
 			delivery: row,
 			revisionNumber: v.number(),
 			publishedAt: v.number(),
+			/** When the publisher last updated it, if they have since it arrived (design 37). */
+			updatedAt: v.optional(v.number()),
 			/** The caller has reported this promotion. */
 			reported: v.boolean(),
 			html: v.string(),
@@ -467,13 +483,14 @@ export const get = query({
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null) return null;
 		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return { removed: true as const };
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision, updatedAt } = await shownRevision(ctx, delivery);
 		const artifact = revision && (await ctx.db.get(revision.artifactId));
 		if (revision === null || artifact === null) return null;
 		return {
 			delivery: (await toRows(ctx, [delivery]))[0],
 			revisionNumber: revision.number,
 			publishedAt: revision.publishedAt,
+			updatedAt,
 			reported: (await existingReport(ctx, delivery.promotionId, user._id)) !== null,
 			html: artifact.html,
 			css: artifact.css
@@ -485,7 +502,7 @@ export const get = query({
 export const maxStillHere = 700;
 
 /**
- * Which of these deliveries the caller can still read (issue 73): their own, not hidden, and not
+ * Which of these deliveries a device should keep (issue 73): the caller's own, not deleted, and not
  * taken down. A device keeps promotions to read offline and drops the rest when it's back online,
  * so nothing removed stays readable there.
  */
@@ -502,7 +519,7 @@ export const stillHere = query({
 		const found: Doc<'inboxDeliveries'>[] = [];
 		for (const id of new Set(deliveryIds)) {
 			const delivery = await ownDelivery(ctx, user._id, id);
-			if (delivery) found.push(delivery);
+			if (delivery && !delivery.hidden) found.push(delivery);
 		}
 		return (await withoutTakenDown(ctx, found)).map((d) => d._id);
 	}
@@ -524,7 +541,7 @@ export const contentLink = query({
 		if (expires === null || user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		if (revision === null) return null;
 		return signedContentLink(ctx, {
 			promotionId: delivery.promotionId,
@@ -549,7 +566,7 @@ export const interactiveLink = query({
 		if (expires === null || user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		if (revision === null) return null;
 		return signedInteractiveLink(ctx, { promotionId: delivery.promotionId, revision, expires });
 	}
@@ -570,7 +587,7 @@ export const engaged = mutation({
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || delivery.test || delivery.campaignId === undefined) return null;
 		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		const artifact = revision?.interactiveArtifactId
 			? await ctx.db.get(revision.interactiveArtifactId)
 			: null;
@@ -645,11 +662,12 @@ export const report = mutation({
 		}
 		if ((await existingReport(ctx, delivery.promotionId, user._id)) !== null) return null;
 		await spendRate(ctx, 'report', user._id);
+		const { revision } = await shownRevision(ctx, delivery);
 		await ctx.db.insert('promotionReports', {
 			promotionId: delivery.promotionId,
 			publisherId: delivery.publisherId,
 			reporterId: user._id,
-			revisionId: delivery.revisionId,
+			revisionId: revision?._id ?? delivery.revisionId,
 			reason,
 			note: trimmed
 		});
@@ -661,9 +679,10 @@ export const report = mutation({
 export const maxUpdate = 100;
 
 /**
- * Sets read, favorite, archived or hidden on some of the caller's deliveries, for the reader
+ * Sets read, favorite, archived or hidden (deleted) on some of the caller's deliveries, for the reader
  * and the list's bulk actions. Throws `NOT_FOUND`, changing nothing, if any ID isn't the
- * caller's. Hiding takes a delivery out of every folder; the record stays.
+ * caller's. Deleting moves a delivery to Deleted and out of every other folder;
+ * restoring it puts it back where it was, with its flags as they were.
  */
 export const update = mutation({
 	args: {
@@ -671,7 +690,7 @@ export const update = mutation({
 		read: v.optional(v.boolean()),
 		favorite: v.optional(v.boolean()),
 		archived: v.optional(v.boolean()),
-		hidden: v.optional(v.literal(true))
+		hidden: v.optional(v.boolean())
 	},
 	returns: v.null(),
 	handler: async (ctx, { deliveryIds, ...change }) => {
@@ -690,6 +709,54 @@ export const update = mutation({
 			if (change.favorite !== undefined && change.favorite !== delivery.favorite) {
 				await bump(ctx, delivery, 'favorited', change.favorite ? 1 : -1);
 			}
+		}
+		return null;
+	}
+});
+
+/**
+ * Permanently deletes some of the caller's deliveries, which must already be in Deleted: the rows,
+ * their labels and what they reported go, and nothing brings them back. Throws `NOT_FOUND` or
+ * `NOT_DELETED`, changing nothing, if any isn't the caller's or isn't in Deleted. The publisher's
+ * totals stay, as they are of what happened, except favorites, which are of what is starred now.
+ * A report they made stays with the promotion.
+ */
+export const erase = mutation({
+	args: { deliveryIds: v.array(v.id('inboxDeliveries')) },
+	returns: v.null(),
+	handler: async (ctx, { deliveryIds }) => {
+		const user = await requireUser(ctx);
+		if (deliveryIds.length > maxUpdate) throw new ConvexError({ code: 'TOO_MANY' });
+		const deliveries: Doc<'inboxDeliveries'>[] = [];
+		for (const id of new Set(deliveryIds)) {
+			const delivery = await ownDelivery(ctx, user._id, id);
+			if (delivery === null) throw new ConvexError({ code: 'NOT_FOUND' });
+			if (!delivery.hidden) throw new ConvexError({ code: 'NOT_DELETED' });
+			deliveries.push(delivery);
+		}
+		for (const delivery of deliveries) {
+			const labels = await ctx.db
+				.query('deliveryLabels')
+				.withIndex('by_delivery', (q) => q.eq('deliveryId', delivery._id))
+				.collect();
+			for (const label of labels) await ctx.db.delete(label._id);
+			const engagements = await ctx.db
+				.query('promotionEngagements')
+				.withIndex('by_delivery_event', (q) => q.eq('deliveryId', delivery._id))
+				.collect();
+			for (const engagement of engagements) await ctx.db.delete(engagement._id);
+			if (delivery.favorite) await bump(ctx, delivery, 'favorited', -1);
+
+			// Still going out: remember, or the rest of the send would deliver it again.
+			const campaign = delivery.campaignId && (await ctx.db.get(delivery.campaignId));
+			if (campaign && campaign.status !== 'published' && campaign.status !== 'canceled') {
+				await ctx.db.insert('erasedDeliveries', {
+					campaignId: campaign._id,
+					subscriberId: user._id
+				});
+			}
+			await ctx.db.delete(delivery._id);
+			await inboxChanged(ctx, user._id, countsChange(delivery, null));
 		}
 		return null;
 	}

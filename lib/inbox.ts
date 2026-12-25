@@ -7,7 +7,8 @@ export const folders = [
 	{ value: 'inbox', label: 'Inbox' },
 	{ value: 'unread', label: 'Unread' },
 	{ value: 'favorites', label: 'Favorites' },
-	{ value: 'archive', label: 'Archive' }
+	{ value: 'archive', label: 'Archive' },
+	{ value: 'deleted', label: 'Deleted' }
 ] as const;
 export type Folder = (typeof folders)[number]['value'];
 
@@ -109,4 +110,12 @@ export function formatReceived(receivedAt: number, now = Date.now()) {
 	return received.getFullYear() === today.getFullYear()
 		? day.format(received)
 		: dayAndYear.format(received);
+}
+
+/** When it arrived and, if its publisher has updated it since, when that was: "Oct 8 · Updated Oct 10". */
+export function receivedAndUpdated(receivedAt: number, updatedAt?: number, now = Date.now()) {
+	const received = formatReceived(receivedAt, now);
+	return updatedAt === undefined
+		? received
+		: `${received} · Updated ${formatReceived(updatedAt, now).replace('Yesterday', 'yesterday')}`;
 }

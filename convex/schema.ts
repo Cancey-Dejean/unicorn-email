@@ -78,6 +78,9 @@ export const auditAction = v.union(
 	v.literal('send.rejected'),
 	/** Issue 64, the moderation queue: an approval or rejection undone, back to waiting. */
 	v.literal('send.reopened'),
+	/** Design 37: an update to a sent promotion, held for review, approved or rejected. */
+	v.literal('update.approved'),
+	v.literal('update.rejected'),
 	/** Issue 64: a reported or flagged promotion looked at and left in inboxes, and its undo. */
 	v.literal('promotion.kept'),
 	v.literal('promotion.reopened'),
@@ -176,7 +179,9 @@ export const inboxFolder = v.union(
 	v.literal('inbox'),
 	v.literal('unread'),
 	v.literal('favorites'),
-	v.literal('archive')
+	v.literal('archive'),
+	/** What the subscriber deleted: `hidden` deliveries, which are in no other folder. */
+	v.literal('deleted')
 );
 
 /**
@@ -516,7 +521,7 @@ export default defineSchema({
 	}).index('by_publisher_key', ['publisherId', 'key']),
 
 	/**
-	 * How many of a subscriber's deliveries each folder holds, hidden ones left out, kept as each
+	 * How many of a subscriber's deliveries each folder holds, deleted ones only in Deleted, kept as each
 	 * delivery arrives or changes (issue 80), so the folder tabs don't read the whole inbox. Taken
 	 * down promotions still count here; `inbox.counts` takes them off. See
 	 * `convex/lib/inboxCounts.ts`.
@@ -526,7 +531,9 @@ export default defineSchema({
 		inbox: v.number(),
 		unread: v.number(),
 		favorites: v.number(),
-		archive: v.number()
+		archive: v.number(),
+		/** Missing on a row stored before Deleted was a folder, until the inbox next changes. */
+		deleted: v.optional(v.number())
 	}).index('by_subscriber', ['subscriberId']),
 
 	/** A publisher's promotion. Its content lives in immutable `publicationRevisions`. */
@@ -857,13 +864,30 @@ export default defineSchema({
 		 * but put the promotion in the moderation queue. `flagged` is set with them, for the index.
 		 */
 		warnings: v.optional(v.array(v.string())),
-		flagged: v.optional(v.literal(true))
+		flagged: v.optional(v.literal(true)),
+		/**
+		 * The revision its deliveries show since the publisher updated it without sending it again
+		 * (design 37), and when. `revisionId` stays the one that went out: see `lib/updates.ts`.
+		 */
+		update: v.optional(v.object({ revisionId: v.id('publicationRevisions'), at: v.number() })),
+		/** An update waiting for review, from a publisher who isn't verified. */
+		pendingUpdate: v.optional(
+			v.object({
+				revisionId: v.id('publicationRevisions'),
+				draftVersion: v.number(),
+				at: v.number(),
+				warnings: v.array(v.string())
+			})
+		),
+		/** The admin's reason, when the last update was rejected. Never the note. */
+		updateRejected: v.optional(v.string())
 	})
 		.index('by_publisher', ['publisherId'])
 		// For a month's sends (issue 78): `startedAt` is when it went, or is due to.
 		.index('by_publisher_started', ['publisherId', 'startedAt'])
 		.index('by_status', ['status'])
 		.index('by_flagged', ['flagged'])
+		.index('by_pending_update', ['pendingUpdate.at'])
 		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
 		.index('by_promotion', ['promotionId']),
 
@@ -900,8 +924,9 @@ export default defineSchema({
 		.index('by_status_updated', ['status', 'updatedAt']),
 
 	/**
-	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown
-	 * is always this row's `revisionId`, never one the client supplies. Title, preheader and
+	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. `revisionId` is the
+	 * one it was sent with; what it shows is that, or its campaign's `update` (design 37), and never
+	 * one the client supplies. Title, preheader and
 	 * publisher name are copied in at delivery, for list rows and search. A test send (issue 50)
 	 * has no campaign, so it is in no campaign's counts, and is labelled Test in the inbox.
 	 */
@@ -921,7 +946,8 @@ export default defineSchema({
 		read: v.boolean(),
 		favorite: v.boolean(),
 		archived: v.boolean(),
-		/** Hidden by the subscriber: in no folder, but the record stays. */
+		/** Deleted by the subscriber: only in the Deleted folder, until they restore it or
+		 * delete it permanently, which deletes this row. */
 		hidden: v.boolean(),
 		/** A test send to the member who made it. */
 		test: v.optional(v.literal(true)),
@@ -943,6 +969,8 @@ export default defineSchema({
 		.index('by_subscriber_archived', ['subscriberId', 'hidden', 'archived', 'receivedAt'])
 		.index('by_subscriber_unread', ['subscriberId', 'hidden', 'archived', 'read', 'receivedAt'])
 		.index('by_subscriber_favorite', ['subscriberId', 'hidden', 'favorite', 'receivedAt'])
+		// Deleted, which holds both inbox and archived ones.
+		.index('by_subscriber_hidden', ['subscriberId', 'hidden', 'receivedAt'])
 		// Publisher filter on Inbox and Archive; Unread filters `read` within it. Favorites with a
 		// publisher filter `by_subscriber_favorite` instead, as they span Inbox and Archive.
 		.index('by_subscriber_publisher', [
@@ -956,6 +984,18 @@ export default defineSchema({
 			searchField: 'searchText',
 			filterFields: ['subscriberId', 'publisherId', 'hidden', 'archived', 'read', 'favorite']
 		}),
+
+	/**
+	 * That a subscriber permanently deleted their delivery while its campaign was still going out,
+	 * so the rest of the send doesn't deliver it to them again. Kept only for such a campaign: once
+	 * it is all sent, nothing would.
+	 */
+	erasedDeliveries: defineTable({
+		campaignId: v.id('campaigns'),
+		subscriberId: v.id('users')
+	})
+		.index('by_campaign_subscriber', ['campaignId', 'subscriberId'])
+		.index('by_subscriber', ['subscriberId']),
 
 	/**
 	 * A subscriber's notification channels (issue 71): the email digest and browser

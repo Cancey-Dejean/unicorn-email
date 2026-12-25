@@ -8,6 +8,7 @@ import {
 	MailCheckIcon,
 	SearchXIcon,
 	StarIcon,
+	Trash2Icon,
 	type LucideIcon
 } from 'lucide-react';
 import {
@@ -44,6 +45,12 @@ export const emptyFolder: Record<Exclude<Folder, 'inbox'>, StateWords> = {
 		icon: InboxIcon,
 		title: 'Nothing archived',
 		description: 'Archived promotions are kept here.'
+	},
+	deleted: {
+		icon: Trash2Icon,
+		title: 'Nothing deleted',
+		description:
+			'Promotions you delete are kept here until you restore them or delete them permanently.'
 	}
 };
 
@@ -51,6 +58,12 @@ export const emptyInbox: StateWords = {
 	icon: InboxIcon,
 	title: 'Your inbox is empty',
 	description: 'Promotions from publishers you follow arrive here. Follow a few to get started.'
+};
+
+/** The same, for someone who already follows a publisher. */
+export const caughtUpInbox: StateWords = {
+	...emptyInbox,
+	description: 'You’re all caught up. New promotions from publishers you follow arrive here.'
 };
 
 export const noResults = (q: string): StateWords => ({
@@ -71,11 +84,11 @@ export const readerError: StateWords = {
 	description: 'It is still in your inbox. Try again, or go back and open it later.'
 };
 
-/** Someone else's delivery, a hidden one, or a link that was never right all read the same. */
+/** Someone else's delivery, or a link that was never right all read the same. */
 export const readerUnavailable: StateWords = {
 	icon: BanIcon,
 	title: 'This promotion is no longer available',
-	description: 'It may have been hidden or removed, or the link is wrong.'
+	description: 'It may have been removed, or the link is wrong.'
 };
 
 /** A promotion an admin took down. Neutral, as it is true of every reason for one. */

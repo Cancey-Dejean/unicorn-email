@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { registry } from '@/lib/interactive/registry';
 import {
 	findProblems,
+	moveItem,
 	removeSlot,
 	slotMarkup,
 	type InteractiveDraft
 } from '@/lib/interactive/studio';
 import { studioDocs } from '@/lib/interactive/studio-docs';
+import { assetOrigin } from '@/lib/studio';
 import { ComponentsPanel } from './components-panel';
 
 const html = `<h1>The Winter Collection</h1>\n${slotMarkup}\n<p>Built in Vermont.</p>\n${slotMarkup}\n`;
@@ -38,9 +40,11 @@ function Harness({ initial }: { initial: InteractiveDraft | undefined }) {
 	const [source, setSource] = useState({ html, interactive: initial });
 	const [selected, setSelected] = useState<number | null>(null);
 	const interactive = source.interactive;
-	const problems = interactive ? findProblems({ html: source.html, interactive }, registry) : [];
+	const problems = interactive
+		? findProblems({ html: source.html, interactive, assets: { origin: assetOrigin } }, registry)
+		: [];
 	return (
-		<div className="flex h-[720px] justify-end bg-muted/60">
+		<div className="ms-auto flex h-[720px] w-80 border-s bg-sidebar">
 			<ComponentsPanel
 				interactive={interactive}
 				problems={problems}
@@ -74,6 +78,15 @@ function Harness({ initial }: { initial: InteractiveDraft | undefined }) {
 					});
 					setSelected(null);
 				}}
+				onMove={(from, to) =>
+					setSource({
+						...source,
+						interactive: interactive && {
+							...interactive,
+							manifest: moveItem(interactive.manifest, from, to)
+						}
+					})
+				}
 				onChangeProps={(index, props) =>
 					setSource({
 						...source,
@@ -102,4 +115,41 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Interactive: Story = { args: { initial: start } };
+/** Three, to drag into another order. */
+export const Several: Story = {
+	args: {
+		initial: {
+			...start,
+			manifest: [
+				...start.manifest,
+				{ name: 'tabs', version: '1.0.0', props: studioDocs.tabs!.starter() }
+			]
+		}
+	}
+};
+/** A card's image on another site, which readers' frames won't load. */
+export const OutsideImage: Story = {
+	args: {
+		initial: {
+			manifest: [
+				{
+					name: 'carousel',
+					version: '1.0.0',
+					props: {
+						label: 'The collection',
+						slides: [
+							{ image: 'https://placehold.co/600x400', alt: 'Hello 1', title: 'First card' },
+							{
+								image: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+								alt: 'Hello 2',
+								title: 'Second card'
+							}
+						]
+					}
+				}
+			],
+			fallbackHtml: '<p>Static</p>'
+		}
+	}
+};
 export const Static: Story = { args: { initial: undefined } };

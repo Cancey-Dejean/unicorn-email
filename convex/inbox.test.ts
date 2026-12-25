@@ -1,7 +1,7 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
 import { describe, expect, test } from 'vite-plus/test';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
 import { inboxChanged, noCounts } from './lib/inboxCounts';
@@ -93,7 +93,7 @@ const firstPage = { numItems: 20, cursor: null };
 /** Titles in a folder for `subscriber`, newest first. */
 async function titles(
 	client: ReturnType<Awaited<ReturnType<typeof seed>>['as']>,
-	folder: 'inbox' | 'unread' | 'favorites' | 'archive',
+	folder: 'inbox' | 'unread' | 'favorites' | 'archive' | 'deleted',
 	publisherId?: Id<'publishers'>
 ) {
 	const result = await client.query(api.inbox.list, {
@@ -183,7 +183,8 @@ describe('list', () => {
 			inbox: 0,
 			unread: 0,
 			favorites: 0,
-			archive: 0
+			archive: 0,
+			deleted: 0
 		});
 	});
 
@@ -326,7 +327,7 @@ describe('update', () => {
 		expect(await titles(subscriber, 'inbox')).toHaveLength(4);
 	});
 
-	test('hide: leaves every folder and the reader, but the record stays', async () => {
+	test('delete: moves to Deleted and out of every other folder, and still opens', async () => {
 		const { t, as, sent } = await seed();
 		const subscriber = as('subscriber');
 		const id = sent['Oak table'];
@@ -337,8 +338,146 @@ describe('update', () => {
 		for (const folder of ['inbox', 'unread', 'favorites', 'archive'] as const) {
 			expect(await titles(subscriber, folder)).not.toContain('Oak table');
 		}
-		expect(await subscriber.query(api.inbox.get, { deliveryId: id })).toBeNull();
+		expect(await titles(subscriber, 'deleted')).toEqual(['Oak table']);
+		expect(await titles(as('other'), 'deleted')).toEqual([]);
+		expect(await subscriber.query(api.inbox.get, { deliveryId: id })).toMatchObject({
+			delivery: { deleted: true, favorite: true }
+		});
 		expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ hidden: true });
+		// A device doesn't keep it to read offline.
+		expect(await subscriber.query(api.inbox.stillHere, { deliveryIds: [id] })).toEqual([]);
+	});
+
+	test('restore: goes back where it was, with its flags', async () => {
+		const { as, sent } = await seed();
+		const subscriber = as('subscriber');
+		const archived = sent['Oak table'];
+		const unread = sent['Walnut chair'];
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [archived],
+			archived: true,
+			favorite: true
+		});
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [archived, unread], hidden: true });
+		// Newest first, whichever folder they came from.
+		expect((await titles(subscriber, 'deleted')).toSorted()).toEqual(['Oak table', 'Walnut chair']);
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [archived, unread], hidden: false });
+		expect(await titles(subscriber, 'deleted')).toEqual([]);
+		expect(await titles(subscriber, 'archive')).toEqual(['Oak table']);
+		expect(await titles(subscriber, 'favorites')).toEqual(['Oak table']);
+		expect(await titles(subscriber, 'unread')).toContain('Walnut chair');
+		expect(await subscriber.query(api.inbox.counts, {})).toMatchObject({ deleted: 0, archive: 1 });
+	});
+
+	test('delete permanently: gone for good, with its labels, leaving other people’s', async () => {
+		const { t, as, sent } = await seed();
+		const subscriber = as('subscriber');
+		const id = sent['Oak table'];
+		const labelId = await subscriber.mutation(api.labels.create, { name: 'Ideas' });
+		await subscriber.mutation(api.labels.apply, { deliveryIds: [id], labelId, on: true });
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], favorite: true });
+		await subscriber.mutation(api.inbox.opened, { deliveryId: id });
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: true });
+
+		await subscriber.mutation(api.inbox.erase, { deliveryIds: [id, id] });
+
+		expect(await titles(subscriber, 'deleted')).toEqual([]);
+		expect(await subscriber.query(api.inbox.counts, {})).toMatchObject({ inbox: 3, deleted: 0 });
+		expect(await subscriber.query(api.inbox.get, { deliveryId: id })).toBeNull();
+		expect(
+			await errorCode(subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: false }))
+		).toBe('NOT_FOUND');
+		expect(await titles(as('other'), 'inbox')).toHaveLength(4);
+		await t.run(async (ctx) => {
+			expect(await ctx.db.get(id)).toBeNull();
+			expect(await ctx.db.query('deliveryLabels').collect()).toEqual([]);
+			// The publisher's report keeps the open, and no longer counts the star.
+			expect(await ctx.db.query('promotionStats').collect()).toMatchObject([
+				{ opened: 1, favorited: 0 }
+			]);
+			// All sent, so there is nothing to remember.
+			expect(await ctx.db.query('erasedDeliveries').collect()).toEqual([]);
+		});
+	});
+
+	test('delete permanently: only the caller’s own, and only from Deleted', async () => {
+		const { as, sent } = await seed();
+		const subscriber = as('subscriber');
+		const deleted = sent['Oak table'];
+		const kept = sent['Walnut chair'];
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [deleted], hidden: true });
+		expect(await errorCode(as('other').mutation(api.inbox.erase, { deliveryIds: [deleted] }))).toBe(
+			'NOT_FOUND'
+		);
+		// One that isn't in Deleted stops all of them.
+		expect(
+			await errorCode(subscriber.mutation(api.inbox.erase, { deliveryIds: [deleted, kept] }))
+		).toBe('NOT_DELETED');
+		expect(await titles(subscriber, 'deleted')).toEqual(['Oak table']);
+	});
+
+	test('delete permanently: a send still going out doesn’t deliver it again', async () => {
+		const { t, as, sent, subscriber: subscriberId } = await seed();
+		const subscriber = as('subscriber');
+		const id = sent['Oak table'];
+		const campaignId = await t.run(async (ctx) => {
+			const { campaignId } = (await ctx.db.get(id))!;
+			await ctx.db.patch(campaignId!, { status: 'publishing' });
+			return campaignId!;
+		});
+		const jobId = await t.run((ctx) =>
+			ctx.db.insert('deliveryJobs', {
+				campaignId,
+				status: 'running',
+				cursor: null,
+				batches: 0,
+				attempts: 0,
+				updatedAt: 0
+			})
+		);
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: true });
+		await subscriber.mutation(api.inbox.erase, { deliveryIds: [id] });
+
+		expect(await t.run((ctx) => deliver(ctx, { campaignId, subscriberId }))).toBeNull();
+		await t.mutation(internal.fanout.batch, { jobId });
+		expect(await titles(subscriber, 'inbox')).not.toContain('Oak table');
+		expect(await t.run((ctx) => ctx.db.get(campaignId))).toMatchObject({
+			status: 'published',
+			delivered: 0
+		});
+	});
+
+	test('Deleted can be filtered, searched and paged through', async () => {
+		const { as, sent, alderOak, northwind } = await seed();
+		const subscriber = as('subscriber');
+		await subscriber.mutation(api.inbox.update, {
+			deliveryIds: [sent['Oak table'], sent['Walnut chair'], sent['Brewing guide']],
+			hidden: true
+		});
+		const all = await titles(subscriber, 'deleted');
+		expect(all).toHaveLength(3);
+		expect(await titles(subscriber, 'deleted', northwind)).toEqual(['Brewing guide']);
+		expect(await titles(subscriber, 'deleted', alderOak)).toHaveLength(2);
+		const found = async (folder: 'inbox' | 'deleted') =>
+			(
+				await subscriber.query(api.inbox.search, {
+					text: 'walnut',
+					folder,
+					paginationOpts: firstPage
+				})
+			).page.map((r) => r.title);
+		expect(await found('deleted')).toEqual(['Walnut chair']);
+		expect(await found('inbox')).toEqual([]);
+		const place = await subscriber.query(api.inbox.neighbors, {
+			deliveryId: sent[all[1] as keyof typeof sent],
+			folder: 'deleted'
+		});
+		expect(place).toEqual({
+			position: 2,
+			total: 3,
+			previousId: sent[all[0] as keyof typeof sent],
+			nextId: sent[all[2] as keyof typeof sent]
+		});
 	});
 
 	test('changes only the flags passed', async () => {
@@ -401,7 +540,7 @@ describe('update', () => {
 });
 
 describe('counts', () => {
-	test('counts each folder, leaving out hidden deliveries', async () => {
+	test('counts each folder, deleted deliveries only in Deleted', async () => {
 		const { as, sent } = await seed();
 		const subscriber = as('subscriber');
 		await subscriber.mutation(api.inbox.update, {
@@ -422,13 +561,15 @@ describe('counts', () => {
 			inbox: 2,
 			unread: 1,
 			favorites: 1,
-			archive: 1
+			archive: 1,
+			deleted: 1
 		});
 		expect(await as('other').query(api.inbox.counts, {})).toEqual({
 			inbox: 4,
 			unread: 4,
 			favorites: 0,
-			archive: 0
+			archive: 0,
+			deleted: 0
 		});
 	});
 });
@@ -446,7 +587,8 @@ describe('stored counts (issue 80)', () => {
 				inbox: shown.filter((d) => !d.archived).length,
 				unread: shown.filter((d) => !d.archived && !d.read).length,
 				favorites: shown.filter((d) => d.favorite).length,
-				archive: shown.filter((d) => d.archived).length
+				archive: shown.filter((d) => d.archived).length,
+				deleted: all.length - shown.length
 			};
 		});
 	}
@@ -468,13 +610,31 @@ describe('stored counts (issue 80)', () => {
 			{ deliveryIds: [sent['Oak table']], archived: false },
 			// Setting what's already set changes nothing.
 			{ deliveryIds: [sent['Brewing guide']], read: true },
-			{ deliveryIds: [sent['Ethiopia roast']], hidden: true as const }
+			{ deliveryIds: [sent['Ethiopia roast'], sent['Oak table']], hidden: true },
+			{ deliveryIds: [sent['Oak table']], hidden: false }
 		];
 		for (const change of changes) {
 			await me.mutation(api.inbox.update, change);
 			expect(await stored(t, subscriber)).toMatchObject(await recounted(t, subscriber));
 		}
 		expect(await me.query(api.inbox.counts, {})).toEqual(await recounted(t, subscriber));
+	});
+
+	test('counts stored before Deleted was a folder still count what was deleted', async () => {
+		const { t, as, sent, subscriber } = await seed();
+		const me = as('subscriber');
+		const forget = async () => {
+			const row = (await stored(t, subscriber))!;
+			await t.run((ctx) => ctx.db.patch(row._id, { deleted: undefined }));
+		};
+		await me.mutation(api.inbox.update, { deliveryIds: [sent['Oak table']], hidden: true });
+		await forget();
+		expect(await me.query(api.inbox.counts, {})).toEqual(await recounted(t, subscriber));
+		await me.mutation(api.inbox.update, { deliveryIds: [sent['Walnut chair']], hidden: true });
+		expect(await stored(t, subscriber)).toMatchObject({ deleted: 2 });
+		await forget();
+		await me.mutation(api.inbox.update, { deliveryIds: [sent['Walnut chair']], hidden: false });
+		expect(await stored(t, subscriber)).toMatchObject(await recounted(t, subscriber));
 	});
 
 	test('an inbox with no stored counts yet is counted from its deliveries, then stored', async () => {
@@ -499,7 +659,8 @@ describe('stored counts (issue 80)', () => {
 			inbox: 3,
 			unread: 3,
 			favorites: 0,
-			archive: 0
+			archive: 0,
+			deleted: 0
 		});
 		await t.run((ctx) => ctx.db.patch(promotionId, { status: 'active' }));
 		expect((await me.query(api.inbox.counts, {})).inbox).toBe(4);

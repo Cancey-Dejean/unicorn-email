@@ -71,6 +71,7 @@ import type * as lib_team from "../lib/team.js";
 import type * as lib_templateLimits from "../lib/templateLimits.js";
 import type * as lib_topicCounts from "../lib/topicCounts.js";
 import type * as lib_topics from "../lib/topics.js";
+import type * as lib_updates from "../lib/updates.js";
 import type * as lib_userSearch from "../lib/userSearch.js";
 import type * as lib_verification from "../lib/verification.js";
 import type * as loadTest from "../loadTest.js";
@@ -167,6 +168,7 @@ declare const fullApi: ApiFromModules<{
   "lib/templateLimits": typeof lib_templateLimits;
   "lib/topicCounts": typeof lib_topicCounts;
   "lib/topics": typeof lib_topics;
+  "lib/updates": typeof lib_updates;
   "lib/userSearch": typeof lib_userSearch;
   "lib/verification": typeof lib_verification;
   loadTest: typeof loadTest;

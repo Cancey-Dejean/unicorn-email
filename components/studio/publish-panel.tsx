@@ -10,6 +10,8 @@
 // topics is first asked who it is for (issue 79, design 33): everyone, or by topic. A second
 // subject turns the send into a test of the two (issue 79, design 34). For a series' next issue
 // (issue 79, design 35) the same steps approve it for its own date, and Take back undoes that.
+// A sent promotion changed since is first asked about (design 37): update the copy people have, or
+// send it again, which goes on to the steps above.
 // When the publisher's plan has no room for a send (issue 78, design 36), a dialog offers the ways
 // on, with everything chosen here kept.
 import { useAction, useMutation, useQuery } from 'convex/react';
@@ -20,6 +22,7 @@ import {
 	ChevronRightIcon,
 	CircleAlertIcon,
 	CircleCheckIcon,
+	HourglassIcon,
 	OctagonXIcon,
 	TriangleAlertIcon,
 	type LucideIcon
@@ -67,6 +70,8 @@ import {
 	type When
 } from './publish-flow';
 import { PlanNotice, PlanStop } from './plan/plan-stop';
+import { UpdateChoice } from './update-sent';
+import { PreviewDialog } from './lists/preview-dialog';
 import { SubjectFields, type SubjectTest } from './subject-test';
 import type { LivePreview } from './use-live-preview';
 import type { TemplateEditor } from './use-template-editor';
@@ -92,6 +97,7 @@ const levelOrder: CheckLevel[] = ['blocking', 'warning', 'pass'];
 const refusals: Record<string, string> = {
 	CHANGED: 'The draft changed while you were reviewing it. Go back and check it again.',
 	CHECKS_FAILED: 'Something must be fixed first. Go back and review the checks.',
+	NOT_PUBLISHED: 'It isn’t published now, so there is nothing to update. Send it instead.',
 	ALREADY_PUBLISHING: 'This promotion is already going out.',
 	PUBLISHER_INACTIVE: 'Your publisher can’t publish while it is suspended or waiting for approval.',
 	INVALID: 'Check the subject, preheader and time, then try again.',
@@ -212,7 +218,7 @@ export function PublishPanel({
 	const [open, setOpen] = useState(false);
 	const [checksOpen, setChecksOpen] = useState(false);
 	const [stage, setStage] = useState<'review' | 'who' | 'when' | 'confirm'>('review');
-	/** The designer chose Publish changes, so the panel starts over instead of showing status. */
+	/** The designer chose to send it again, so the panel starts over instead of showing status. */
 	const [again, setAgain] = useState(false);
 	// Null until edited: the panel starts from the last published subject and preheader.
 	const [subject, setSubject] = useState<string | null>(null);
@@ -248,6 +254,8 @@ export function PublishPanel({
 		open && byTopic && aboutIds.length > 0 ? { publisherId, topics: aboutIds } : 'skip'
 	);
 	const publish = useAction(api.campaigns.publish);
+	const update = useAction(api.campaigns.update);
+	const [previewing, setPreviewing] = useState(false);
 	const retry = useMutation(api.campaigns.retry);
 	const pause = useMutation(api.campaigns.pause);
 	const resume = useMutation(api.campaigns.resume);
@@ -288,8 +296,17 @@ export function PublishPanel({
 	const issue = info?.series;
 	// A finished or rejected campaign's status gives way to publishing again; a stopped one to the
 	// start. An issue's is shown above the draft instead.
+	const sent = info?.sent ?? null;
+	/** Changed since it was sent: update what people have, or send it again (design 37). */
+	const asking =
+		!issue &&
+		sent !== null &&
+		sent.draftChanged &&
+		!again &&
+		(latest?._id === sent._id || latest?.status === 'canceled');
 	const showStatus =
 		!issue &&
+		!asking &&
 		latest !== null &&
 		latest.status !== 'canceled' &&
 		rescheduling === null &&
@@ -328,24 +345,29 @@ export function PublishPanel({
 					}
 				: { text: 'All passed', variant: 'secondary' as const };
 
+	/** Why the draft itself can't go out yet, sent or as an update. */
+	const notReady = !count
+		? 'Checking…'
+		: count.blocking
+			? 'Fix what’s marked Must fix to continue.'
+			: !saved
+				? 'Continue once your changes are saved.'
+				: null;
 	const why =
 		info === null
 			? 'Start a promotion from this template to publish it.'
-			: !count || info === undefined || topicInfo === undefined
+			: info === undefined || topicInfo === undefined
 				? 'Checking…'
 				: issue?.paused
 					? 'Resume the series to approve this issue.'
-					: count.blocking
-						? 'Fix what’s marked Must fix to continue.'
-						: !saved
-							? 'Continue once your changes are saved.'
-							: !subjectText.trim()
-								? 'Add a subject to continue.'
-								: test && !test.subject.trim()
-									? 'Write subject B to continue, or remove it.'
-									: test && sameSubject(test.subject, subjectText)
-										? 'The two subjects are the same.'
-										: null;
+					: (notReady ??
+						(!subjectText.trim()
+							? 'Add a subject to continue.'
+							: test && !test.subject.trim()
+								? 'Write subject B to continue, or remove it.'
+								: test && sameSubject(test.subject, subjectText)
+									? 'The two subjects are the same.'
+									: null));
 
 	/** The test send: null once it is in the designer's inbox, otherwise why not. */
 	const sendTestToMe = async () => {
@@ -426,6 +448,53 @@ export function PublishPanel({
 		return <TakeBack onTakeBack={() => cancel({ campaignId: latest._id })} />;
 	}
 
+	// Its update is with the admins; the line under the bar says so and takes it back.
+	if (sent?.updateHeld) {
+		return (
+			<Button size="sm" disabled>
+				<HourglassIcon /> In review
+			</Button>
+		);
+	}
+
+	/** The interactive rows, and the Checks row that opens the list. */
+	const checkRows = (
+		<>
+			{interactive && checks ? <InteractiveRows checks={checks} /> : null}
+			<div className="border-t">
+				<button
+					type="button"
+					className="flex w-full items-center gap-2 px-4 py-3 text-start text-sm font-medium outline-none hover:bg-accent/60 focus-visible:bg-accent/60"
+					aria-expanded={checksOpen}
+					onClick={() => setChecksOpen(!checksOpen)}
+				>
+					Checks
+					<Badge variant={badge.variant} className="ms-auto">
+						{badge.text}
+					</Badge>
+					<ChevronRightIcon
+						className={cn(
+							'size-4 text-muted-foreground motion-safe:transition-transform rtl:rotate-180',
+							checksOpen && 'rotate-90 rtl:rotate-90'
+						)}
+					/>
+				</button>
+				{checksOpen && checks ? (
+					<div className="max-h-72 overflow-y-auto border-t px-4 py-3">
+						<ChecksList
+							checks={checks}
+							onGoTo={(place, check) => {
+								// A static version check's places are in that file.
+								goingTo.current = check.id === 'static-version' ? 'static' : place;
+								setOpen(false);
+							}}
+						/>
+					</div>
+				) : null}
+			</div>
+		</>
+	);
+
 	const panel = (
 		<Popover
 			open={open}
@@ -458,7 +527,27 @@ export function PublishPanel({
 				// After a Go to, focus goes to the code rather than back to Publish.
 				finalFocus={() => goingTo.current === null}
 			>
-				{showStatus ? (
+				{asking ? (
+					<UpdateChoice
+						sent={sent}
+						why={notReady}
+						onUpdate={async () => {
+							try {
+								await update({ templateId, version: editor.version });
+								return null;
+							} catch (error) {
+								return refusalOf(error, 'publish', 'Couldn’t update it. Try again.');
+							}
+						}}
+						onSendAgain={() => {
+							setAgain(true);
+							setStage('review');
+						}}
+					>
+						{/* Only when there's something to look at: the choice is what matters here. */}
+						{count && (count.blocking || count.warning) ? checkRows : null}
+					</UpdateChoice>
+				) : showStatus ? (
 					<div className="p-4">
 						<CampaignStatus
 							campaign={latest}
@@ -487,6 +576,10 @@ export function PublishPanel({
 								},
 								cancel: async () => {
 									await cancel({ campaignId: latest._id });
+								},
+								preview: () => {
+									setOpen(false);
+									setPreviewing(true);
 								}
 							}}
 						/>
@@ -661,38 +754,7 @@ export function PublishPanel({
 								</>
 							) : null}
 						</div>
-						{interactive && checks ? <InteractiveRows checks={checks} /> : null}
-						<div className="border-t">
-							<button
-								type="button"
-								className="flex w-full items-center gap-2 px-4 py-3 text-start text-sm font-medium outline-none hover:bg-accent/60 focus-visible:bg-accent/60"
-								aria-expanded={checksOpen}
-								onClick={() => setChecksOpen(!checksOpen)}
-							>
-								Checks
-								<Badge variant={badge.variant} className="ms-auto">
-									{badge.text}
-								</Badge>
-								<ChevronRightIcon
-									className={cn(
-										'size-4 text-muted-foreground motion-safe:transition-transform rtl:rotate-180',
-										checksOpen && 'rotate-90 rtl:rotate-90'
-									)}
-								/>
-							</button>
-							{checksOpen && checks ? (
-								<div className="max-h-72 overflow-y-auto border-t px-4 py-3">
-									<ChecksList
-										checks={checks}
-										onGoTo={(place, check) => {
-											// A static version check's places are in that file.
-											goingTo.current = check.id === 'static-version' ? 'static' : place;
-											setOpen(false);
-										}}
-									/>
-								</div>
-							) : null}
-						</div>
+						{checkRows}
 						<div className="grid gap-2 border-t p-4">
 							<div className="grid grid-cols-2 gap-2">
 								<Button variant="secondary" onClick={() => setChecksOpen(true)}>
@@ -720,6 +782,18 @@ export function PublishPanel({
 	return (
 		<>
 			{panel}
+			{previewing && info ? (
+				<PreviewDialog
+					promotion={{
+						_id: info.promotionId,
+						title: info.subject,
+						status: 'published',
+						preview: undefined,
+						draftId: templateId
+					}}
+					onClose={() => setPreviewing(false)}
+				/>
+			) : null}
 			{stopped ? (
 				<PlanStop
 					limit={stopped}
@@ -803,9 +877,9 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 		}
 	] as const;
 	return (
-		<ul aria-label="Interactive checks" className="grid gap-2 border-t px-4 py-3">
+		<ul aria-label="Interactive checks" className="grid grid-cols-1 gap-2 border-t px-4 py-3">
 			{rows.map((row) => (
-				<li key={row.label} className="flex items-center gap-2 text-sm">
+				<li key={row.label} className="flex items-start gap-2 text-sm [&>svg]:mt-0.5">
 					{row.level === 'pass' ? (
 						<CheckIcon aria-hidden className="size-4 shrink-0 text-emerald-600" />
 					) : row.level === 'warning' ? (
@@ -816,7 +890,7 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 					) : (
 						<CircleAlertIcon aria-hidden className="size-4 shrink-0 text-destructive" />
 					)}
-					<span className="font-medium">{row.label}</span>
+					<span className="shrink-0 font-medium">{row.label}</span>
 					<span className="sr-only">
 						{row.level === 'pass'
 							? 'passed'
@@ -824,7 +898,7 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 								? 'worth fixing'
 								: 'must fix'}
 					</span>
-					<span className="ms-auto truncate text-end text-xs text-muted-foreground">
+					<span className="min-w-0 flex-1 pt-0.5 text-end text-xs text-balance wrap-anywhere text-muted-foreground">
 						{row.text}
 					</span>
 				</li>

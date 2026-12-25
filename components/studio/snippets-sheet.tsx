@@ -120,10 +120,10 @@ export function SnippetsSheet({
 			}}
 		>
 			<SheetTrigger
-				render={<Button variant="outline" size="sm" className="rounded-full bg-background" />}
+				render={<Button variant="outline" size="sm" className="bg-background" title="Snippets" />}
 			>
 				<PuzzleIcon />
-				<span className="max-md:sr-only">Snippets</span>
+				<span className="@max-4xl/bar:sr-only">Snippets</span>
 			</SheetTrigger>
 			<SheetContent
 				side="right"

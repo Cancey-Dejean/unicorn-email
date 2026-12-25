@@ -3287,5 +3287,88 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '37-update-published',
+		title: 'Updating a published promotion',
+		scope:
+			'Changing a promotion that has already gone out without sending it again: choosing between updating and sending again, the Promotions page, and what readers are told.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 23,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Choose in the Publish panel',
+				chosen: true,
+				summary:
+					'The Publish panel asks one question once a sent promotion has been changed: update the copy people have, or send a new one. Each choice says what followers will notice, so it is the hardest to get wrong, but it takes one more click.',
+				mobbin: [
+					{
+						app: 'Kajabi',
+						url: 'https://mobbin.com/screens/5a66e666-c332-4373-9e2d-47095450d82a',
+						taken:
+							'Publishing the page and emailing people shown as two separate things in one panel.'
+					},
+					{
+						app: 'Patreon',
+						url: 'https://mobbin.com/screens/d6421ccb-7327-464b-b4ec-3d9d7e11d2ad',
+						taken: 'Whether people are notified is its own choice, with a line on what it does.'
+					},
+					{
+						app: 'Quartz',
+						url: 'https://mobbin.com/screens/d7627781-a783-4ce6-bd9e-f13eceec14c6',
+						taken: 'The reader’s “Updated” date as quiet text in the line under the title.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'One Update button',
+				summary:
+					'After sending, Publish becomes Update, in the editor and on the Promotions page, and one press does it. Sending again is in the menu beside it. It is the quickest, but nothing asks first, so an unfinished change can go live by accident.',
+				mobbin: [
+					{
+						app: 'Webflow',
+						url: 'https://mobbin.com/screens/ae2d9c22-341d-43cb-858c-b2e4eb994ab1',
+						taken: 'Publish with an arrow beside it, and when it last went live shown right there.'
+					},
+					{
+						app: 'Craft',
+						url: 'https://mobbin.com/screens/2c228896-7447-4b0b-ab65-4422d47febbd',
+						taken: 'The button itself says it is live, and a short message confirms the update.'
+					},
+					{
+						app: 'Superhuman Docs',
+						url: 'https://mobbin.com/screens/bfed088b-0f64-4644-8546-ed91586e5326',
+						taken: 'The reader’s note as its own line above the text, with who changed it and when.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'Compare, then update',
+				summary:
+					'What followers have and the new version side by side, with an optional line telling readers what changed, and a list of every version to go back to. It is the safest and most open, but the most work for a typo and the largest to build.',
+				mobbin: [
+					{
+						app: 'Semrush',
+						url: 'https://mobbin.com/screens/ed82aafc-c4dc-442d-87fc-359f7347f940',
+						taken:
+							'The original and the new version side by side, with one button to go on with the new.'
+					},
+					{
+						app: 'Framer',
+						url: 'https://mobbin.com/screens/6074cf77-b523-4ee5-8046-c7f108612cf6',
+						taken: 'Every version in a list with who made it and when, and a mark on the live one.'
+					},
+					{
+						app: 'Fibery',
+						url: 'https://mobbin.com/screens/714aa790-1b39-4ef7-ab48-9402ebeb7aea',
+						taken: 'Putting an older version back from the same list.'
+					}
+				]
+			}
+		]
 	}
 ];

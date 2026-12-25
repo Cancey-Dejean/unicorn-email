@@ -16,6 +16,8 @@ export const auditVerbs = {
 	'send.approved': 'approved the send of',
 	'send.rejected': 'rejected the send of',
 	'send.reopened': 'reopened the send of',
+	'update.approved': 'approved an update to',
+	'update.rejected': 'rejected an update to',
 	'promotion.kept': 'kept',
 	'promotion.reopened': 'reopened',
 	'verification.declined': 'declined the verification request of',

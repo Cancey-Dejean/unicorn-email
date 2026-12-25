@@ -99,7 +99,10 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 		fields: {
 			label: { label: 'Label', hint: 'Above the cards, and what screen readers hear.' },
 			slides: { label: 'Cards', item: 'Card' },
-			'slides.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'slides.image': {
+				label: 'Image',
+				hint: 'One you uploaded: open Images, then Copy URL in its menu.'
+			},
 			'slides.alt': {
 				label: 'Alt text',
 				hint: 'What the image shows, for readers who can’t see it.'
@@ -242,7 +245,10 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 			'results.text': { label: 'Text' },
 			'results.link': { label: 'Link', hint: 'Opens in a new tab. An absolute https: URL.' },
 			'results.linkText': { label: 'Link text' },
-			'results.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'results.image': {
+				label: 'Image',
+				hint: 'One you uploaded: open Images, then Copy URL in its menu.'
+			},
 			'results.alt': {
 				label: 'Alt text',
 				hint: 'What the image shows, for readers who can’t see it.'
@@ -310,14 +316,20 @@ export const studioDocs: Readonly<Record<string, ComponentDocs>> = {
 				label: 'Before',
 				hint: 'On the left. Take both pictures from the same spot, in the same shape.'
 			},
-			'before.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'before.image': {
+				label: 'Image',
+				hint: 'One you uploaded: open Images, then Copy URL in its menu.'
+			},
 			'before.alt': {
 				label: 'Alt text',
 				hint: 'What the image shows, for readers who can’t see it.'
 			},
 			'before.label': { label: 'Label', hint: 'In the corner. “Before” if left out.' },
 			after: { label: 'After', hint: 'On the right.' },
-			'after.image': { label: 'Image', hint: 'An https: URL, usually one of your images.' },
+			'after.image': {
+				label: 'Image',
+				hint: 'One you uploaded: open Images, then Copy URL in its menu.'
+			},
 			'after.alt': {
 				label: 'Alt text',
 				hint: 'What the image shows, for readers who can’t see it.'

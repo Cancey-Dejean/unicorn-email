@@ -16,8 +16,9 @@ import {
 	SheetHeader,
 	SheetTitle
 } from '@/components/ui/sheet';
-import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
+import { expandHref, frameTitle, inboxHref, receivedAndUpdated, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
+import { EraseDialog } from './erase-dialog';
 import { PublisherAvatar } from './publisher-avatar';
 import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
@@ -52,8 +53,20 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, removed, frame, interactive, onEngagement, actions, reporting, closeReport } =
-		useDelivery(deliveryId);
+	const router = useRouter();
+	const {
+		reader,
+		removed,
+		frame,
+		interactive,
+		onEngagement,
+		actions,
+		reporting,
+		closeReport,
+		erasing,
+		closeErase,
+		onErased
+	} = useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -93,7 +106,7 @@ export function ReadingPane() {
 							onClick={action.run}
 						>
 							<action.icon className={cn(action.pressed && 'fill-amber-500 text-amber-500')} />
-							{action.label}
+							<span className="sr-only sm:not-sr-only">{action.label}</span>
 						</Button>
 					))}
 					<Button
@@ -115,7 +128,7 @@ export function ReadingPane() {
 						<PublisherAvatar name={delivery.publisherName} className="size-6" showName />
 						{delivery.publisherVerified ? <VerifiedMark label /> : null}
 						<span className="ms-auto text-xs text-muted-foreground">
-							{formatReceived(delivery.receivedAt)}
+							{receivedAndUpdated(delivery.receivedAt, reader.updatedAt)}
 						</span>
 					</div>
 				</header>
@@ -123,7 +136,7 @@ export function ReadingPane() {
 				<div className="min-h-0 flex-1 bg-muted p-4">
 					<div className="h-full overflow-hidden rounded-lg border shadow-xs">
 						<PromotionView
-							key={delivery._id}
+							key={`${delivery._id}:${reader.revisionNumber}`}
 							promotion={reader}
 							title={frameTitle(delivery)}
 							frame={frame}
@@ -137,6 +150,14 @@ export function ReadingPane() {
 					deliveryId={delivery._id}
 					publisher={delivery.publisherName}
 					onClose={closeReport}
+				/>
+				<EraseDialog
+					promotions={erasing}
+					onClose={closeErase}
+					onErased={() => {
+						onErased();
+						router.push(inboxHref(view), { scroll: false });
+					}}
 				/>
 			</section>
 		</PaneSheet>

@@ -1,4 +1,4 @@
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
@@ -24,6 +24,8 @@ import { checkSend, sendLimit } from './lib/planUsage';
 import { publisherCount } from './lib/topics';
 import { issueTitle } from './lib/series';
 import { callOff, nextTurn, seriesOfNext } from './lib/seriesIssues';
+import { spendRate } from './lib/rateLimits';
+import { applyUpdate, updatable } from './lib/updates';
 import { maxPreheaderLength, maxSubjectLength } from './lib/templateLimits';
 import { isEnabled } from './featureFlags';
 import { compileHtml } from './lib/interactive/publishChecks';
@@ -54,6 +56,9 @@ type Ctx = QueryCtx | MutationCtx;
 
 /** A second subject to try on `share` percent of the followers for `hours` (issue 79). */
 const subjectTest = v.object({ subject: v.string(), share: v.number(), hours: v.number() });
+
+/** Whether an update is showing, or held for review. */
+const updateOutcome = v.union(v.literal('updated'), v.literal('review'));
 
 /** Active followers of a publisher, right now. */
 export { followerCount };
@@ -274,6 +279,13 @@ async function storeDraft(
 /** A campaign in one of these is under way; the promotion can't be published again meanwhile. */
 const active = new Set<Doc<'campaigns'>['status']>(['review', 'scheduled', 'publishing', 'paused']);
 
+/** Refuses with `ALREADY_PUBLISHING` while a send, or an update held for review, is under way. */
+function refuseUnderWay(campaigns: Doc<'campaigns'>[]) {
+	if (campaigns.some((c) => c.pendingUpdate) || (campaigns[0] && active.has(campaigns[0].status))) {
+		throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
+	}
+}
+
 function checkSchedule(scheduledFor: number, now: number) {
 	if (scheduledFor < now + minScheduleAhead || scheduledFor > now + maxScheduleAhead) {
 		throw new ConvexError({ code: 'INVALID', field: 'scheduledFor' });
@@ -419,8 +431,7 @@ export const start = internalMutation({
 		if (existing) return existing._id;
 
 		const { promotion, publisher } = await promotionToSend(ctx, template, args.version);
-		const latest = (await campaignsOf(ctx, promotion._id))[0];
-		if (latest && active.has(latest.status)) throw new ConvexError({ code: 'ALREADY_PUBLISHING' });
+		refuseUnderWay(await campaignsOf(ctx, promotion._id));
 		const { title, preheader } = checkSubject(args.subject, args.preheader);
 		const now = Date.now();
 		const scheduledFor = args.scheduledFor;
@@ -503,6 +514,85 @@ export const start = internalMutation({
 			await ctx.db.patch(campaignId, { scheduledStart });
 		}
 		return campaignId;
+	}
+});
+
+/**
+ * Updates the promotion's latest send with its draft, without sending it again (design 37): what
+ * followers already have changes, nobody is notified, and what they had read stays read. It goes
+ * through the same checks as `publish`, but isn't a send, so it uses none of the plan's or the
+ * day's. The subject and preheader stay as sent. A publisher who isn't verified yet has it held
+ * until an admin approves it, and followers keep the version they have. Refuses with
+ * `NOT_PUBLISHED` when nothing is out. Repeating it for the same `version` changes nothing.
+ */
+export const update = action({
+	args: { templateId: v.id('templates'), version: v.number() },
+	returns: updateOutcome,
+	handler: async (ctx, args): Promise<Infer<typeof updateOutcome>> => {
+		const draft = await ctx.runQuery(internal.campaigns.draftToPublish, {
+			templateId: args.templateId
+		});
+		const { css, warnings } = await checkedCss(ctx, args.templateId, args.version, draft);
+		return await ctx.runMutation(internal.campaigns.applyDraft, { ...args, css, warnings });
+	}
+});
+
+/** Freezes the draft as the promotion's next revision and shows it, or holds it for review. */
+export const applyDraft = internalMutation({
+	args: {
+		templateId: v.id('templates'),
+		version: v.number(),
+		css: v.string(),
+		warnings: v.array(v.string())
+	},
+	returns: updateOutcome,
+	handler: async (ctx, { templateId, version, css, warnings }) => {
+		const template = await ctx.db.get(templateId);
+		if (template === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		const { user } = await requirePublisherMember(ctx, template.publisherId);
+		const { promotion, publisher } = await promotionToSend(ctx, template, version);
+		const campaigns = await campaignsOf(ctx, promotion._id);
+		const campaign = updatable(campaigns);
+		if (campaign?.pendingUpdate?.draftVersion === version) return 'review';
+		refuseUnderWay(campaigns);
+		if (campaign === null) throw new ConvexError({ code: 'NOT_PUBLISHED' });
+		if (campaign.draftVersion === version) return 'updated';
+		await spendRate(ctx, 'updatePromotion', publisher._id);
+
+		const held = publisher.verifiedAt === undefined;
+		const sent = (await ctx.db.get(campaign.revisionId))!;
+		const revisionId = await publishRevision(ctx, {
+			promotionId: promotion._id,
+			...(await storeDraft(ctx, template, css)),
+			title: sent.title,
+			preheader: sent.preheader,
+			publishedBy: user._id,
+			current: !held
+		});
+		if (held) {
+			await ctx.db.patch(campaign._id, {
+				pendingUpdate: { revisionId, draftVersion: version, at: Date.now(), warnings },
+				updateRejected: undefined
+			});
+			return 'review';
+		}
+		await applyUpdate(ctx, campaign, { revisionId, draftVersion: version, warnings });
+		return 'updated';
+	}
+});
+
+/** Take it back: an update waiting for review is dropped. Followers keep the version they have. */
+export const withdrawUpdate = mutation({
+	args: { campaignId: v.id('campaigns') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId }) => {
+		const campaign = await getCampaign(ctx, campaignId);
+		await requirePublisherMember(ctx, campaign.publisherId);
+		if (!campaign.pendingUpdate) {
+			throw new ConvexError({ code: 'WRONG_STATUS', status: campaign.status });
+		}
+		await ctx.db.patch(campaignId, { pendingUpdate: undefined });
+		return null;
 	}
 });
 
@@ -756,7 +846,13 @@ const campaignRow = v.object({
 	scheduledFor: v.optional(v.number()),
 	finishedAt: v.optional(v.number()),
 	/** Why an admin rejected it, for a rejected send: the reason, never the note. */
-	rejectedReason: v.optional(v.string())
+	rejectedReason: v.optional(v.string()),
+	/** When what followers have was last updated without sending it again (design 37). */
+	updatedAt: v.optional(v.number()),
+	/** An update is waiting for review; followers have the version before it. */
+	updateHeld: v.boolean(),
+	/** Why an admin rejected the last update: the reason, never the note. */
+	updateRejected: v.optional(v.string())
 });
 
 async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'templates'>) {
@@ -776,7 +872,10 @@ async function rowOf(ctx: QueryCtx, campaign: Doc<'campaigns'>, draft: Doc<'temp
 		startedAt: campaign.startedAt,
 		scheduledFor: campaign.scheduledFor,
 		finishedAt: campaign.finishedAt,
-		rejectedReason: campaign.rejectedReason
+		rejectedReason: campaign.rejectedReason,
+		updatedAt: campaign.update?.at,
+		updateHeld: campaign.pendingUpdate !== undefined,
+		updateRejected: campaign.updateRejected
 	};
 }
 
@@ -798,6 +897,8 @@ export const forDraft = query({
 			/** For the link to its report. */
 			promotionId: v.id('promotions'),
 			latest: v.union(campaignRow, v.null()),
+			/** The send an update would change (design 37), once one is out. */
+			sent: v.union(campaignRow, v.null()),
 			/** The series it is the next issue of (issue 79), and the date it can be approved for. */
 			series: v.optional(
 				v.object({
@@ -822,7 +923,9 @@ export const forDraft = query({
 		if (template.promotionId === undefined) return null;
 		const promotion = await ctx.db.get(template.promotionId);
 		if (promotion === null) return null;
-		const latest = (await campaignsOf(ctx, promotion._id))[0];
+		const campaigns = await campaignsOf(ctx, promotion._id);
+		const latest = campaigns[0];
+		const sent = updatable(campaigns);
 		// The last subject and preheader sent or scheduled, to start from.
 		const revisionId = latest?.revisionId ?? promotion.currentRevisionId;
 		const revision = revisionId ? await ctx.db.get(revisionId) : null;
@@ -838,6 +941,7 @@ export const forDraft = query({
 			visibility: promotion.visibility ?? 'subscribers',
 			promotionId: promotion._id,
 			latest: latest ? await rowOf(ctx, latest, template) : null,
+			sent: sent && (await rowOf(ctx, sent, template)),
 			series: series
 				? {
 						_id: series._id,

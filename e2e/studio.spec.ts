@@ -390,6 +390,19 @@ test('an image on another site must be fixed, and the frame never loads it', asy
 	}
 });
 
+/** Continue from the Publish panel's start to when it goes out. */
+async function continueToWhen(page: Page) {
+	const when = page.getByRole('heading', { name: 'When should it go out?' });
+	const who = page.getByRole('heading', { name: 'Who is it for?' });
+	const next = page.getByRole('button', { name: 'Continue' });
+	await next.click();
+	// A publisher with topics is asked who it's for first. The seed gives it none, but someone
+	// trying the app may have.
+	await expect(when.or(who)).toBeVisible();
+	if (await who.isVisible()) await next.click();
+	await expect(when).toBeVisible();
+}
+
 test('Continue leads on to when and confirm; closing the panel goes back to the start', async ({
 	page
 }) => {
@@ -411,8 +424,7 @@ test('Continue leads on to when and confirm; closing the panel goes back to the 
 	await subject.fill('The walnut side table');
 	await page.getByRole('textbox', { name: 'Preheader' }).fill('Made to order in six weeks');
 
-	await continueButton.click();
-	await expect(page.getByRole('heading', { name: 'When should it go out?' })).toBeVisible();
+	await continueToWhen(page);
 	await expect(page.getByRole('radio', { name: /^Now/ })).toBeChecked();
 	await expect(page.getByText(/followers? of Alder & Oak will receive it\./)).toBeVisible();
 
@@ -466,7 +478,7 @@ test('Send a test puts the draft in your own inbox, labelled Test', async ({ pag
 	try {
 		await page.getByRole('button', { name: 'Publish', exact: true }).click();
 		await expect(page.getByRole('button', { name: /^Checks/ })).toContainText('All passed');
-		await page.getByRole('button', { name: 'Continue' }).click();
+		await continueToWhen(page);
 		await page.getByRole('button', { name: 'Send a test to my inbox first' }).click();
 		await expect(page.getByText('Test sent to your own inbox.')).toBeVisible({ timeout: 20_000 });
 		sent = true;
@@ -480,14 +492,14 @@ test('Send a test puts the draft in your own inbox, labelled Test', async ({ pag
 		await expect(page.getByRole('heading', { name: `Test ${walnut}` })).toBeVisible();
 		await page.keyboard.press('Escape');
 	} finally {
-		// Hide every test of the walnut draft, this run's and any a stopped run left.
+		// Delete every test of the walnut draft, this run's and any a stopped run left.
 		await page.goto('/inbox');
 		await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
 		// Wait for the list: before it loads there is nothing to find.
 		if (sent) await expect(tests.first()).toBeVisible();
 		for (const box of await tests.all()) await box.check();
 		if (await tests.count()) {
-			await page.getByRole('button', { name: 'Hide' }).click();
+			await page.getByRole('button', { name: 'Delete', exact: true }).click();
 			await expect(tests).toHaveCount(0);
 		}
 	}

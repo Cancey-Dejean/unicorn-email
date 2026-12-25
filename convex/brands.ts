@@ -5,6 +5,7 @@ import { activeSubscription, approvedAndUnfollowed } from './subscriptions';
 import { getUser } from './lib/auth';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { signedInteractiveLink } from './lib/interactiveLinks';
+import { sentAt } from './lib/updates';
 
 // Public brand pages (issue 163). Anyone may call these, signed in or not, so each is marked
 // `// auth: public`. They show only approved publishers and, of those, only promotions that are
@@ -64,15 +65,6 @@ async function publicRevision(ctx: QueryCtx, promotion: Doc<'promotions'>) {
 	const revision = await ctx.db.get(promotion.currentRevisionId);
 	if (revision === null || revision.test || revision.promotionId !== promotion._id) return null;
 	return revision;
-}
-
-/** When the revision went out: its campaign's start, or when it was published if it had none. */
-async function sentAt(ctx: QueryCtx, revision: Doc<'publicationRevisions'>) {
-	const campaigns = await ctx.db
-		.query('campaigns')
-		.withIndex('by_promotion', (q) => q.eq('promotionId', revision.promotionId))
-		.collect();
-	return campaigns.find((c) => c.revisionId === revision._id)?.startedAt ?? revision.publishedAt;
 }
 
 /** The publisher's public emails, newest first. */

@@ -20,6 +20,9 @@ export type ShortcutAction =
 	| 'previous'
 	| 'select'
 	| 'archive'
+	| 'delete'
+	/** Delete permanently, in Deleted: it has no key, as it can't be undone. */
+	| 'erase'
 	| 'favorite'
 	| 'read'
 	| 'label'
@@ -47,6 +50,7 @@ export const shortcutGroups: {
 		items: [
 			{ action: 'select', keys: ['X'], label: 'Select or unselect' },
 			{ action: 'archive', keys: ['E'], label: 'Archive or move to Inbox' },
+			{ action: 'delete', keys: ['#'], label: 'Delete or restore' },
 			{ action: 'favorite', keys: ['S'], label: 'Favorite' },
 			{ action: 'read', keys: ['U'], label: 'Mark read or unread' },
 			{ action: 'label', keys: ['L'], label: 'Label' },
@@ -64,6 +68,7 @@ const keyFor: Record<string, ShortcutAction> = {
 	k: 'previous',
 	x: 'select',
 	e: 'archive',
+	'#': 'delete',
 	s: 'favorite',
 	u: 'read',
 	l: 'label',

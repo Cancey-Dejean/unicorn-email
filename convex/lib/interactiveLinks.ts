@@ -38,12 +38,19 @@ export function manifestIsLive(manifest: Manifest) {
 	);
 }
 
-/** The third origin, e.g. `https://unicorn-email-frames.vercel.app`, or null when unset or odd. */
+/**
+ * The third origin, e.g. `https://unicorn-email-frames.vercel.app`, or null when unset or odd.
+ * Plain `http:` only for `http://localhost:<port>`, where `scripts/dev-frames.ts` serves it in
+ * development.
+ */
 export function framesOrigin(value = process.env.FRAMES_ORIGIN) {
 	if (!value) return null;
 	try {
 		const url = new URL(value);
-		return url.protocol === 'https:' && url.origin === value.replace(/\/$/, '') ? url.origin : null;
+		const local = url.protocol === 'http:' && url.hostname === 'localhost' && url.port !== '';
+		return (url.protocol === 'https:' || local) && url.origin === value.replace(/\/$/, '')
+			? url.origin
+			: null;
 	} catch {
 		return null;
 	}

@@ -23,6 +23,8 @@ export const rateLimits = {
 	createTemplate: { limit: 60, window: hour },
 	/** Tailwind compiles that aren't already cached. Per publisher. */
 	compile: { limit: 100, window: hour },
+	/** Updates to sent promotions (design 37). Per publisher. */
+	updatePromotion: { limit: 60, window: hour },
 	/** Upload URLs, so uploads whether or not they are registered. Per publisher. */
 	upload: { limit: 100, window: hour },
 	/** New follows, so following and unfollowing in a loop too. Unfollowing is never limited. */

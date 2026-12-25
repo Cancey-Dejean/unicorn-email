@@ -33,6 +33,13 @@ const isFilter = (value: unknown): value is Filter =>
 const wasSent = (promotion: StudioPromotion) =>
 	promotion.status === 'published' || promotion.status === 'removed';
 
+/** A published promotion's changes that followers don't have (design 37). */
+const changesNote: Record<NonNullable<StudioPromotion['changes']>, string> = {
+	unsent: 'Changed since. Followers have the old version.',
+	review: 'Update in review. Followers have the old version.',
+	rejected: 'Update not approved. Followers have the old version.'
+};
+
 export function PromotionsList() {
 	const publisher = useStudioPublisher();
 	const promotions = useQuery(
@@ -115,6 +122,11 @@ export function PromotionsList() {
 							<TableRow key={promotion._id}>
 								<TableCell className="max-w-0 ps-4 lg:ps-6">
 									<span className="block truncate font-medium">{promotion.title}</span>
+									{promotion.changes ? (
+										<span className="block text-xs whitespace-normal text-amber-700 dark:text-amber-400">
+											{changesNote[promotion.changes]}
+										</span>
+									) : null}
 								</TableCell>
 								<TableCell>
 									<StatusBadge status={promotion.status} testing={promotion.testing} />
@@ -125,7 +137,8 @@ export function PromotionsList() {
 									) : null}
 								</TableCell>
 								<TableCell className="text-muted-foreground max-lg:hidden">
-									{wasSent(promotion) ? 'Published' : 'Saved'} {formatReceived(promotion.updatedAt)}
+									{promotion.updated ? 'Updated' : wasSent(promotion) ? 'Published' : 'Saved'}{' '}
+									{formatReceived(promotion.updatedAt)}
 								</TableCell>
 								<TableCell className="text-end tabular-nums max-md:hidden">
 									{wasSent(promotion) ? formatCount(promotion.delivered) : '—'}

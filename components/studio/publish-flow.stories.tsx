@@ -15,7 +15,10 @@ const campaign: Campaign = {
 	startedAt,
 	scheduledFor: undefined,
 	finishedAt: undefined,
-	rejectedReason: undefined
+	rejectedReason: undefined,
+	updatedAt: undefined,
+	updateHeld: false,
+	updateRejected: undefined
 };
 
 const meta = {
@@ -30,7 +33,8 @@ const meta = {
 			tryAgain: async () => {},
 			pause: async () => {},
 			resume: async () => {},
-			cancel: async () => {}
+			cancel: async () => {},
+			preview: () => {}
 		}
 	},
 	decorators: [
@@ -65,13 +69,13 @@ export const PublishedByTopic: Story = {
 	}
 };
 
-export const PublishedWithChanges: Story = {
+export const PublishedThenUpdated: Story = {
 	args: {
 		campaign: {
 			...campaign,
 			status: 'published',
 			delivered: 12480,
-			draftChanged: true,
+			updatedAt: startedAt + 1728e5,
 			finishedAt: startedAt + 9e5
 		}
 	}

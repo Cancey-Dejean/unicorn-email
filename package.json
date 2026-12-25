@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"scripts": {
-		"dev": "next dev",
+		"dev": "next dev --port 41873",
 		"build": "next build",
 		"start": "next start",
 		"lint": "vp lint",
@@ -14,6 +14,7 @@
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build",
 		"postinstall": "next typegen",
+		"dev:frames": "bun scripts/build-interactive.ts --check && bun scripts/dev-frames.ts",
 		"interactive:build": "bun scripts/build-interactive.ts",
 		"interactive:check": "bun scripts/build-interactive.ts --check",
 		"test:interactive": "playwright test --config playwright.interactive.config.ts"
@@ -28,6 +29,9 @@
 		"@codemirror/state": "^6.7.6",
 		"@codemirror/view": "^6.44.2",
 		"@convex-dev/resend": "^0.2.10",
+		"@dnd-kit/abstract": "^0.5.4",
+		"@dnd-kit/dom": "^0.5.4",
+		"@dnd-kit/react": "^0.5.4",
 		"@lezer/highlight": "^1.2.5",
 		"@react-email/components": "^1.0.12",
 		"@sentry/nextjs": "^11.12.0",

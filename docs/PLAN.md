@@ -28,15 +28,15 @@ Decisions locked for the MVP:
 
 ## Roles
 
-| Capability                                                  | SuperAdmin                      | Designer                | Subscriber | Visitor (signed out) |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- | -------------------- |
-| Approve / suspend publishers, take down promotions          | Yes, audited                    | No                      | No         | No                   |
-| Create, edit, preview, publish own publisher's promotions   | No (support access is post-MVP) | Yes, own publisher only | No         | No                   |
-| Set a promotion's visibility (Subscribers only / Public)    | No                              | Yes, own publisher only | No         | No                   |
-| See own publisher's audience                                | Audited                         | Aggregate counts only   | No         | No                   |
-| Browse brands; read public promotions                       | Yes                             | Yes                     | Yes        | Yes                  |
-| Follow / unfollow publishers; read, favorite, archive, hide | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
-| Compose / reply / forward                                   | No                              | No                      | No         | No                   |
+| Capability                                                             | SuperAdmin                      | Designer                | Subscriber | Visitor (signed out) |
+| ---------------------------------------------------------------------- | ------------------------------- | ----------------------- | ---------- | -------------------- |
+| Approve / suspend publishers, take down promotions                     | Yes, audited                    | No                      | No         | No                   |
+| Create, edit, preview, publish own publisher's promotions              | No (support access is post-MVP) | Yes, own publisher only | No         | No                   |
+| Set a promotion's visibility (Subscribers only / Public)               | No                              | Yes, own publisher only | No         | No                   |
+| See own publisher's audience                                           | Audited                         | Aggregate counts only   | No         | No                   |
+| Browse brands; read public promotions                                  | Yes                             | Yes                     | Yes        | Yes                  |
+| Follow / unfollow publishers; read, favorite, archive, delete, restore | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
+| Compose / reply / forward                                              | No                              | No                      | No         | No                   |
 
 Authorization rules:
 
@@ -72,7 +72,7 @@ Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt cred
 - **Render only the sanitized artifact**, in the shared `PromotionFrame`: `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc>` — no `allow-scripts`, no `allow-same-origin` — with a restrictive CSP `<meta>` inside the document and a meaningful `title` on the iframe. The two popup flags only let a clicked link open in a new tab ([ADR-002](adr/002-content-trust-boundary.md)). Preview and reader share this one component.
 - **Never put privileged data in the artifact** or its URL. Artifacts are identical for every recipient.
 - **Enforce limits:** source size, asset size and type, artifact size, compile time, publish rate.
-- **Published revisions are immutable.** Edits create new revisions; deliveries pin the revision sent.
+- **Published revisions are immutable.** Edits create new revisions; deliveries pin the revision sent. A publisher can update its latest send without sending it again: that publishes another revision, through the same checks and review, which the send's deliveries then show in place of the one they pin. The pinned revision is kept.
 - Moving artifacts to a separate cookieless origin is Phase 7 and a prerequisite for any scripted content (Phase 11).
 
 ## Consent and privacy
@@ -150,7 +150,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 ## Phase 3 — Subscriber inbox on real data
 
 - Tables: `subscriptions` (consent timestamp/source/revoked), `promotions`, `publicationRevisions`, `renderArtifacts`, `inboxDeliveries` (index `by_subscriber_received`, `by_campaign_subscriber`, search index on title/publisher).
-- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/hide.
+- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/delete. Deleted promotions move to a Deleted folder, where they can be restored or, after a warning, deleted permanently.
 - Wire Phase 1 inbox screens; `/inbox/[deliveryId]` and `/inbox/[deliveryId]/expand` share one renderer; preserve filter and scroll; mark read on reader entry.
 - Follow/unfollow with consent record; unfollow stops future deliveries only.
 - Seeded, hand-reviewed artifacts until the studio exists.

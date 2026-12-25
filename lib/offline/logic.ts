@@ -1,7 +1,7 @@
 // What the offline inbox (issue 73) works out without touching storage, so it can be tested on
 // its own: which kept rows a folder shows, applying a change made offline, merging changes that
 // wait to sync, and what to drop when the device keeps too many.
-import type { Folder } from '@/lib/inbox';
+import { folders, type Folder } from '@/lib/inbox';
 
 /** A list row as the inbox query returns it, kept on the device. */
 export type KeptRow = {
@@ -36,7 +36,13 @@ export type WaitingChange = { key: string; deliveryId: string; field: Field; val
 export const maxPromotions = 200;
 export const maxRows = 500;
 
-const inFolder: Record<Folder, (row: KeptRow) => boolean> = {
+/** The folders a device keeps: everything but Deleted. */
+export type OfflineFolder = Exclude<Folder, 'deleted'>;
+export const isOfflineFolder = (value: unknown): value is OfflineFolder =>
+	value !== 'deleted' && folders.some((f) => f.value === value);
+export const offlineFolders = folders.filter((f) => f.value !== 'deleted');
+
+const inFolder: Record<OfflineFolder, (row: KeptRow) => boolean> = {
 	inbox: (r) => !r.archived,
 	unread: (r) => !r.archived && !r.read,
 	favorites: (r) => r.favorite,
@@ -44,10 +50,10 @@ const inFolder: Record<Folder, (row: KeptRow) => boolean> = {
 };
 
 /** The kept rows a folder shows, newest first. */
-export const rowsIn = (rows: readonly KeptRow[], folder: Folder) =>
+export const rowsIn = (rows: readonly KeptRow[], folder: OfflineFolder) =>
 	rows.filter(inFolder[folder]).toSorted((a, b) => b.receivedAt - a.receivedAt);
 
-export const countIn = (rows: readonly KeptRow[], folder: Folder) =>
+export const countIn = (rows: readonly KeptRow[], folder: OfflineFolder) =>
 	rows.filter(inFolder[folder]).length;
 
 export const keyOf = (deliveryId: string, field: Field) => `${deliveryId}:${field}`;

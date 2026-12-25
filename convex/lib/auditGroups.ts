@@ -11,7 +11,7 @@ export const auditGroups = {
 		'publisher.reinstated'
 	],
 	verification: ['publisher.verified', 'publisher.unverified', 'verification.declined'],
-	sends: ['send.approved', 'send.rejected', 'send.reopened'],
+	sends: ['send.approved', 'send.rejected', 'send.reopened', 'update.approved', 'update.rejected'],
 	promotions: ['promotion.removed', 'promotion.restored', 'promotion.kept', 'promotion.reopened'],
 	appeals: ['appeal.upheld', 'appeal.reversed']
 } as const;

@@ -97,7 +97,7 @@ openssl rand -hex 32 | bunx convex env set --prod CONTENT_SIGNING_SECRET
 bunx convex env set --prod CONTENT_FRAME_ANCESTORS https://unicornemail.com
 ```
 
-`CONTENT_FRAME_ANCESTORS` lists the app origins allowed to frame promotions, separated by spaces. Development needs the local ones instead (`http://localhost:3000 http://localhost:5173 http://localhost:5180`). Then turn the frames over to it with the `contentOrigin` flag (issue 62). It takes effect at once for everyone, and turning it off is the rollback, with no deploy:
+`CONTENT_FRAME_ANCESTORS` lists the app origins allowed to frame promotions, separated by spaces. Development needs the local ones instead (`http://localhost:3000 http://localhost:5173 http://localhost:41873 http://localhost:5180`). Then turn the frames over to it with the `contentOrigin` flag (issue 62). It takes effect at once for everyone, and turning it off is the rollback, with no deploy:
 
 ```bash
 bunx convex run --prod featureFlags:set '{"name": "contentOrigin", "enabled": true}'
@@ -145,7 +145,7 @@ pbpaste | bunx convex env set --prod RESEND_API_KEY
 bunx convex env set --prod SITE_URL https://unicornemail.com
 ```
 
-Development uses the local origin instead (`http://localhost:3000`). Without `RESEND_API_KEY` the emails fail in the component's queue and without `SITE_URL` the action stops with an error; either way the invite is still made, and Copy link on the Team page still works. `RESEND_TEST_MODE=true` limits a deployment to Resend's test addresses (`delivered@resend.dev`). Sent emails are listed in the Convex dashboard under the `resend` component.
+Development uses the local origin instead (`http://localhost:41873`). Without `RESEND_API_KEY` the emails fail in the component's queue and without `SITE_URL` the action stops with an error; either way the invite is still made, and Copy link on the Team page still works. `RESEND_TEST_MODE=true` limits a deployment to Resend's test addresses (`delivered@resend.dev`). Sent emails are listed in the Convex dashboard under the `resend` component.
 
 ## Notifications
 

@@ -5,6 +5,7 @@ import { registry } from './registry';
 import {
 	fieldLabel,
 	findProblems,
+	moveItem,
 	parsePropProblem,
 	removeSlot,
 	slotCount,
@@ -17,6 +18,20 @@ import { studioDocs } from './studio-docs';
 
 const html =
 	'<h1>Winter</h1>\n<unicorn-slot></unicorn-slot>\n<p>Made in Vermont.</p>\n<unicorn-slot></unicorn-slot>\n';
+
+describe('moveItem', () => {
+	test('moves one either way, keeping the others in order', () => {
+		expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+		expect(moveItem(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
+	});
+
+	test('leaves the list it was given, and one with no such item, alone', () => {
+		const list = ['a', 'b'];
+		moveItem(list, 0, 1);
+		expect(list).toEqual(['a', 'b']);
+		expect(moveItem(list, 5, 0)).toEqual(['a', 'b']);
+	});
+});
 
 describe('slots', () => {
 	test('are found in order, skipping ones in comments', () => {
@@ -63,8 +78,10 @@ describe('problems', () => {
 			]
 		}
 	};
+	const assets = { origin: 'https://site.test' };
 	const draft = (interactive: Partial<InteractiveDraft>) => ({
 		html,
+		assets,
 		interactive: { manifest: [countdown, accordion], fallbackHtml: '<p>Static</p>', ...interactive }
 	});
 	const now = Date.parse('2026-11-30T12:00:00Z');
@@ -90,7 +107,8 @@ describe('problems', () => {
 						{ ...countdown, props: { ...countdown.props, endsAt: '2026-01-01T00:00:00Z' } }
 					],
 					fallbackHtml: ' '
-				}
+				},
+				assets
 			},
 			registry,
 			now
@@ -134,13 +152,40 @@ describe('problems', () => {
 				label: 'Cards',
 				slides: [
 					{ image: '', alt: 'A', title: 'One' },
-					{ image: 'https://example.com/b.png', alt: 'B', title: 'Two' }
+					{ image: 'https://site.test/assets/b', alt: 'B', title: 'Two' }
 				]
 			}
 		};
 		expect(
 			findProblems(draft({ manifest: [carousel, countdown] }), registry, now)[0]
 		).toMatchObject({ field: 'slides.0.image', title: 'Image 1 can’t be empty' });
+	});
+
+	test('an image on another site, or one deleted, is blocking and says what to do', () => {
+		const carousel = (...images: string[]) => ({
+			name: 'carousel',
+			version: '1.0.0',
+			props: {
+				label: 'Cards',
+				slides: images.map((image, n) => ({ image, alt: 'A', title: `Card ${n}` }))
+			}
+		});
+		const found = (placed: ReturnType<typeof carousel>, ids?: ReadonlySet<string>) =>
+			findProblems(
+				{ ...draft({ manifest: [placed, countdown] }), assets: { ...assets, ids } },
+				registry,
+				now
+			).map((p) => [p.level, p.field, p.title]);
+		const mine = 'https://site.test/assets/mine';
+		expect(found(carousel('https://placehold.co/600x400', mine))).toEqual([
+			['blocking', 'slides.0.image', 'Image 1 is on another site']
+		]);
+		// Not fooled by another site's address that starts the same.
+		expect(found(carousel('https://site.test.evil.example/assets/x', mine))).toHaveLength(1);
+		expect(found(carousel('data:image/png;base64,AAAA', mine), new Set(['mine']))).toEqual([]);
+		expect(found(carousel('https://site.test/assets/gone', mine), new Set(['mine']))).toEqual([
+			['blocking', 'slides.0.image', 'Image 1 was deleted or isn’t yours']
+		]);
 	});
 
 	test('a quiz whose answers don’t line up with its results, or an image without alt, warns', () => {
@@ -163,7 +208,7 @@ describe('problems', () => {
 					['a', 'b'],
 					['a', 'b', 'c', 'd']
 				],
-				[result, { ...result, image: 'https://example.com/a.png' }, result]
+				[result, { ...result, image: 'https://site.test/assets/a' }, result]
 			)
 		);
 		expect(problems.map((p) => [p.level, p.field, p.title])).toEqual([

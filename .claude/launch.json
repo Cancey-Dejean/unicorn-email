@@ -4,8 +4,14 @@
 		{
 			"name": "dev",
 			"runtimeExecutable": "vp",
-			"runtimeArgs": ["run", "dev", "--port", "5173"],
-			"port": 5173
+			"runtimeArgs": ["run", "dev"],
+			"port": 41873
+		},
+		{
+			"name": "frames",
+			"runtimeExecutable": "vp",
+			"runtimeArgs": ["run", "dev:frames"],
+			"port": 41874
 		},
 		{
 			"name": "storybook",
