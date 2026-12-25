@@ -6,17 +6,71 @@ import { v } from 'convex/values';
 import { createElement } from 'react';
 import { sendNotification, setVapidDetails, WebPushError } from 'web-push';
 import { Digest, digestSubjectFor } from '../emails/digest';
+import { NewEmail, newEmailSubject } from '../emails/new-email';
 import { components, internal } from './_generated/api';
 import { internalAction } from './_generated/server';
-import { digestSender, notificationSettingsPath, unsubscribePath } from './lib/notifications';
+import {
+	digestSender,
+	newEmailSender,
+	notificationSettingsPath,
+	unsubscribePath
+} from './lib/notifications';
 
 // Sending notifications (issue 71). Browser notifications go through Web Push with the
-// deployment's VAPID keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`); digests through the Resend
+// deployment's VAPID keys (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`); emails through the Resend
 // component, like team invites, needing `RESEND_API_KEY` and `SITE_URL`. The unsubscribe link
 // goes to this deployment's HTTP route (`CONVEX_SITE_URL`, set by Convex).
 
 const resend = new Resend(components.resend, {
 	testMode: process.env.RESEND_TEST_MODE === 'true'
+});
+
+/** Where the emails' links go, and the headers for a mail app's own unsubscribe button. */
+function emailLinks(unsubscribeToken: string) {
+	const site = process.env.SITE_URL;
+	const convexSite = process.env.CONVEX_SITE_URL;
+	if (!site || !convexSite) throw new Error('SITE_URL or CONVEX_SITE_URL is not set');
+	const unsubscribeUrl = new URL(unsubscribePath, convexSite);
+	unsubscribeUrl.searchParams.set('token', unsubscribeToken);
+	return {
+		inApp: (path: string) => new URL(path, site).toString(),
+		settingsUrl: new URL(notificationSettingsPath, site).toString(),
+		unsubscribeUrl: unsubscribeUrl.toString(),
+		headers: [
+			{ name: 'List-Unsubscribe', value: `<${unsubscribeUrl}>` },
+			{ name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' }
+		]
+	};
+}
+
+/** "New email from …", for one delivery, to a subscriber who wants an email each time. */
+export const sendNewEmail = internalAction({
+	args: { deliveryId: v.id('inboxDeliveries') },
+	returns: v.null(),
+	handler: async (ctx, { deliveryId }) => {
+		const notice = await ctx.runQuery(internal.notifications.newEmailFor, { deliveryId });
+		if (notice === null) return null;
+		const links = emailLinks(notice.unsubscribeToken);
+		const props = {
+			publisherName: notice.publisherName,
+			title: notice.title,
+			readUrl: links.inApp(notice.path),
+			settingsUrl: links.settingsUrl,
+			unsubscribeUrl: links.unsubscribeUrl
+		};
+		const element = createElement(NewEmail, props);
+		await resend.sendEmail(ctx, {
+			from: newEmailSender,
+			to: notice.to,
+			subject: newEmailSubject(props),
+			html: await render(element),
+			text: await render(element, { plainText: true }),
+			headers: links.headers,
+			// One email per delivery, however often this runs.
+			idempotencyKey: `new-email:${deliveryId}`
+		});
+		return null;
+	}
 });
 
 /** A browser notification for one delivery, to each browser the subscriber allowed. */
@@ -66,9 +120,6 @@ export const sendDigest = internalAction({
 	args: { userId: v.id('users'), since: v.number(), until: v.number() },
 	returns: v.null(),
 	handler: async (ctx, { userId, since, until }) => {
-		const site = process.env.SITE_URL;
-		const convexSite = process.env.CONVEX_SITE_URL;
-		if (!site || !convexSite) throw new Error('SITE_URL or CONVEX_SITE_URL is not set');
 		const digest = await ctx.runQuery(internal.notifications.digestFor, { userId, since, until });
 		if (digest === null) return null;
 		const when = new Intl.DateTimeFormat('en-US', {
@@ -77,8 +128,7 @@ export const sendDigest = internalAction({
 			hour: 'numeric',
 			minute: '2-digit'
 		});
-		const unsubscribeUrl = new URL(unsubscribePath, convexSite);
-		unsubscribeUrl.searchParams.set('token', digest.unsubscribeToken);
+		const links = emailLinks(digest.unsubscribeToken);
 		const props = {
 			frequency: digest.frequency,
 			total: digest.total,
@@ -86,11 +136,11 @@ export const sendDigest = internalAction({
 				publisherName: item.publisherName,
 				title: item.title,
 				when: when.format(item.receivedAt),
-				url: new URL(item.path, site).toString()
+				url: links.inApp(item.path)
 			})),
-			inboxUrl: new URL('/inbox', site).toString(),
-			settingsUrl: new URL(notificationSettingsPath, site).toString(),
-			unsubscribeUrl: unsubscribeUrl.toString()
+			inboxUrl: links.inApp('/inbox'),
+			settingsUrl: links.settingsUrl,
+			unsubscribeUrl: links.unsubscribeUrl
 		};
 		const element = createElement(Digest, props);
 		await resend.sendEmail(ctx, {
@@ -99,10 +149,7 @@ export const sendDigest = internalAction({
 			subject: digestSubjectFor(props),
 			html: await render(element),
 			text: await render(element, { plainText: true }),
-			headers: [
-				{ name: 'List-Unsubscribe', value: `<${props.unsubscribeUrl}>` },
-				{ name: 'List-Unsubscribe-Post', value: 'List-Unsubscribe=One-Click' }
-			],
+			headers: links.headers,
 			idempotencyKey: `digest:${userId}:${until}`
 		});
 		return null;

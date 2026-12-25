@@ -47,9 +47,9 @@ export function MuteDialog({
 				<DialogHeader>
 					<DialogTitle>Mute {publishers.length ? names(publishers) : ''}?</DialogTitle>
 					<DialogDescription>
-						New promotions go straight to Archive, unread, with no browser notification. You keep
-						following, nothing already here moves, and your digest still lists them if it’s on for{' '}
-						{one ? 'this publisher' : 'these publishers'}.
+						New promotions go straight to Archive, unread, with no email or browser notification as
+						they arrive. You keep following, nothing already here moves, and a daily or weekly
+						digest still lists them if it’s on for {one ? 'this publisher' : 'these publishers'}.
 					</DialogDescription>
 				</DialogHeader>
 				<p className="text-sm text-muted-foreground">Unmute any time from Subscriptions.</p>

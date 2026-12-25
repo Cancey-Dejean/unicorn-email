@@ -255,6 +255,88 @@ describe('browser notifications', () => {
 	});
 });
 
+describe('an email for each promotion', () => {
+	const emails = async (s: Seeded) =>
+		(await scheduled(s.t)).filter((j) => j.name.includes('sendNewEmail')).map((j) => j.args[0]);
+
+	async function instant(s: Seeded, mode: 'digest' | 'browser' | 'both' = 'digest') {
+		const me = s.as('subscriber');
+		await me.mutation(api.notifications.setPublisherMode, { publisherId: s.northwind, mode });
+		await me.mutation(api.notifications.updateSettings, { frequency: 'instant' });
+		return me;
+	}
+
+	test('sent as it arrives, only for a publisher using email', async () => {
+		const s = await seed();
+		await instant(s);
+		const deliveryId = (await arrive(s, s.northwind, 'New harvest'))!;
+		await arrive(s, s.alderOak, 'Autumn table');
+		expect(await emails(s)).toEqual([{ deliveryId }]);
+		expect(await s.t.query(internal.notifications.newEmailFor, { deliveryId })).toMatchObject({
+			to: 'sam@example.com',
+			publisherName: 'Northwind Coffee',
+			title: 'New harvest',
+			path: `/inbox/${deliveryId}`
+		});
+	});
+
+	test('nobody gets one without asking', async () => {
+		const s = await seed();
+		await arrive(s, s.northwind, 'No settings');
+		const me = await instant(s, 'browser');
+		await arrive(s, s.northwind, 'Browser only');
+		await me.mutation(api.notifications.setPublisherMode, {
+			publisherId: s.northwind,
+			mode: 'both'
+		});
+		await me.mutation(api.notifications.updateSettings, { frequency: 'daily' });
+		await arrive(s, s.northwind, 'In the digest');
+		expect(await emails(s)).toEqual([]);
+	});
+
+	test('not once muted, turned off or unfollowed, even if already queued', async () => {
+		const s = await seed();
+		const me = await instant(s);
+		const deliveryId = (await arrive(s, s.northwind, 'New harvest'))!;
+		const wanted = () => s.t.query(internal.notifications.newEmailFor, { deliveryId });
+		await me.mutation(api.notifications.updateSettings, { digest: false });
+		expect(await wanted()).toBeNull();
+		await me.mutation(api.notifications.updateSettings, { digest: true });
+		expect(await wanted()).not.toBeNull();
+		const muted = (value: true | undefined) =>
+			s.t.run(async (ctx) => {
+				const follows = await ctx.db.query('subscriptions').collect();
+				const follow = follows.find((f) => f.publisherId === s.northwind)!;
+				await ctx.db.patch(follow._id, { muted: value });
+			});
+		await muted(true);
+		expect(await wanted()).toBeNull();
+		await arrive(s, s.northwind, 'While muted');
+		expect(await emails(s)).toHaveLength(1);
+		await muted(undefined);
+		await me.mutation(api.subscriptions.unfollow, { publisherId: s.northwind });
+		expect(await wanted()).toBeNull();
+	});
+
+	test('no digest as well, and changing to one doesn’t repeat what was emailed', async () => {
+		vi.useFakeTimers();
+		const eight = Date.UTC(2026, 10, 16, 8, 5);
+		vi.setSystemTime(eight);
+		const s = await seed();
+		const me = await instant(s);
+		const digests = async () =>
+			(await scheduled(s.t)).filter((j) => j.name.includes('sendDigest')).map((j) => j.args[0]);
+		await s.t.mutation(internal.notifications.queueDigests, {});
+		expect(await digests()).toEqual([]);
+		const changed = eight + 2 * 60 * 60 * 1000;
+		vi.setSystemTime(changed);
+		await me.mutation(api.notifications.updateSettings, { frequency: 'daily' });
+		vi.setSystemTime(eight + 24 * 60 * 60 * 1000);
+		await s.t.mutation(internal.notifications.queueDigests, {});
+		expect(await digests()).toMatchObject([{ userId: s.subscriber, since: changed }]);
+	});
+});
+
 describe('digest', () => {
 	test('lists what arrived from publishers using the digest, newest first', async () => {
 		const s = await seed();
@@ -322,13 +404,13 @@ describe('digest', () => {
 			async (ctx) => (await ctx.db.query('notificationSettings').first())!.unsubscribeToken
 		);
 		const page = await s.t.fetch(`/digest/unsubscribe?token=${token}`);
-		expect(await page.text()).toContain('Turn off the digest');
+		expect(await page.text()).toContain('Turn off emails');
 		expect(await s.as('subscriber').query(api.notifications.settings, {})).toMatchObject({
 			digest: true
 		});
 
 		const done = await s.t.fetch(`/digest/unsubscribe?token=${token}`, { method: 'POST' });
-		expect(await done.text()).toContain('Your digest is off');
+		expect(await done.text()).toContain('Email notifications are off');
 		expect(await s.as('subscriber').query(api.notifications.settings, {})).toMatchObject({
 			digest: false,
 			browser: true

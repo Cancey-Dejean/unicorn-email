@@ -97,7 +97,7 @@ export function SignUpPrompt({
 							<DialogDescription>
 								Make a free account and their emails arrive in your Unicorn Email inbox, including
 								the ones only followers get. Nothing is sent to your email address unless you turn
-								on the digest.
+								on email notifications.
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter className="flex-col gap-2 sm:flex-col">

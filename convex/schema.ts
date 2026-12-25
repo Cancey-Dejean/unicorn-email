@@ -159,7 +159,12 @@ export const promotionVisibility = v.union(v.literal('subscribers'), v.literal('
  * means nothing: notifications are opt-in, and separate from following.
  */
 export const notifyMode = v.union(v.literal('digest'), v.literal('browser'), v.literal('both'));
-export const digestFrequency = v.union(v.literal('daily'), v.literal('weekly'));
+/** `instant` is an email for each promotion as it arrives, in place of a digest. */
+export const digestFrequency = v.union(
+	v.literal('instant'),
+	v.literal('daily'),
+	v.literal('weekly')
+);
 
 /** How often a series comes round (issue 79), as in `convex/lib/series.ts`. */
 export const seriesRhythm = v.union(v.literal('week'), v.literal('fortnight'), v.literal('month'));
@@ -1047,6 +1052,8 @@ export default defineSchema({
 		browser: v.boolean(),
 		/** When the last digest was due; the next lists what arrived after. */
 		digestSentAt: v.optional(v.number()),
+		/** When they went from `instant` to a digest, which lists nothing already emailed. */
+		instantUntil: v.optional(v.number()),
 		/** For each digest's one-click unsubscribe link, which works signed out. */
 		unsubscribeToken: v.string()
 	})

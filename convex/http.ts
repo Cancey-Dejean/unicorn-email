@@ -225,8 +225,8 @@ async function servePreview(ctx: ActionCtx, url: URL, secret: string) {
 	);
 }
 
-/** A small page for the digest's unsubscribe link. Publishers never see it. */
-function digestPage(heading: string, body: string, form?: string) {
+/** A small page for the emails' unsubscribe link. Publishers never see it. */
+function unsubscribePage(heading: string, body: string, form?: string) {
 	const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${heading} · Unicorn Email</title><style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#171717;line-height:1.5}p{color:#525252}button{font:inherit;padding:.6rem 1.1rem;border:0;border-radius:6px;background:#171717;color:#fff;cursor:pointer}</style></head><body><h1>${heading}</h1><p>${body}</p>${form ?? ''}</body></html>`;
 	return new Response(html, {
 		headers: {
@@ -241,9 +241,9 @@ function digestPage(heading: string, body: string, form?: string) {
 const tokenPattern = /^[0-9a-f]{64}$/;
 
 /**
- * The digest's unsubscribe link (issue 71), signed out. Opening it asks first, so a mail
+ * The notification emails' unsubscribe link (issue 71), signed out. Opening it asks first, so a mail
  * scanner following links turns nothing off; mail apps' one-click unsubscribe POSTs, per
- * RFC 8058. Either way only the digest stops: follows and browser notifications stay.
+ * RFC 8058. Either way only the emails stop: follows and browser notifications stay.
  */
 http.route({
 	path: unsubscribePath,
@@ -252,15 +252,15 @@ http.route({
 		// auth: public — the token in the link is what's checked, when the form is sent.
 		const token = new URL(request.url).searchParams.get('token') ?? '';
 		if (!tokenPattern.test(token)) {
-			return digestPage(
+			return unsubscribePage(
 				'That link didn’t work',
-				'Turn the digest off in Unicorn Email, under Subscriptions.'
+				'Turn email notifications off in Unicorn Email, under Subscriptions.'
 			);
 		}
-		return digestPage(
-			'Turn off your digest?',
-			'You’ll stop getting the email digest. You still follow everyone, and promotions still arrive in your inbox.',
-			`<form method="post"><input type="hidden" name="token" value="${token}"><button type="submit">Turn off the digest</button></form>`
+		return unsubscribePage(
+			'Turn off email notifications?',
+			'You’ll stop getting emails about what arrives. You still follow everyone, and promotions still arrive in your inbox.',
+			`<form method="post"><input type="hidden" name="token" value="${token}"><button type="submit">Turn off emails</button></form>`
 		);
 	})
 });
@@ -269,7 +269,7 @@ http.route({
 	path: unsubscribePath,
 	method: 'POST',
 	handler: httpAction(async (ctx, request) => {
-		// auth: public — the token, which only the digest's recipient has, is what's checked.
+		// auth: public — the token, which only the email's recipient has, is what's checked.
 		const url = new URL(request.url);
 		let token = url.searchParams.get('token') ?? '';
 		if (!token) {
@@ -281,13 +281,13 @@ http.route({
 			? await ctx.runMutation(internal.notifications.unsubscribeDigest, { token })
 			: false;
 		return done
-			? digestPage(
-					'Your digest is off',
-					'You still follow everyone, and promotions still arrive in your inbox. Turn it back on in Subscriptions, under Notification settings.'
+			? unsubscribePage(
+					'Email notifications are off',
+					'You still follow everyone, and promotions still arrive in your inbox. Turn them back on in Subscriptions, under Notification settings.'
 				)
-			: digestPage(
+			: unsubscribePage(
 					'That link didn’t work',
-					'Turn the digest off in Unicorn Email, under Subscriptions.'
+					'Turn email notifications off in Unicorn Email, under Subscriptions.'
 				);
 	})
 });

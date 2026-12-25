@@ -20,7 +20,7 @@ const holdings = [
 		'Consent'
 	],
 	[
-		'If you turn on notifications: which publishers notify you and how, how often the digest comes, your time zone, and each browser you allowed',
+		'If you turn on notifications: which publishers notify you and how, how often email comes, your time zone, and each browser you allowed',
 		'To send the notices you asked for, and only those',
 		'Consent'
 	],
@@ -151,7 +151,7 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 					</li>
 					<li>
 						<strong className="font-medium text-foreground">Resend</strong> for the emails we send:
-						team invites, and the notification digest if you turn it on. Open and click tracking are
+						team invites, and email notifications if you turn them on. Open and click tracking are
 						off.
 					</li>
 					<li>
@@ -196,10 +196,10 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 			<p>
 				Promotions are delivered only inside the app. Nothing a publisher sends goes to your email
 				address. Your email address is used for your account, such as signing in, for team invites,
-				and for the notification digest if you turn it on. The digest only lists what arrived, each
-				promotion’s name and publisher; every digest has a link to turn it off, and turning it off
-				never unfollows anyone. We don’t email the outcome of a publisher application; it shows in
-				your account.
+				and for email notifications if you turn them on, as each promotion arrives or as a digest.
+				They only say what arrived, each promotion’s name and publisher; every one has a link to
+				turn them off, and turning them off never unfollows anyone. We don’t email the outcome of a
+				publisher application; it shows in your account.
 			</p>
 		)
 	},
