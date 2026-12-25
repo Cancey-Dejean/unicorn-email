@@ -1,21 +1,37 @@
 'use client';
 
-// The studio dashboard from the chosen design (06, option 3's): the follower line, then
-// promotions grouped by how soon each needs the designer. Needs you and Going out fill in with
+// The studio dashboard from the chosen design (06, option 3's): followers and
+// promotions by month, then promotions grouped by how soon each needs the designer. Needs you and Going out fill in with
 // publishing (Phase 5); published promotions are only in Promotions.
 import { useQuery } from 'convex/react';
 import { FilePenIcon } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { StateMessage } from '@/components/inbox/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import { formatReceived } from '@/lib/inbox';
-import { formatCount, type StudioPromotion } from '@/lib/studio';
+import type { StudioPromotion } from '@/lib/studio';
 import { PromotionActions } from './promotion-actions';
 import { StatusBadge } from './status-badge';
 import { TemplateThumb } from './template-thumb';
 import { GetFollowers } from './get-followers';
 import { useStudioPublisher } from './use-studio-publisher';
+
+function ChartsSkeleton() {
+	return (
+		<div className="mb-6 grid gap-4 md:grid-cols-2">
+			<Skeleton className="h-95 rounded-xl" />
+			<Skeleton className="h-95 rounded-xl" />
+		</div>
+	);
+}
+
+// The charts' library is only needed here, so it loads with them.
+const DashboardCharts = dynamic(() => import('./dashboard-charts').then((m) => m.DashboardCharts), {
+	ssr: false,
+	loading: ChartsSkeleton
+});
 
 type Section = { title: string; hint: string; rows: StudioPromotion[] };
 
@@ -70,7 +86,7 @@ export function StudioDashboard() {
 	if (!summary || !promotions) {
 		return (
 			<div className="mx-auto max-w-4xl space-y-4 p-4 lg:p-8" aria-busy="true">
-				<Skeleton className="h-11" />
+				<ChartsSkeleton />
 				<Skeleton className="h-5 w-48" />
 				<Skeleton className="h-24" />
 			</div>
@@ -81,12 +97,11 @@ export function StudioDashboard() {
 	const published = promotions.filter((p) => p.status !== 'draft' && p.status !== 'removed').length;
 	return (
 		<div className="mx-auto max-w-4xl p-4 lg:p-8">
-			<p className="mb-6 rounded-lg bg-muted px-4 py-3 text-sm">
-				<span className="font-medium">{summary.name}</span> has{' '}
-				<span className="font-medium tabular-nums">{formatCount(summary.followers)}</span>{' '}
-				{summary.followers === 1 ? 'follower' : 'followers'}. {summary.publishedThisMonth}{' '}
-				{summary.publishedThisMonth === 1 ? 'promotion' : 'promotions'} published this month.
-			</p>
+			<DashboardCharts
+				followers={summary.followers}
+				followersByMonth={summary.followersByMonth}
+				publishedByMonth={summary.publishedByMonth}
+			/>
 			{publisher?.status === 'approved' ? (
 				<GetFollowers name={publisher.name} slug={publisher.slug} />
 			) : null}

@@ -497,7 +497,12 @@ export default defineSchema({
 	 */
 	followerCounts: defineTable({
 		publisherId: v.id('publishers'),
-		count: v.number()
+		count: v.number(),
+		/**
+		 * The total at the end of each month, oldest first and this month's so far, for the dashboard.
+		 * A month nobody followed or unfollowed in may be missing: its total is the one before.
+		 */
+		months: v.optional(v.array(v.object({ month: v.string(), count: v.number() })))
 	}).index('by_publisher', ['publisherId']),
 
 	/**

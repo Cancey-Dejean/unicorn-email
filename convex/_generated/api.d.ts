@@ -43,6 +43,7 @@ import type * as lib_interactive_prepare from "../lib/interactive/prepare.js";
 import type * as lib_interactive_props from "../lib/interactive/props.js";
 import type * as lib_interactive_publishChecks from "../lib/interactive/publishChecks.js";
 import type * as lib_interactiveLinks from "../lib/interactiveLinks.js";
+import type * as lib_months from "../lib/months.js";
 import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_organize from "../lib/organize.js";
 import type * as lib_planUsage from "../lib/planUsage.js";
@@ -141,6 +142,7 @@ declare const fullApi: ApiFromModules<{
   "lib/interactive/props": typeof lib_interactive_props;
   "lib/interactive/publishChecks": typeof lib_interactive_publishChecks;
   "lib/interactiveLinks": typeof lib_interactiveLinks;
+  "lib/months": typeof lib_months;
   "lib/notifications": typeof lib_notifications;
   "lib/organize": typeof lib_organize;
   "lib/planUsage": typeof lib_planUsage;
