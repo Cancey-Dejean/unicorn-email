@@ -23,7 +23,7 @@ Requires Node 24 and the [Vite+](https://viteplus.dev) CLI (`vp`), which uses bu
 
 ```sh
 vp install
-vp run dev        # app at http://localhost:3000
+vp run dev        # app at http://localhost:41873
 ```
 
 `vp run dev` runs the project's `dev` script (`next dev`). Plain `vp dev` starts Vite, which can't serve a Next.js app.
@@ -36,7 +36,7 @@ The app needs the Clerk and Convex keys to start.
 2. Run `bunx convex dev` and keep it running; it links a Convex project and writes its URLs to `.env.local`.
 3. Run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>`.
 4. In the Clerk dashboard, add a webhook endpoint at `<NEXT_PUBLIC_CONVEX_SITE_URL>/clerk-users-webhook`, subscribed to `user.created` and `user.updated`. Then run `bunx convex env set CLERK_WEBHOOK_SECRET <its signing secret>`. This keeps the Convex `users` table in step with Clerk; without it, a user's row is still created the first time they sign in.
-5. Optionally, set up the content origin, which serves published promotions from the Convex site rather than inside the app's page (issue 61, [ADR-002](docs/adr/002-content-trust-boundary.md)): `openssl rand -hex 32 | bunx convex env set CONTENT_SIGNING_SECRET`, then `bunx convex env set CONTENT_FRAME_ANCESTORS "http://localhost:3000 http://localhost:5173 http://localhost:5180"`. Then turn it on with `bunx convex run featureFlags:set '{"name": "contentOrigin", "enabled": true}'`. Without them, or with the flag off, promotions render in place as before. CI's end-to-end tests expect it on for the shared dev deployment.
+5. Optionally, set up the content origin, which serves published promotions from the Convex site rather than inside the app's page (issue 61, [ADR-002](docs/adr/002-content-trust-boundary.md)): `openssl rand -hex 32 | bunx convex env set CONTENT_SIGNING_SECRET`, then `bunx convex env set CONTENT_FRAME_ANCESTORS "http://localhost:3000 http://localhost:5173 http://localhost:41873 http://localhost:5180"`. Then turn it on with `bunx convex run featureFlags:set '{"name": "contentOrigin", "enabled": true}'`. Without them, or with the flag off, promotions render in place as before. CI's end-to-end tests expect it on for the shared dev deployment.
 
 To get one person per persona, run `vp run seed`. It creates seven users in your Clerk development instance (it refuses a live key) and writes them, seven approved publishers, their roles and an inbox for each subscriber (six reviewed promotions from the Phase 1 designs, in every folder) to the Convex dev deployment. Running it again changes nothing. Run it again after the seed changes, so the e2e tests find what they expect.
 

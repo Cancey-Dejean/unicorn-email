@@ -10,7 +10,7 @@ Design work for Unicorn Email, built with React and shadcn/ui so it is as close 
 vp run dev
 ```
 
-Open <http://localhost:5173/design>. Each design renders full-screen at `/design/<group>/<option>` with a small switcher at the bottom.
+Open <http://localhost:41873/design>. Each design renders full-screen at `/design/<group>/<option>` with a small switcher at the bottom.
 
 The index lists every planned screen group with its persona (shared, subscriber, designer, admin) and status, and filters by persona.
 

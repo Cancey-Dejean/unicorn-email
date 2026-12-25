@@ -210,6 +210,10 @@ describe('framesOrigin', () => {
 		for (const odd of [
 			'',
 			'http://frames.test',
+			'http://frames.test:41874',
+			'http://localhost.frames.test:41874',
+			'http://localhost',
+			'http://localhost:41874/p',
 			'https://frames.test/p',
 			'https://u:p@frames.test',
 			'frames.test',
@@ -217,5 +221,9 @@ describe('framesOrigin', () => {
 		]) {
 			expect(framesOrigin(odd)).toBeNull();
 		}
+	});
+
+	test('or localhost with a port, for development', () => {
+		expect(framesOrigin('http://localhost:41874')).toBe('http://localhost:41874');
 	});
 });
