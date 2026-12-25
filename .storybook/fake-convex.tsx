@@ -10,20 +10,27 @@ const log = (fn: AnyFunction, args: unknown) => {
 
 type AnyFunction = FunctionReference<'query' | 'mutation' | 'action'>;
 
-/** Signed out, for components that ask; what needs an account is left out. */
-const signedOut = {
+const auth = (isAuthenticated: boolean) => ({
 	isLoading: false,
-	isAuthenticated: false,
+	isAuthenticated,
 	fetchAccessToken: async () => null
-};
+});
+const signedOut = auth(false);
+const signedInAuth = auth(true);
 const useSignedOut = () => signedOut;
+const useSignedIn = () => signedInAuth;
 
-/** `answers` by function name, such as `topics:ofBrand`. A query without one keeps loading. */
+/**
+ * `answers` by function name, such as `topics:ofBrand`. A query without one keeps loading.
+ * Signed out unless `signedIn`, so what needs an account is left out.
+ */
 export function FakeConvex({
 	answers,
+	signedIn = false,
 	children
 }: {
 	answers: Record<string, unknown>;
+	signedIn?: boolean;
 	children: React.ReactNode;
 }) {
 	const ask = async (fn: AnyFunction, args: unknown) => {
@@ -40,11 +47,11 @@ export function FakeConvex({
 		}),
 		mutation: ask,
 		action: ask,
-		setAuth: () => {},
+		setAuth: (_token: unknown, onChange: (isAuthenticated: boolean) => void) => onChange(signedIn),
 		clearAuth: () => {}
 	} as unknown as ConvexReactClient;
 	return (
-		<ConvexProviderWithAuth client={client} useAuth={useSignedOut}>
+		<ConvexProviderWithAuth client={client} useAuth={signedIn ? useSignedIn : useSignedOut}>
 			{children}
 		</ConvexProviderWithAuth>
 	);
