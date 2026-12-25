@@ -49,7 +49,7 @@ const meta = {
 					},
 					'templates:preparePreview': { ok: true },
 					'templates:interactivePreviewLink': { reason: 'not-set-up' },
-					'assets:list': [],
+					'assets:list': parameters.assets ?? [],
 					'snippets:list': [],
 					'topics:list': { topics: [] },
 					'campaigns:forDraft': {
@@ -77,6 +77,20 @@ const html = '<h1>Winter Wonderland</h1>\n<p>Everything you need to know.</p>\n'
 
 export const Interactive: Story = {};
 export const Static: Story = { parameters: { template: { html, interactive: undefined } } };
+/** Enough images to scroll in the Images panel. */
+export const ManyImages: Story = {
+	parameters: {
+		assets: Array.from({ length: 24 }, (_, i) => ({
+			_id: `asset${i}`,
+			name: `photo-${i + 1}.png`,
+			contentType: 'image/png',
+			size: 48_000 + i * 1000,
+			url: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=',
+			published: false,
+			usedIn: 0
+		}))
+	}
+};
 /** With the `interactivePromotions` flag off there's no components' sidebar. */
 export const FlagOff: Story = {
 	parameters: { template: { html, interactive: undefined, interactiveAvailable: false } }

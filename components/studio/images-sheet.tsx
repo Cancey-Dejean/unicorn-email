@@ -78,7 +78,9 @@ export function ImagesSheet({
 						Insert puts an &lt;img&gt; tag at the cursor in the HTML.
 					</SheetDescription>
 				</SheetHeader>
-				<div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-4 pb-4">
+				{/* Fades where there's more to scroll to. Browsers that can't tell show no fade, rather than
+				    one that never goes; the scroll padding keeps what takes focus clear of it. */}
+				<div className="grid min-h-0 flex-1 scroll-py-10 grid-cols-1 content-start gap-4 overflow-y-auto px-4 pb-4 supports-[animation-timeline:scroll()]:scroll-fade">
 					{picker}
 					<button
 						type="button"
@@ -101,7 +103,7 @@ export function ImagesSheet({
 					) : assets.length === 0 ? (
 						<p className="text-sm text-muted-foreground">No images yet.</p>
 					) : (
-						<ul className="grid gap-2" aria-label="Images">
+						<ul className="grid grid-cols-1 gap-2" aria-label="Images">
 							{assets.map((asset) => (
 								<li key={asset._id} className="flex items-center gap-3 rounded-lg border p-2">
 									<AssetImage asset={asset} className="size-12 shrink-0 rounded" />
