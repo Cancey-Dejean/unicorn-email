@@ -1,12 +1,17 @@
 import { withThemeByClassName } from '@storybook/addon-themes';
 import type { Preview } from '@storybook/nextjs-vite';
 import { Geist_Mono, Inter } from 'next/font/google';
+import { sb } from 'storybook/test';
 import '../app/globals.css';
 
 // The same fonts as the root layout. On <html>, so portalled menus and tooltips get them too.
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
 document.documentElement.classList.add(inter.variable, geistMono.variable);
+
+// Asks Clerk to confirm it's you, and stories have no Clerk.
+// @ts-expect-error Storybook needs the extension, which TypeScript would rather leave out.
+sb.mock(import('../components/admin/use-reverified-mutation.ts'));
 
 const preview: Preview = {
 	parameters: {

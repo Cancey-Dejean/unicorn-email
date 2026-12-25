@@ -247,10 +247,22 @@ describe('access', () => {
 	}
 
 	test.each([
-		['admin', { superAdmin: true, publisherMember: false }],
-		['designer', { superAdmin: false, publisherMember: true }],
-		['subscriber', { superAdmin: false, publisherMember: false }],
-		['not-synced-yet', { superAdmin: false, publisherMember: false }]
+		[
+			'admin',
+			{ superAdmin: true, siteModerator: false, publisherMember: false, brandModerator: false }
+		],
+		[
+			'designer',
+			{ superAdmin: false, siteModerator: false, publisherMember: true, brandModerator: true }
+		],
+		[
+			'subscriber',
+			{ superAdmin: false, siteModerator: false, publisherMember: false, brandModerator: false }
+		],
+		[
+			'not-synced-yet',
+			{ superAdmin: false, siteModerator: false, publisherMember: false, brandModerator: false }
+		]
 	])('%s', async (clerkId, expected) => {
 		const { as } = await withRoles();
 		expect(await as(clerkId).query(api.users.access, {})).toEqual(expected);

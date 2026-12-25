@@ -108,12 +108,17 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 					<li>
 						<strong className="font-medium text-foreground">Publishers</strong> see totals, such as
 						how many people follow them, chose a topic or received a promotion. They don’t see who
-						you are, what you chose or read, or who reported them.
+						you are, what you chose or read, or who reported them. When readers report something the
+						publisher can put right, such as a wrong price, the people who answer reports for it see
+						the reason, how many reports there were and the day, but not who sent them or any note.
 					</li>
 					<li>
-						<strong className="font-medium text-foreground">Unicorn Email’s admins</strong> can see
-						publishers’ details, promotions and reports. Reports are shown to them as counts and
-						reasons, without who reported.
+						<strong className="font-medium text-foreground">
+							Unicorn Email’s admins and moderators
+						</strong>{' '}
+						can see publishers’ details, promotions and reports. Reports are shown to them as
+						counts, reasons and notes, without who reported and with any email address or phone
+						number in a note taken out.
 					</li>
 					<li>
 						<strong className="font-medium text-foreground">Anyone</strong> can read a promotion its
@@ -242,7 +247,8 @@ export const sections: { id: string; title: string; body: React.ReactNode }[] = 
 				</p>
 				<p>
 					We keep records other people rely on, without your name: that a consent was given or
-					revoked, reports you made, and promotions you published.
+					revoked, reports you made, promotions you published, and what you wrote when you answered
+					reports about them.
 				</p>
 				<p>Copies in our backups are gone within 7 days.</p>
 			</>

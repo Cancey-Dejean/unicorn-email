@@ -7,6 +7,8 @@ import { openTest } from './lib/subjectTests';
 import { publisherCount } from './lib/topics';
 import { contentLinkResult, linkExpiry } from './lib/contentLinks';
 import { signedInteractiveLink } from './lib/interactiveLinks';
+import { followersByMonth } from './lib/followers';
+import { monthKey, monthStart, recentMonths } from './lib/months';
 import { sentAt, updatable } from './lib/updates';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 import { promotionVisibility } from './schema';
@@ -182,35 +184,52 @@ export const promotions = query({
 	}
 });
 
-/** The line above the dashboard: followers, and promotions published this calendar month. */
+const monthCount = v.object({ month: v.string(), count: v.number() });
+
+/** How many months the dashboard's charts show, this one included. */
+const chartMonths = 6;
+
+/**
+ * The top of the dashboard: followers at the end of each month, and promotions published in each,
+ * both up to now. A promotion counts once, in the month it last went out.
+ */
 export const summary = query({
 	args: { publisherId: v.id('publishers') },
-	returns: v.object({ name: v.string(), followers: v.number(), publishedThisMonth: v.number() }),
+	returns: v.object({
+		name: v.string(),
+		followers: v.number(),
+		publishedThisMonth: v.number(),
+		/** Starts later than `publishedByMonth` when earlier totals aren't known. */
+		followersByMonth: v.array(monthCount),
+		publishedByMonth: v.array(monthCount)
+	}),
 	handler: async (ctx, { publisherId }) => {
 		await requirePublisherMember(ctx, publisherId);
 		const publisher = (await ctx.db.get(publisherId))!;
-		const followers = await followerCount(ctx, publisherId);
-		const now = new Date();
-		const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+		const months = recentMonths(chartMonths);
+		const from = monthStart(months[0]);
 		const promotions = await ctx.db
 			.query('promotions')
 			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
 			.collect();
-		let publishedThisMonth = 0;
+		const published = new Map(months.map((month) => [month, 0]));
 		for (const promotion of promotions) {
 			const revision = promotion.currentRevisionId
 				? await ctx.db.get(promotion.currentRevisionId)
 				: null;
+			if (!revision || revision.publishedAt < from) continue;
 			// Not `publishedAt` alone, which an update to an older one moves (design 37).
-			if (
-				revision &&
-				revision.publishedAt >= monthStart &&
-				(await sentAt(ctx, revision)) >= monthStart
-			) {
-				publishedThisMonth++;
-			}
+			const month = monthKey(await sentAt(ctx, revision));
+			const count = published.get(month);
+			if (count !== undefined) published.set(month, count + 1);
 		}
-		return { name: publisher.name, followers, publishedThisMonth };
+		return {
+			name: publisher.name,
+			followers: await followerCount(ctx, publisherId),
+			publishedThisMonth: published.get(months.at(-1)!)!,
+			followersByMonth: await followersByMonth(ctx, publisherId, chartMonths),
+			publishedByMonth: months.map((month) => ({ month, count: published.get(month)! }))
+		};
 	}
 });
 

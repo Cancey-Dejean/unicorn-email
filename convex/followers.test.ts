@@ -1,10 +1,10 @@
 // The stored follower count (issue 80): kept by every follow and unfollow, so nothing has to read
 // every subscription to count a publisher's followers.
 import { convexTest } from 'convex-test';
-import { describe, expect, test } from 'vite-plus/test';
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { followerCount } from './lib/followers';
+import { followerCount, followersByMonth } from './lib/followers';
 import schema from './schema';
 import { modules } from './test.setup';
 
@@ -104,5 +104,75 @@ describe('follower count', () => {
 			ctx.db.insert('followerCounts', { publisherId: alderOak as Id<'publishers'>, count: 100_000 })
 		);
 		expect(await count()).toBe(100_000);
+	});
+});
+
+describe('followers by month', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test('worked out from past follows, then kept as months go by', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 25) });
+		const { t, alderOak, as } = await seed();
+		const at = (month: number) => Date.UTC(2026, month - 1, 10);
+		const byMonth = (n = 6) => t.run((ctx) => followersByMonth(ctx, alderOak, n));
+		await t.run(async (ctx) => {
+			for (const [from, to] of [[8], [9, 11], [10], [12]]) {
+				await ctx.db.insert('subscriptions', {
+					subscriberId: await ctx.db.insert('users', {
+						tokenIdentifier: `clerk|${from}`,
+						clerkId: `${from}`
+					}),
+					publisherId: alderOak,
+					consentedAt: at(from),
+					source: 'seed',
+					...(to ? { revokedAt: at(to) } : {})
+				});
+			}
+		});
+		const past = [
+			{ month: '2026-07', count: 0 },
+			{ month: '2026-08', count: 1 },
+			{ month: '2026-09', count: 2 },
+			{ month: '2026-10', count: 3 },
+			{ month: '2026-11', count: 2 }
+		];
+		expect(await byMonth()).toEqual([...past, { month: '2026-12', count: 3 }]);
+
+		const ana = await as('ana');
+		await ana.mutation(api.subscriptions.follow, { publisherId: alderOak, source: 'brands' });
+		expect(await byMonth()).toEqual([...past, { month: '2026-12', count: 4 }]);
+
+		// Nobody follows or unfollows in January.
+		vi.setSystemTime(Date.UTC(2027, 1, 3));
+		await ana.mutation(api.subscriptions.unfollow, { publisherId: alderOak });
+		expect(await byMonth(3)).toEqual([
+			{ month: '2026-12', count: 4 },
+			{ month: '2027-01', count: 4 },
+			{ month: '2027-02', count: 3 }
+		]);
+	});
+
+	test('starts this month when there are too many follows to read', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 25) });
+		const { t, alderOak } = await seed();
+		await t.run(async (ctx) => {
+			const subscriberId = await ctx.db.insert('users', {
+				tokenIdentifier: 'clerk|a',
+				clerkId: 'a'
+			});
+			for (let n = 0; n <= 1000; n++) {
+				await ctx.db.insert('subscriptions', {
+					subscriberId,
+					publisherId: alderOak,
+					consentedAt: 0,
+					source: 'seed'
+				});
+			}
+		});
+		expect(await t.run((ctx) => followersByMonth(ctx, alderOak, 6))).toEqual([
+			{ month: '2026-12', count: 1001 }
+		]);
 	});
 });

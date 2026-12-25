@@ -147,6 +147,16 @@ bunx convex env set --prod SITE_URL https://unicornemail.com
 
 Development uses the local origin instead (`http://localhost:41873`). Without `RESEND_API_KEY` the emails fail in the component's queue and without `SITE_URL` the action stops with an error; either way the invite is still made, and Copy link on the Team page still works. `RESEND_TEST_MODE=true` limits a deployment to Resend's test addresses (`delivered@resend.dev`). Sent emails are listed in the Convex dashboard under the `resend` component.
 
+## Test followers
+
+Development only: topic sends need groups of 10 followers and two-subject tests need 400, more than the seed has. `convex/testFollowers.ts` adds made-up ones to a publisher, with no accounts and no email, and is refused unless `SITE_URL` is a localhost address:
+
+```bash
+bunx convex run testFollowers:add '{"slug":"alder-oak","total":450}'
+```
+
+During a two-subject test, `testFollowers:open` with `{"slug":"alder-oak","a":15,"b":40}` opens that percentage of each subject's copies, so there is a winner. `testFollowers:remove` with `{"slug":"alder-oak"}` deletes the followers and everything they were sent.
+
 ## Notifications
 
 Notifications (issue 71) are opt-in notices that a promotion arrived. The digest is emailed from `digest@unicornemail.com` through the same Resend setup as team invites, so it needs `RESEND_API_KEY` and `SITE_URL` too. A cron runs every hour on the hour and sends each subscriber's digest at 8am in their own time zone (weekly ones on Monday), skipping anyone with nothing new. Each digest has a one-click unsubscribe link to this deployment's `/digest/unsubscribe` route, which only turns email notifications off.

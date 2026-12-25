@@ -49,6 +49,32 @@ async function makeSubscribersOnly(designer: Page, title: string) {
 	await expect(row).toContainText('Subscribers only');
 }
 
+/** Restores the run's promotion on the admin page that took it down, waiting until it is saved. */
+async function restore(admin: Page, title: string) {
+	await admin.getByRole('button', { name: `Restore ${title}` }).click();
+	await expect(admin.getByRole('button', { name: `Take down ${title}` })).toBeVisible();
+}
+
+/** Opens the run's reported promotion in the Moderator inbox, in the list for all brands. */
+async function openReport(admin: Page, title: string) {
+	await admin.goto('/moderation');
+	await admin
+		.getByRole('navigation', { name: 'Reports' })
+		.getByRole('button')
+		.filter({ hasText: title })
+		.click();
+	const review = admin.getByRole('region', { name: 'Report' });
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText(title);
+	return review;
+}
+
+/** Keeps the run's promotion, so its report doesn't stay in the queue (issue 64). */
+async function settleReport(admin: Page, title: string) {
+	const review = await openReport(admin, title);
+	await review.getByRole('button', { name: 'Keep it' }).click();
+	await expect(admin.getByText(`Kept “${title}”.`)).toBeVisible();
+}
+
 /** Next keeps a page you left mounted but hidden, so match only what is on screen. */
 const shown = <T extends ReturnType<Page['locator']>>(locator: T) =>
 	locator.filter({ visible: true });
@@ -64,6 +90,7 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 	let isPublic = false;
 	let admin: Page | undefined;
 	let takenDown = false;
+	let reported = false;
 
 	try {
 		// The subscriber follows the shop from Brands, where it is alone in its category. A run
@@ -196,10 +223,11 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		const report = subscriber.getByRole('dialog', { name: 'Report this promotion?' });
 		await expect(report.getByRole('button', { name: 'Report', exact: true })).toBeDisabled();
 		await report.getByRole('combobox', { name: 'Reason' }).click();
-		await subscriber.getByRole('option', { name: 'Spam or misleading' }).click();
+		await subscriber.getByRole('option', { name: 'Scam or misleading' }).click();
 		await report.getByRole('textbox', { name: /Note/ }).fill('Checked by the core flow e2e test');
 		await report.getByRole('button', { name: 'Report', exact: true }).click();
 		await expect(report).toBeHidden();
+		reported = true;
 		await expect(subscriber.getByRole('button', { name: 'Reported' })).toHaveAttribute(
 			'aria-disabled',
 			'true'
@@ -207,19 +235,10 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 
 		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
 		admin = await signedIn(browser, 'admin');
-		// It is in the moderation queue (issue 64), one item at a time: skip on until it shows.
-		await admin.goto('/moderation');
-		const review = admin.getByRole('complementary', { name: 'Review' });
-		await expect(review).toBeVisible();
-		// Earlier runs on the shared dev deployment leave items ahead of it, oldest first.
-		const next = review.getByRole('button', { name: 'Skip to the next' });
-		while ((await review.getByRole('heading', { level: 2 }).textContent()) !== title) {
-			if (await next.isDisabled()) break;
-			await next.click();
-		}
-		await expect(review.getByRole('heading', { level: 2 })).toHaveText(title);
+		// It is in the moderation queue (issue 64).
+		const review = await openReport(admin, title);
 		await expect(review).toContainText('Reported');
-		await expect(review).toContainText('1 report: Spam or misleading (1)');
+		await expect(review).toContainText('1 report: Scam or misleading (1)');
 		await expect(review.getByRole('button', { name: 'Keep it' })).toBeVisible();
 		await admin.goto('/admin');
 		await admin
@@ -256,17 +275,26 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		}
 
 		// Restored, it is back where the subscriber left it, favorited.
-		await admin.getByRole('button', { name: `Restore ${title}` }).click();
+		await restore(admin, title);
 		takenDown = false;
 		await subscriber.goto('/inbox?folder=favorites');
 		await expect(row).toBeVisible();
+
+		// Restoring it brought its report back to the queue: keeping it settles that.
+		await settleReport(admin, title);
+		reported = false;
 	} finally {
-		if (takenDown && admin) await admin.getByRole('button', { name: `Restore ${title}` }).click();
-		await admin?.context().close();
+		if (takenDown && admin) await restore(admin, title);
 		// Unfollow, so the next run follows again.
 		if (following) await unfollow(subscriber);
 		// Never leave a run's promotion public.
 		if (isPublic) await makeSubscribersOnly(designer, title);
+		// Nor its report waiting, wherever the run stopped.
+		if (reported) {
+			admin ??= await signedIn(browser, 'admin');
+			await settleReport(admin, title);
+		}
+		await admin?.context().close();
 		await designer.context().close();
 		await subscriber.context().close();
 	}

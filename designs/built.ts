@@ -120,7 +120,11 @@ export const builtDesigns = [
 	'36-plans/option-3',
 	'37-update-published/option-1',
 	'37-update-published/option-2',
-	'37-update-published/option-3'
+	'37-update-published/option-3',
+	'38-moderators/option-1',
+	'38-moderators/option-2',
+	'38-moderators/option-3',
+	'38-moderators/chosen'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

@@ -1092,3 +1092,29 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Every version is kept.** A send remembers the version it went out as, and separately the one its followers see now.
   - **Readers** see "Updated" and the date beside the date it arrived. An offline copy is the version last opened online.
   - **Promotions page:** a published promotion's button is Edit; Preview is in its menu. The row says when it has changes followers don't have.
+
+### 38 — Moderators
+
+- **Date:** 2026-12-25
+- **Issue:** none of its own; it extends moderation (#64) and teams. Asked for by the owner while testing. Each option shows a Brand Moderator, someone with both roles, the Team page and the Users page. Controls at the bottom right switch between them. The Team page is the same in all three: it adds Moderator to the role menu settled in 21. In every option a brand sees the reason, how many and the day, never who reported it or their note; a case goes to Unicorn Email after 3 days, or when 3 more readers report it after it was closed. Today is always October 12, 2026.
+- **Options:**
+  1. [`designs/38-moderators/option-1.tsx`](../../designs/38-moderators/option-1.tsx) — Works like your inbox: reports sit in a list on the left and the chosen one opens beside it with its history and an answer box, as in the Inbox. It shows what’s waiting and the details together, and works for one report or thirty, but the promotion itself is a click away.
+     - Mobbin: [Gorgias](https://mobbin.com/screens/3dc49cfa-55d8-4bc7-9d95-b19b93451711) — a narrow list beside the open ticket, whose history says when it was closed and reopened
+     - Mobbin: [Plain](https://mobbin.com/screens/e033237e-d023-4678-9e56-be551b39dc08) — each row says what it is, how it stands and how old it is, without opening it
+     - Mobbin: [Aboard](https://mobbin.com/screens/869bdacb-44bf-40a7-9437-3fc11985bf50) — a report from someone who isn't named, with its answer box right under it
+  2. [`designs/38-moderators/option-2.tsx`](../../designs/38-moderators/option-2.tsx) — One at a time: today’s Moderation page, for brands too: the reported promotion fills the page, the answer sits beside it, and settling one moves on to the next. It is the quickest through a pile and the least change, but it never shows everything at once or what was closed before.
+     - Mobbin: [Reddit](https://mobbin.com/screens/c20fd251-fbfe-471b-b3a4-c0175cf1ada4) — the reason readers gave shown on the reported thing itself, with the decisions under it
+     - Mobbin: [Pinterest](https://mobbin.com/screens/9b93318e-7497-4ada-bf8d-05e876d34b32) — what it's about stays in view while you deal with what people said
+     - Mobbin: [Buffer](https://mobbin.com/screens/af871c1d-00d1-4c74-a4a4-87ae2e9455c8) — what's wrong as a band across the top of the post itself, with the way to fix it
+  3. [`designs/38-moderators/option-3.tsx`](../../designs/38-moderators/option-3.tsx) — A table by deadline: every report as a row, the one that runs out soonest first, with tabs for open, closed and with Unicorn Email; a row opens in a sheet. It is the best overview of what the team did, but the most to take in for a brand with one report.
+     - Mobbin: [Slite](https://mobbin.com/screens/0770c989-07b5-49e9-9e8d-a5fd038dc496) — reported and solved as tabs over one table, and a second switch for whose they are
+     - Mobbin: [Circle](https://mobbin.com/screens/d695963e-5465-44f1-8a86-171fd1f7c121) — a Moderation page with its counts on the tabs and the number of reports as a column
+     - Mobbin: [Linear](https://mobbin.com/screens/212fda35-366e-4dc0-a1d1-3b679659d6ab) — calm one-line rows with the due date at the end, and the details beside the list
+- **Pick:** Option 1, with All, Open and Closed tabs over the list and a search on Users. Built as: [`designs/38-moderators/chosen.tsx`](../../designs/38-moderators/chosen.tsx)
+- **Reason:** Owner's choice on 2026-12-25.
+- **What this settles:**
+  - **One page, one icon:** Moderator, at `/moderation`, replaces the admin's Moderation. Only someone who answers for a brand and for Unicorn Email gets the tabs between Your brand and All brands.
+  - **The tabs start on Open.** Closed holds what the brand answered and what went to Unicorn Email, and a badge says which. For all brands it holds what has been decided. A case stays open beside the list once it's closed, so its answer can be read back.
+  - **Closing needs an answer.** The team and Unicorn Email can read it; readers can't.
+  - **The promotion is a click away,** in a dialog, for both brands and Unicorn Email. This replaces one item at a time with the promotion beside it (15).
+  - **Users keeps its search** by name or email (17), and gets one switch, Site Moderator.

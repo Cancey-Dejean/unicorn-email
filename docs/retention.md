@@ -17,6 +17,8 @@ Unicorn Email is an inbox: what a subscriber received is theirs to keep, and wha
 | Campaigns, their jobs and counts                                 | Kept: they are the publisher's send history and the totals in its reports                                           |
 | Series: their name, rhythm and dates                             | The publisher removes them. The promotions they made stay, like any others                                          |
 | `auditEvents`, `teamEvents`, appeals, reports, verifications     | Kept. Admin and team records are append-only, for accountability                                                    |
+| `reportCases`: how a brand answered reports, and when            | Kept, as the record of what was done. A deleted account's replies stay, without their name                          |
+| `platformRoleEvents`: who was made a Site Moderator, and by whom | Kept, append-only, for accountability                                                                               |
 | Engagement: `promotionEngagements`, `engagementCounts`           | Kept: one row per delivery and event, so a count can't be inflated by repeating it                                  |
 
 ## Deleted on a timer

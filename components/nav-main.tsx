@@ -21,13 +21,13 @@ export type NavItem = {
 };
 
 // Unicorn Email has no compose, so the block's "Quick Create" and mail buttons are gone.
-export function NavMain({ items }: { items: NavItem[] }) {
+export function NavMain({ items, className }: { items: NavItem[]; className?: string }) {
 	const pathname = usePathname();
 	const isActive = (item: NavItem) =>
 		item.isActive ??
 		(item.url !== '#' && (pathname === item.url || pathname.startsWith(`${item.url}/`)));
 	return (
-		<SidebarGroup>
+		<SidebarGroup className={className}>
 			<SidebarGroupContent>
 				<SidebarMenu>
 					{items.map((item) => (

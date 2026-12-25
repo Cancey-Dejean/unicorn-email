@@ -208,7 +208,10 @@ test('only the latest send changes; the public page keeps the date it went out',
 	expect(JSON.stringify(page)).toContain(`"publishedAt":${startedAt}`);
 	// An update to an older one isn't one published this month.
 	expect(await s.designer.query(api.studio.summary, { publisherId: s.publisherId })).toMatchObject({
-		publishedThisMonth: 0
+		publishedThisMonth: 0,
+		publishedByMonth: expect.arrayContaining([
+			{ month: new Date(startedAt).toISOString().slice(0, 7), count: 1 }
+		])
 	});
 });
 
@@ -342,7 +345,7 @@ test('a report made after an update is about the version it shows', async () => 
 	const { _id } = await s.deliveryOf('reader');
 	await s.as('reader').mutation(api.inbox.report, {
 		deliveryId: _id,
-		reason: 'Spam or misleading'
+		reason: 'Scam or misleading'
 	});
 	const { report, campaign } = await s.t.run(async (ctx) => ({
 		report: (await ctx.db.query('promotionReports').collect())[0],

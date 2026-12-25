@@ -7,6 +7,7 @@ import { Team } from './team';
 const members = [
 	{ userId: 'sam', name: 'Sam Okafor', email: 'sam@example.com', role: 'owner' },
 	{ userId: 'jordan', name: 'Jordan Lee', email: 'jordan@example.com', role: 'designer' },
+	{ userId: 'ines', name: 'Ines Okafor', email: 'ines@example.com', role: 'moderator' },
 	{
 		userId: 'long',
 		name: 'Maximiliana Featherstonehaugh-Cholmondeley',

@@ -7,7 +7,11 @@ export type Role = Doc<'publisherMemberships'>['role'];
 export type InvitableRole = Doc<'publisherInvites'>['role'];
 
 /** The roles an invite or a role change can give, in the order the pickers list them. */
-export const invitableRoles = ['publisher_admin', 'designer'] as const satisfies InvitableRole[];
+export const invitableRoles = [
+	'publisher_admin',
+	'moderator',
+	'designer'
+] as const satisfies InvitableRole[];
 
 export const roleInfo: Record<Role, { label: string; can: string; youCan: string }> = {
 	owner: {
@@ -20,16 +24,24 @@ export const roleInfo: Record<Role, { label: string; can: string; youCan: string
 		can: 'Invites and removes people, gets the publisher verified, appeals decisions, and designs.',
 		youCan: 'invite and remove people, get the publisher verified, appeal decisions, and design'
 	},
+	moderator: {
+		label: 'Moderator',
+		can: 'Answers readers’ reports, and makes, edits and publishes promotions.',
+		youCan: 'answer readers’ reports, and make, edit and publish promotions'
+	},
 	designer: {
 		label: 'Designer',
-		can: 'Makes, edits and publishes promotions, and sees their reports.',
-		youCan: 'make, edit and publish promotions, and see their reports'
+		can: 'Makes, edits and publishes promotions, and sees how they did.',
+		youCan: 'make, edit and publish promotions, and see how they did'
 	}
 };
 
+/** "a designer", "an admin", "the owner". */
+export const aRole = (role: Role) =>
+	`${role === 'publisher_admin' ? 'an' : role === 'owner' ? 'the' : 'a'} ${roleInfo[role].label.toLowerCase()}`;
+
 /** "As a designer you can …", for the invite email and the join page. */
-export const asRole = (role: Role) =>
-	`As ${role === 'publisher_admin' ? 'an' : role === 'owner' ? 'the' : 'a'} ${roleInfo[role].label.toLowerCase()} you can ${roleInfo[role].youCan}.`;
+export const asRole = (role: Role) => `As ${aRole(role)} you can ${roleInfo[role].youCan}.`;
 
 /** How long an invite waits, from when it was last emailed. */
 export const inviteLifetimeMs = 14 * 24 * 60 * 60_000;

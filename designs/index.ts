@@ -124,6 +124,10 @@ import AddWhatYouNeed from './36-plans/option-3';
 import ChooseInThePanel from './37-update-published/option-1';
 import OneUpdateButton from './37-update-published/option-2';
 import CompareThenUpdate from './37-update-published/option-3';
+import LikeYourInbox from './38-moderators/option-1';
+import OneAtATimeModerators from './38-moderators/option-2';
+import TableByDeadline from './38-moderators/option-3';
+import InboxWithTabs from './38-moderators/chosen';
 
 export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'01-overall-direction/option-1': WorkhorseInbox,
@@ -245,5 +249,9 @@ export const designs: Record<(typeof builtDesigns)[number], ComponentType> = {
 	'36-plans/option-3': AddWhatYouNeed,
 	'37-update-published/option-1': ChooseInThePanel,
 	'37-update-published/option-2': OneUpdateButton,
-	'37-update-published/option-3': CompareThenUpdate
+	'37-update-published/option-3': CompareThenUpdate,
+	'38-moderators/option-1': LikeYourInbox,
+	'38-moderators/option-2': OneAtATimeModerators,
+	'38-moderators/option-3': TableByDeadline,
+	'38-moderators/chosen': InboxWithTabs
 };

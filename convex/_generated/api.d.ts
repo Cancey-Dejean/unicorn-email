@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as analytics from "../analytics.js";
 import type * as appeals from "../appeals.js";
@@ -23,6 +24,7 @@ import type * as featureFlags from "../featureFlags.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as labels from "../labels.js";
+import type * as lib_activity from "../lib/activity.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
 import type * as lib_analytics from "../lib/analytics.js";
 import type * as lib_appealDecisions from "../lib/appealDecisions.js";
@@ -43,6 +45,7 @@ import type * as lib_interactive_prepare from "../lib/interactive/prepare.js";
 import type * as lib_interactive_props from "../lib/interactive/props.js";
 import type * as lib_interactive_publishChecks from "../lib/interactive/publishChecks.js";
 import type * as lib_interactiveLinks from "../lib/interactiveLinks.js";
+import type * as lib_months from "../lib/months.js";
 import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_organize from "../lib/organize.js";
 import type * as lib_planUsage from "../lib/planUsage.js";
@@ -52,6 +55,8 @@ import type * as lib_promotionStats from "../lib/promotionStats.js";
 import type * as lib_publisherApplication from "../lib/publisherApplication.js";
 import type * as lib_rateLimits from "../lib/rateLimits.js";
 import type * as lib_redact from "../lib/redact.js";
+import type * as lib_reportCases from "../lib/reportCases.js";
+import type * as lib_reportRouting from "../lib/reportRouting.js";
 import type * as lib_reverification from "../lib/reverification.js";
 import type * as lib_sanitize_css from "../lib/sanitize/css.js";
 import type * as lib_sanitize_html from "../lib/sanitize/html.js";
@@ -76,6 +81,8 @@ import type * as lib_userSearch from "../lib/userSearch.js";
 import type * as lib_verification from "../lib/verification.js";
 import type * as loadTest from "../loadTest.js";
 import type * as memberships from "../memberships.js";
+import type * as moderation from "../moderation.js";
+import type * as moderationEmails from "../moderationEmails.js";
 import type * as notificationSender from "../notificationSender.js";
 import type * as notifications from "../notifications.js";
 import type * as planEmails from "../planEmails.js";
@@ -93,6 +100,7 @@ import type * as tailwind from "../tailwind.js";
 import type * as team from "../team.js";
 import type * as teamEmails from "../teamEmails.js";
 import type * as templates from "../templates.js";
+import type * as testFollowers from "../testFollowers.js";
 import type * as topics from "../topics.js";
 import type * as users from "../users.js";
 import type * as verification from "../verification.js";
@@ -106,6 +114,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  activity: typeof activity;
   admin: typeof admin;
   analytics: typeof analytics;
   appeals: typeof appeals;
@@ -120,6 +129,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   inbox: typeof inbox;
   labels: typeof labels;
+  "lib/activity": typeof lib_activity;
   "lib/adminReasons": typeof lib_adminReasons;
   "lib/analytics": typeof lib_analytics;
   "lib/appealDecisions": typeof lib_appealDecisions;
@@ -140,6 +150,7 @@ declare const fullApi: ApiFromModules<{
   "lib/interactive/props": typeof lib_interactive_props;
   "lib/interactive/publishChecks": typeof lib_interactive_publishChecks;
   "lib/interactiveLinks": typeof lib_interactiveLinks;
+  "lib/months": typeof lib_months;
   "lib/notifications": typeof lib_notifications;
   "lib/organize": typeof lib_organize;
   "lib/planUsage": typeof lib_planUsage;
@@ -149,6 +160,8 @@ declare const fullApi: ApiFromModules<{
   "lib/publisherApplication": typeof lib_publisherApplication;
   "lib/rateLimits": typeof lib_rateLimits;
   "lib/redact": typeof lib_redact;
+  "lib/reportCases": typeof lib_reportCases;
+  "lib/reportRouting": typeof lib_reportRouting;
   "lib/reverification": typeof lib_reverification;
   "lib/sanitize/css": typeof lib_sanitize_css;
   "lib/sanitize/html": typeof lib_sanitize_html;
@@ -173,6 +186,8 @@ declare const fullApi: ApiFromModules<{
   "lib/verification": typeof lib_verification;
   loadTest: typeof loadTest;
   memberships: typeof memberships;
+  moderation: typeof moderation;
+  moderationEmails: typeof moderationEmails;
   notificationSender: typeof notificationSender;
   notifications: typeof notifications;
   planEmails: typeof planEmails;
@@ -190,6 +205,7 @@ declare const fullApi: ApiFromModules<{
   team: typeof team;
   teamEmails: typeof teamEmails;
   templates: typeof templates;
+  testFollowers: typeof testFollowers;
   topics: typeof topics;
   users: typeof users;
   verification: typeof verification;

@@ -312,7 +312,13 @@ function RoleMenu({
 		<span className="inline-grid justify-items-end gap-1">
 			<DropdownMenu>
 				<DropdownMenuTrigger
-					render={<Button size="sm" variant="outline" aria-label={`${name}’s role`} />}
+					render={
+						<Button
+							size="sm"
+							variant="outline"
+							aria-label={`${roleInfo[role].label}, ${name}’s role`}
+						/>
+					}
 				>
 					{roleInfo[role].label}
 					<ChevronDownIcon />

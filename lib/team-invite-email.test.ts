@@ -8,7 +8,7 @@ import { TeamInvite, teamInviteSubject } from '@/emails/team-invite';
 const props = {
 	publisherName: 'Alder & Oak <b>',
 	inviterName: 'Maya Lindqvist',
-	roleSentence: 'As a designer you can make, edit and publish promotions, and see their reports.',
+	roleSentence: 'As a designer you can make, edit and publish promotions, and see how they did.',
 	joinUrl: 'https://unicornemail.com/join/abc123'
 };
 

@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, mutation, query } from './_generated/server';
-import { getUser, requireIdentity } from './lib/auth';
+import { getUser, requireIdentity, canModerate, platformRole } from './lib/auth';
 import { tokenIdentifierFor } from './lib/clerk';
 import { userSearchText } from './lib/userSearch';
 
@@ -113,20 +113,36 @@ export const ensureUser = mutation({
  */
 export const access = query({
 	args: {},
-	returns: v.object({ superAdmin: v.boolean(), publisherMember: v.boolean() }),
+	returns: v.object({
+		superAdmin: v.boolean(),
+		/** Decides about promotions of every brand (design 38). SuperAdmins do too, without this. */
+		siteModerator: v.boolean(),
+		publisherMember: v.boolean(),
+		/** Answers readers' reports for at least one brand they're on the team of. */
+		brandModerator: v.boolean()
+	}),
 	handler: async (ctx) => {
 		await requireIdentity(ctx);
 		const user = await getUser(ctx);
-		if (user === null) return { superAdmin: false, publisherMember: false };
-		const role = await ctx.db
-			.query('platformRoles')
-			.withIndex('by_user', (q) => q.eq('userId', user._id))
-			.first();
-		const membership = await ctx.db
+		if (user === null) {
+			return {
+				superAdmin: false,
+				siteModerator: false,
+				publisherMember: false,
+				brandModerator: false
+			};
+		}
+		const role = await platformRole(ctx, user._id);
+		const memberships = await ctx.db
 			.query('publisherMemberships')
 			.withIndex('by_user', (q) => q.eq('userId', user._id))
-			.first();
-		return { superAdmin: role?.role === 'superadmin', publisherMember: membership !== null };
+			.collect();
+		return {
+			superAdmin: role === 'superadmin',
+			siteModerator: role === 'moderator',
+			publisherMember: memberships.length > 0,
+			brandModerator: memberships.some((m) => canModerate(m.role))
+		};
 	}
 });
 

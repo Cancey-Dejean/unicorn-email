@@ -17,7 +17,7 @@ import {
 export type TeamInviteProps = {
 	publisherName: string;
 	inviterName: string;
-	/** "As a designer you can make, edit and publish promotions, and see their reports." */
+	/** "As a designer you can make, edit and publish promotions, and see how they did." */
 	roleSentence: string;
 	joinUrl: string;
 };

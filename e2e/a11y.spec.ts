@@ -100,6 +100,10 @@ test('subscriber screens', async ({ page }) => {
 	await scan(page, 'follow dialog');
 	await page.keyboard.press('Escape');
 
+	await page.goto('/guides');
+	await page.waitForLoadState('networkidle');
+	await scan(page, '/guides');
+
 	await page.goto('/account');
 	await page.waitForLoadState('networkidle');
 	await scan(page, '/account');
@@ -118,7 +122,15 @@ test('subscriber screens', async ({ page }) => {
 
 test('studio screens', async ({ page }) => {
 	await signIn(page, 'alderOakDesigner');
-	for (const path of ['/studio', '/studio/promotions', '/studio/templates', '/studio/assets']) {
+	for (const path of [
+		'/studio',
+		'/studio/promotions',
+		'/studio/templates',
+		'/studio/assets',
+		'/activity',
+		// The designer is their brand's owner, so they answer its reports.
+		'/moderation'
+	]) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 		await scan(page, path);
