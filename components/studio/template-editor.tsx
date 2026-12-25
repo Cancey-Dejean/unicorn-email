@@ -163,10 +163,28 @@ function BackButton({
 	);
 }
 
+/** The canvas's border, both sides. */
+const canvasBorder = 2;
+
+/** The size of an element, kept up to date. Zero until it has been measured. */
+function useSize() {
+	const [size, setSize] = useState({ width: 0, height: 0 });
+	const ref = useCallback((element: HTMLElement | null) => {
+		if (!element) return;
+		const observer = new ResizeObserver(([entry]) => {
+			const { width, height } = entry.contentRect;
+			setSize({ width, height });
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
+	return [ref, size] as const;
+}
+
 // The promotion is the one thing on the page with colour; it gets the room and the frame. The
-// frame is the reader's own `PromotionFrame`, at the width the bar's preset gives it; wider than
-// the canvas, it scrolls sideways rather than shrinking. The width is the frame's own, inside the
-// border.
+// frame is the reader's own `PromotionFrame`, at the width the bar's preset gives it. The width is
+// the frame's own, inside the border. Without the room for it the whole canvas is scaled down, so
+// the promotion still lays out at that width and only ever scrolls up and down.
 /** Which version of an interactive draft the canvas shows. */
 type Version = 'interactive' | 'static';
 
@@ -193,7 +211,10 @@ function Canvas({
 		onStatus: (status: RuntimeStatus) => void;
 	};
 }) {
+	const [room, { width: roomWidth, height: roomHeight }] = useSize();
 	if (!promotion) return null;
+	const scale =
+		width && roomWidth && roomWidth < width + canvasBorder ? roomWidth / (width + canvasBorder) : 1;
 	const frame =
 		version === 'interactive' && live?.state.kind === 'frame' && live.state.status !== 'silent'
 			? live.state.url
@@ -240,11 +261,14 @@ function Canvas({
 					) : null}
 				</div>
 			) : null}
-			<div className="flex min-h-0 flex-1 justify-center-safe overflow-x-auto">
+			<div ref={room} className="flex min-h-0 flex-1 justify-center-safe overflow-hidden">
 				<div
 					data-slot="preview-canvas"
-					className="box-content h-full max-w-none shrink-0 overflow-hidden rounded-2xl border bg-background shadow-sm"
-					style={{ width: width ? `${width}px` : '100%' }}
+					className="h-full max-w-none shrink-0 origin-top-left overflow-hidden rounded-2xl border bg-background shadow-sm rtl:origin-top-right"
+					style={{
+						width: width ? `${width + canvasBorder}px` : '100%',
+						...(scale < 1 && { height: roomHeight / scale, transform: `scale(${scale})` })
+					}}
 				>
 					{frame !== null && live ? (
 						<div className="h-full overflow-y-auto">
@@ -356,7 +380,8 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 		}
 	};
 	const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(defaultPreviewWidth);
-	const frameWidth = previewFrameWidth(previewWidth);
+	// A phone has no width control, so its preview fills the screen.
+	const frameWidth = phone ? null : previewFrameWidth(previewWidth);
 
 	// Closing or reloading the tab with edits not yet saved asks first.
 	const unsaved = editor.status.kind !== 'saved';

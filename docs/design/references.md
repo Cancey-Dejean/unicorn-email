@@ -190,6 +190,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - Syntax problems are underlined in the code while typing. This is validation, not the prepublish checks, which still appear only in the Publish panel (#47).
 - **Changed when built (#45, approved by the owner on 2026-10-25):**
   - **Pane is 637 px, not 640.** The preset exists to show the promotion at the reading pane's width, and the pane's frame measures 637 px (the 672 px sheet less its edge, padding and the frame's border). `e2e/inbox.spec.ts` measures it so the two stay in step.
+  - **One scroll bar (owner, 2026-12-25):** the preview never scrolls sideways. A preset wider than the room beside the sidebars is scaled down to fit, still laid out at its own width, and a phone's preview fills the screen.
   - Choosing a preset closes the menu; choosing Custom keeps it open on its width field. The width control is hidden while the preview is, and on phones it shows the preset's icon only.
 - **Changed with the Assets pick (11, #46, approved by the owner on 2026-10-25):** an Images button joins the bar, opening the Images panel from design 11, option 3.
 - **Built in #47, the prepublish checks (approved by the owner on 2026-10-25):**
