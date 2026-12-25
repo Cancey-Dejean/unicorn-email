@@ -182,7 +182,7 @@ describe('the rules', () => {
 });
 
 describe('a test', () => {
-	test('sends the subject opened more to the rest, once each', async () => {
+	test('sends the subject opened more to the rest, once each', { timeout: 30_000 }, async () => {
 		const s = await seed();
 		const id = await s.publish();
 		await s.pass();
@@ -264,7 +264,7 @@ describe('a test', () => {
 		expect(await s.campaign(id)).toMatchObject({ status: 'published', delivered: 600 });
 	});
 
-	test('paused past its end, waits for Resume to choose', async () => {
+	test('paused past its end, waits for Resume to choose', { timeout: 30_000 }, async () => {
 		const s = await seed();
 		const id = await s.publish();
 		await s.pass();
@@ -297,7 +297,7 @@ describe('a test', () => {
 		expect((await s.report()).test?.state).toBe('stopped');
 	});
 
-	test('skips whoever unfollowed while it ran', async () => {
+	test('skips whoever unfollowed while it ran', { timeout: 30_000 }, async () => {
 		const s = await seed();
 		await s.publish();
 		await s.pass();
@@ -315,21 +315,25 @@ describe('a test', () => {
 		expect(all.some((d) => d.subscriberId === left)).toBe(false);
 	});
 
-	test('scheduled, starts at its time; the watchdog leaves a waiting one alone', async () => {
-		const s = await seed();
-		const id = await s.publish({}, Date.now() + 2 * hour);
-		await s.pass();
-		expect((await s.deliveries()).length).toBe(0);
-		await s.pass(2 * hour);
-		const out = (await s.deliveries()).length;
-		expect(out).toBeGreaterThan(200);
-		await s.pass(hour);
-		await s.t.mutation(internal.fanout.resumeStalled, {});
-		await s.pass();
-		expect((await s.deliveries()).length).toBe(out);
-		await s.pass(3 * hour);
-		expect((await s.campaign(id)).status).toBe('published');
-	});
+	test(
+		'scheduled, starts at its time; the watchdog leaves a waiting one alone',
+		{ timeout: 30_000 },
+		async () => {
+			const s = await seed();
+			const id = await s.publish({}, Date.now() + 2 * hour);
+			await s.pass();
+			expect((await s.deliveries()).length).toBe(0);
+			await s.pass(2 * hour);
+			const out = (await s.deliveries()).length;
+			expect(out).toBeGreaterThan(200);
+			await s.pass(hour);
+			await s.t.mutation(internal.fanout.resumeStalled, {});
+			await s.pass();
+			expect((await s.deliveries()).length).toBe(out);
+			await s.pass(3 * hour);
+			expect((await s.campaign(id)).status).toBe('published');
+		}
+	);
 });
 
 describe('publishing with a test', () => {

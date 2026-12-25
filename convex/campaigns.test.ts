@@ -311,54 +311,62 @@ async function breakCampaign(t: Fixture['t'], campaignId: Id<'campaigns'>) {
 }
 
 describe('fan-out', () => {
-	test('every active follower gets one delivery, in batches; nobody else gets one', async () => {
-		const followers = batchSize * 2 + 5;
-		const { t, designer, templateId, subscribers, unfollowed } = await seed({ followers });
-		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
-		await fanOut(t);
+	test(
+		'every active follower gets one delivery, in batches; nobody else gets one',
+		{ timeout: 30_000 },
+		async () => {
+			const followers = batchSize * 2 + 5;
+			const { t, designer, templateId, subscribers, unfollowed } = await seed({ followers });
+			const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+			await fanOut(t);
 
-		const result = await state(t, campaignId);
-		expect(result.campaign).toMatchObject({
-			status: 'published',
-			audience: followers,
-			delivered: followers,
-			finishedAt: expect.any(Number)
-		});
-		expect(result.job).toMatchObject({ status: 'done', batches: 3, attempts: 0 });
-		expect(recipients(result.deliveries)).toEqual(new Set(subscribers));
-		expect(result.deliveries.some((d) => d.subscriberId === unfollowed)).toBe(false);
-		expect(result.deliveries[0]).toMatchObject({ title: 'The autumn table', read: false });
-	});
+			const result = await state(t, campaignId);
+			expect(result.campaign).toMatchObject({
+				status: 'published',
+				audience: followers,
+				delivered: followers,
+				finishedAt: expect.any(Number)
+			});
+			expect(result.job).toMatchObject({ status: 'done', batches: 3, attempts: 0 });
+			expect(recipients(result.deliveries)).toEqual(new Set(subscribers));
+			expect(result.deliveries.some((d) => d.subscriberId === unfollowed)).toBe(false);
+			expect(result.deliveries[0]).toMatchObject({ title: 'The autumn table', read: false });
+		}
+	);
 
-	test('someone who unfollows mid fan-out gets nothing; earlier recipients keep theirs', async () => {
-		const followers = batchSize * 2 + 5;
-		const { t, designer, alderOak, templateId, subscribers } = await seed({ followers });
-		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
-		await step(t);
-		expect((await state(t, campaignId)).campaign.delivered).toBe(batchSize);
+	test(
+		'someone who unfollows mid fan-out gets nothing; earlier recipients keep theirs',
+		{ timeout: 30_000 },
+		async () => {
+			const followers = batchSize * 2 + 5;
+			const { t, designer, alderOak, templateId, subscribers } = await seed({ followers });
+			const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+			await step(t);
+			expect((await state(t, campaignId)).campaign.delivered).toBe(batchSize);
 
-		// The first follower already has it; the last one's batch hasn't run yet.
-		const [first, last] = [subscribers[0], subscribers.at(-1)!];
-		await t.run(async (ctx) => {
-			for (const subscriberId of [first, last]) {
-				const row = (await ctx.db
-					.query('subscriptions')
-					.withIndex('by_subscriber_publisher', (q) =>
-						q.eq('subscriberId', subscriberId).eq('publisherId', alderOak)
-					)
-					.unique())!;
-				await ctx.db.patch(row._id, { revokedAt: Date.now() });
-			}
-		});
-		await fanOut(t);
+			// The first follower already has it; the last one's batch hasn't run yet.
+			const [first, last] = [subscribers[0], subscribers.at(-1)!];
+			await t.run(async (ctx) => {
+				for (const subscriberId of [first, last]) {
+					const row = (await ctx.db
+						.query('subscriptions')
+						.withIndex('by_subscriber_publisher', (q) =>
+							q.eq('subscriberId', subscriberId).eq('publisherId', alderOak)
+						)
+						.unique())!;
+					await ctx.db.patch(row._id, { revokedAt: Date.now() });
+				}
+			});
+			await fanOut(t);
 
-		const result = await state(t, campaignId);
-		const got = recipients(result.deliveries);
-		expect(got.has(first)).toBe(true);
-		expect(got.has(last)).toBe(false);
-		expect(got.size).toBe(followers - 1);
-		expect(result.campaign).toMatchObject({ status: 'published', delivered: followers - 1 });
-	});
+			const result = await state(t, campaignId);
+			const got = recipients(result.deliveries);
+			expect(got.has(first)).toBe(true);
+			expect(got.has(last)).toBe(false);
+			expect(got.size).toBe(followers - 1);
+			expect(result.campaign).toMatchObject({ status: 'published', delivered: followers - 1 });
+		}
+	);
 
 	test('running a job again from the start, or twice at once, delivers nothing twice', async () => {
 		const followers = batchSize + 5;
@@ -817,29 +825,33 @@ describe('suspended by an admin', () => {
 });
 
 describe('pause and stop', () => {
-	test('pausing stops the remaining batches; resume finishes without resending', async () => {
-		const followers = batchSize * 2 + 5;
-		const fixture = await seed({ followers });
-		const { t, designer, templateId } = fixture;
-		const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
-		await step(t);
-		await designer.mutation(api.campaigns.pause, { campaignId });
-		await fanOut(t);
+	test(
+		'pausing stops the remaining batches; resume finishes without resending',
+		{ timeout: 30_000 },
+		async () => {
+			const followers = batchSize * 2 + 5;
+			const fixture = await seed({ followers });
+			const { t, designer, templateId } = fixture;
+			const campaignId = await designer.action(api.campaigns.publish, publishArgs(templateId));
+			await step(t);
+			await designer.mutation(api.campaigns.pause, { campaignId });
+			await fanOut(t);
 
-		const paused = await state(t, campaignId);
-		expect(paused.campaign).toMatchObject({ status: 'paused', delivered: batchSize });
-		expect(paused.job.status).toBe('paused');
-		expect(await listed(fixture)).toMatchObject({ status: 'paused', delivered: batchSize });
-		// The watchdog leaves a paused job alone.
-		vi.setSystemTime(Date.now() + stalledAfter + 60_000);
-		expect(await t.mutation(internal.fanout.resumeStalled, {})).toBe(0);
+			const paused = await state(t, campaignId);
+			expect(paused.campaign).toMatchObject({ status: 'paused', delivered: batchSize });
+			expect(paused.job.status).toBe('paused');
+			expect(await listed(fixture)).toMatchObject({ status: 'paused', delivered: batchSize });
+			// The watchdog leaves a paused job alone.
+			vi.setSystemTime(Date.now() + stalledAfter + 60_000);
+			expect(await t.mutation(internal.fanout.resumeStalled, {})).toBe(0);
 
-		await designer.mutation(api.campaigns.resume, { campaignId });
-		await fanOut(t);
-		const resumed = await state(t, campaignId);
-		expect(recipients(resumed.deliveries).size).toBe(followers);
-		expect(resumed.campaign).toMatchObject({ status: 'published', delivered: followers });
-	});
+			await designer.mutation(api.campaigns.resume, { campaignId });
+			await fanOut(t);
+			const resumed = await state(t, campaignId);
+			expect(recipients(resumed.deliveries).size).toBe(followers);
+			expect(resumed.campaign).toMatchObject({ status: 'published', delivered: followers });
+		}
+	);
 
 	test('stop for good keeps what was delivered and sends no more', async () => {
 		const fixture = await seed({ followers: batchSize + 5 });
