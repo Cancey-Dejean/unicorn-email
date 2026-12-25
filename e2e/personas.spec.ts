@@ -18,7 +18,8 @@ for (const { person, landing, heading, denied } of cases) {
 		await page.goto('/');
 		await clerk.signIn({ page, emailAddress: seedPeople[person].email });
 
-		await page.goto('/');
+		// Signing in can already be sending the page on, which cancels a load started meanwhile.
+		await expect(() => page.goto('/')).toPass({ timeout: 15_000 });
 		await expect(page).toHaveURL(landing);
 		await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
 
