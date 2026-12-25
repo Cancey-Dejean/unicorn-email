@@ -15,6 +15,7 @@ import {
 	type PlacedComponent
 } from '@/lib/interactive/studio';
 import { studioDocs } from '@/lib/interactive/studio-docs';
+import { assetOrigin } from '@/lib/studio';
 import type { CodeControls } from '../code-panel';
 import type { TemplateEditor } from '../use-template-editor';
 import { emptyValue } from './props-form';
@@ -31,7 +32,10 @@ export function useComponents(editor: TemplateEditor, controls: RefObject<CodeCo
 	const html = editor.draft?.html ?? '';
 	const interactive = editor.draft?.interactive;
 	const problems = useMemo(
-		() => (interactive ? findProblems({ html, interactive }, registry) : []),
+		() =>
+			interactive
+				? findProblems({ html, interactive, assets: { origin: assetOrigin } }, registry)
+				: [],
 		[html, interactive]
 	);
 	const count = interactive?.manifest.length ?? 0;

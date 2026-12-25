@@ -106,20 +106,8 @@ export function ComponentsPanel({
 			className="m-2 ms-1 flex w-80 shrink-0 flex-col overflow-hidden rounded-2xl border bg-background max-lg:hidden"
 		>
 			{problems.length ? (
-				<div
-					className={cn(
-						'm-3 mb-0 grid max-h-64 gap-2 overflow-y-auto rounded-lg border p-3',
-						blocking.length
-							? 'border-destructive/30 bg-destructive/5'
-							: 'border-amber-300 bg-amber-50 dark:bg-amber-950/30'
-					)}
-				>
-					<p className="flex items-center gap-2 text-sm font-medium">
-						{blocking.length ? (
-							<OctagonXIcon className="size-4 text-destructive" />
-						) : (
-							<TriangleAlertIcon className="size-4 text-amber-600" />
-						)}
+				<div className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto p-3 pb-0">
+					<p className="text-sm font-medium">
 						{blocking.length
 							? `${blocking.length} to fix before publishing`
 							: `${problems.length} ${problems.length === 1 ? 'warning' : 'warnings'}`}
@@ -304,9 +292,17 @@ function ProblemList({
 	onGo: (problem: StudioProblem) => void;
 }) {
 	return (
-		<ul className="grid gap-2">
+		<ul className="grid grid-cols-1 gap-2">
 			{problems.map((p) => (
-				<li key={p.id} className="flex items-start gap-2.5 text-sm">
+				<li
+					key={p.id}
+					className={cn(
+						'flex items-start gap-2.5 rounded-lg border p-3 text-sm',
+						p.level === 'blocking'
+							? 'border-destructive/30 bg-destructive/5'
+							: 'border-amber-300 bg-amber-50 dark:bg-amber-950/30'
+					)}
+				>
 					{p.level === 'blocking' ? (
 						<OctagonXIcon
 							aria-label="Must fix"

@@ -198,18 +198,28 @@ export const list = query({
 				.withIndex('by_publisher_hash', (q) => q.eq('publisherId', publisherId))
 				.collect()
 		]);
-		const uses = (path: string) => (doc: { html: string; css: string }) =>
-			doc.html.includes(path) || doc.css.includes(path);
 		return assets.map((asset) => {
 			const path = assetPath(asset._id);
 			return {
 				...row(asset),
-				usedIn: templates.filter(uses(path)).length,
-				published: artifacts.some(uses(path))
+				usedIn: templates.filter((template) => uses(template, path)).length,
+				published: artifacts.some((artifact) => uses(artifact, path))
 			};
 		});
 	}
 });
+
+/**
+ * Whether a template or artifact shows the asset at `path`: in its HTML or CSS, its components'
+ * props, or a draft's static version (issue 77).
+ */
+function uses(doc: Doc<'templates'> | Doc<'renderArtifacts'>, path: string) {
+	if (doc.html.includes(path) || doc.css.includes(path)) return true;
+	const manifest = 'interactive' in doc ? doc.interactive?.manifest : undefined;
+	const placed = manifest ?? ('manifest' in doc ? doc.manifest : undefined);
+	if (placed && JSON.stringify(placed).includes(path)) return true;
+	return 'interactive' in doc && doc.interactive?.fallbackHtml.includes(path) === true;
+}
 
 /** Whether a published promotion of the publisher shows this asset. */
 async function inPublishedUse(ctx: QueryCtx, publisherId: Id<'publishers'>, assetId: Id<'assets'>) {
@@ -218,7 +228,7 @@ async function inPublishedUse(ctx: QueryCtx, publisherId: Id<'publishers'>, asse
 		.query('renderArtifacts')
 		.withIndex('by_publisher_hash', (q) => q.eq('publisherId', publisherId))
 		.collect();
-	return artifacts.some((artifact) => artifact.html.includes(path) || artifact.css.includes(path));
+	return artifacts.some((artifact) => uses(artifact, path));
 }
 
 /**

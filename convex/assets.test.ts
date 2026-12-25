@@ -287,4 +287,54 @@ describe('serving and deleting', () => {
 			(await as('designer').query(api.assets.list, { publisherId: alderOak })).map((a) => a.name)
 		).toEqual(['used']);
 	});
+
+	test('an image only a component shows counts as used, in a draft and once published', async () => {
+		const { t, as, upload, alderOak, designer } = await seed();
+		const image = await as('designer').action(api.assets.register, {
+			publisherId: alderOak,
+			storageId: await upload(png),
+			name: 'card'
+		});
+		const manifest = [
+			{
+				name: 'carousel',
+				version: '1.0.0',
+				props: { slides: [{ image: `https://site.example${image.url}` }] }
+			}
+		];
+		const html = '<unicorn-slot></unicorn-slot>';
+		await t.run((ctx) =>
+			ctx.db.insert('templates', {
+				publisherId: alderOak,
+				name: 'Draft',
+				html,
+				css: '',
+				interactive: { manifest, fallbackHtml: '' },
+				version: 1,
+				createdBy: designer,
+				updatedBy: designer,
+				updatedAt: 0
+			})
+		);
+		const use = async () =>
+			(await as('designer').query(api.assets.list, { publisherId: alderOak })).map((a) => [
+				a.usedIn,
+				a.published
+			]);
+		expect(await use()).toEqual([[1, false]]);
+		await t.run((ctx) =>
+			ctx.db.insert('renderArtifacts', {
+				publisherId: alderOak,
+				html,
+				css: '',
+				manifest,
+				contentHash: 'hash',
+				byteSize: 1
+			})
+		);
+		expect(await use()).toEqual([[1, true]]);
+		expect(await failure(as('designer').mutation(api.assets.remove, { assetId: image._id }))).toBe(
+			'IN_USE'
+		);
+	});
 });

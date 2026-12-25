@@ -33,11 +33,12 @@ export function componentsCheck({
 	html,
 	css,
 	compiledCss,
+	assets,
 	interactive,
 	registry,
 	now
 }: Inputs): Check {
-	const problems = findProblems({ html, interactive }, registry, now).filter(
+	const problems = findProblems({ html, interactive, assets }, registry, now).filter(
 		(p) => p.where !== 'Static version'
 	);
 	const blocking = problems.filter((p) => p.level === 'blocking');
@@ -104,7 +105,7 @@ export function staticVersionCheck(inputs: Inputs): Check {
 	const worst =
 		checks.find((c) => c.level === 'blocking') ?? checks.find((c) => c.level === 'warning');
 	const slotted = findProblems(
-		{ html: inputs.html, interactive },
+		{ html: inputs.html, interactive, assets: inputs.assets },
 		inputs.registry,
 		inputs.now
 	).find((p) => p.id === 'static-slots');

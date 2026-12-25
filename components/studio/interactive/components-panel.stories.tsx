@@ -9,6 +9,7 @@ import {
 	type InteractiveDraft
 } from '@/lib/interactive/studio';
 import { studioDocs } from '@/lib/interactive/studio-docs';
+import { assetOrigin } from '@/lib/studio';
 import { ComponentsPanel } from './components-panel';
 
 const html = `<h1>The Winter Collection</h1>\n${slotMarkup}\n<p>Built in Vermont.</p>\n${slotMarkup}\n`;
@@ -39,7 +40,9 @@ function Harness({ initial }: { initial: InteractiveDraft | undefined }) {
 	const [source, setSource] = useState({ html, interactive: initial });
 	const [selected, setSelected] = useState<number | null>(null);
 	const interactive = source.interactive;
-	const problems = interactive ? findProblems({ html: source.html, interactive }, registry) : [];
+	const problems = interactive
+		? findProblems({ html: source.html, interactive, assets: { origin: assetOrigin } }, registry)
+		: [];
 	return (
 		<div className="flex h-[720px] justify-end bg-muted/60">
 			<ComponentsPanel
@@ -121,6 +124,31 @@ export const Several: Story = {
 				...start.manifest,
 				{ name: 'tabs', version: '1.0.0', props: studioDocs.tabs!.starter() }
 			]
+		}
+	}
+};
+/** A card's image on another site, which readers' frames won't load. */
+export const OutsideImage: Story = {
+	args: {
+		initial: {
+			manifest: [
+				{
+					name: 'carousel',
+					version: '1.0.0',
+					props: {
+						label: 'The collection',
+						slides: [
+							{ image: 'https://placehold.co/600x400', alt: 'Hello 1', title: 'First card' },
+							{
+								image: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+								alt: 'Hello 2',
+								title: 'Second card'
+							}
+						]
+					}
+				}
+			],
+			fallbackHtml: '<p>Static</p>'
 		}
 	}
 };
