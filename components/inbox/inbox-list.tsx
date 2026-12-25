@@ -182,7 +182,11 @@ export function InboxList() {
 		const position = readPosition(query);
 		if (!position) return;
 		const element = viewportOf(area.current);
-		if (element && element.scrollTop === 0) element.scrollTop = position.scrollTop;
+		// Back from a reader, always: the loading rows are shorter than the list, so the browser may
+		// have moved it up to fit them. Otherwise only a list at its top, not one scrolled since.
+		if (element && (position.openedId || element.scrollTop === 0)) {
+			element.scrollTop = position.scrollTop;
+		}
 		if (!position.openedId) return;
 		const opened = element?.querySelector<HTMLElement>(
 			`[data-delivery-id="${position.openedId}"] [data-row-open]`
