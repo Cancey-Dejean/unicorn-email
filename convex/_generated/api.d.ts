@@ -93,6 +93,7 @@ import type * as tailwind from "../tailwind.js";
 import type * as team from "../team.js";
 import type * as teamEmails from "../teamEmails.js";
 import type * as templates from "../templates.js";
+import type * as testFollowers from "../testFollowers.js";
 import type * as topics from "../topics.js";
 import type * as users from "../users.js";
 import type * as verification from "../verification.js";
@@ -190,6 +191,7 @@ declare const fullApi: ApiFromModules<{
   team: typeof team;
   teamEmails: typeof teamEmails;
   templates: typeof templates;
+  testFollowers: typeof testFollowers;
   topics: typeof topics;
   users: typeof users;
   verification: typeof verification;
