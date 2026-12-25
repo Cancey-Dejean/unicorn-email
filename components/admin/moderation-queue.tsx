@@ -12,6 +12,7 @@ import {
 	ChevronRightIcon,
 	CircleCheckIcon,
 	FlagIcon,
+	PencilLineIcon,
 	ScaleIcon,
 	SendIcon,
 	TriangleAlertIcon,
@@ -60,6 +61,14 @@ const kinds: Record<
 		reject: 'Reject',
 		after: 'Approving sends it now, or at its scheduled time.'
 	},
+	update: {
+		label: 'Update to a sent promotion',
+		icon: PencilLineIcon,
+		tone: 'text-sky-700 dark:text-sky-400',
+		approve: 'Approve update',
+		reject: 'Reject',
+		after: 'Approving changes it at once in every inbox that has it. That can’t be undone.'
+	},
 	reported: {
 		label: 'Reported',
 		icon: FlagIcon,
@@ -95,10 +104,10 @@ const kinds: Record<
 };
 
 const keyOf = (item: Item) =>
-	`${item.kind}-${item.appeal?.appealId ?? item.campaignId ?? item.promotionId ?? item.publisherId}`;
+	`${item.kind}-${item.appeal?.appealId ?? item.revisionId ?? item.campaignId ?? item.promotionId ?? item.publisherId}`;
 
-/** The last decision, and how to undo it. */
-type Decision = { label: string; undo: () => Promise<unknown> };
+/** The last decision, and how to undo it, where that is possible. */
+type Decision = { label: string; undo?: () => Promise<unknown> };
 
 export function ModerationQueue() {
 	const items = useQuery(api.admin.queue);
@@ -110,6 +119,8 @@ export function ModerationQueue() {
 
 	const approveSend = useMutation(api.admin.approveSend);
 	const rejectSend = useMutation(api.admin.rejectSend);
+	const approveUpdate = useMutation(api.admin.approveUpdate);
+	const rejectUpdate = useMutation(api.admin.rejectUpdate);
 	const reopenSend = useMutation(api.admin.reopenSend);
 	const keep = useMutation(api.admin.keep);
 	const undoKeep = useMutation(api.admin.undoKeep);
@@ -150,7 +161,7 @@ export function ModerationQueue() {
 	};
 
 	const undo = async () => {
-		if (!last) return;
+		if (!last?.undo) return;
 		setBusy(true);
 		setProblem(null);
 		try {
@@ -174,10 +185,15 @@ export function ModerationQueue() {
 							label: `Approved “${item.title}”`,
 							undo: () => reopenSend({ campaignId: item.campaignId! })
 						})
-					: run(() => keep({ promotionId: item.promotionId! }), {
-							label: `Kept “${item.title}”`,
-							undo: () => undoKeep({ promotionId: item.promotionId! })
-						});
+					: item.kind === 'update'
+						? run(
+								() => approveUpdate({ campaignId: item.campaignId!, revisionId: item.revisionId! }),
+								{ label: `Approved the update to “${item.title}”` }
+							)
+						: run(() => keep({ promotionId: item.promotionId! }), {
+								label: `Kept “${item.title}”`,
+								undo: () => undoKeep({ promotionId: item.promotionId! })
+							});
 
 	const reject = (item: Item) =>
 		item.kind === 'appeal'
@@ -198,38 +214,56 @@ export function ModerationQueue() {
 										setLast(null)
 									)
 							}
-						: item.kind === 'held'
+						: item.kind === 'update'
 							? {
-									key: `reject-${item.campaignId}`,
-									title: 'Reject this send?',
+									key: `reject-update-${item.revisionId}`,
+									title: 'Reject this update?',
 									description: `“${item.title}” from ${item.publisher}. This is what happens:`,
 									consequences: [
-										'It never goes out.',
-										'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+										'Followers keep the version they have.',
+										'The publisher sees your reason in the studio, never your note, and can change it and try again.'
 									],
 									confirmLabel: 'Reject',
 									confirm: (reason, note) =>
-										rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
-											setLast({
-												label: `Rejected “${item.title}”`,
-												undo: () => reopenSend({ campaignId: item.campaignId! })
-											})
-										)
+										rejectUpdate({
+											campaignId: item.campaignId!,
+											revisionId: item.revisionId!,
+											reason,
+											note
+										}).then(() => setLast({ label: `Rejected the update to “${item.title}”` }))
 								}
-							: {
-									key: `take-down-${item.promotionId}`,
-									title: `Take down “${item.title}”?`,
-									description: `From ${item.publisher}. This is what happens:`,
-									consequences: takeDownConsequences,
-									confirmLabel: 'Take down',
-									confirm: (reason, note) =>
-										takeDown({ promotionId: item.promotionId!, reason, note }).then(() =>
-											setLast({
-												label: `Took down “${item.title}”`,
-												undo: () => restore({ promotionId: item.promotionId! })
-											})
-										)
-								}
+							: item.kind === 'held'
+								? {
+										key: `reject-${item.campaignId}`,
+										title: 'Reject this send?',
+										description: `“${item.title}” from ${item.publisher}. This is what happens:`,
+										consequences: [
+											'It never goes out.',
+											'The publisher sees your reason in the studio, never your note, and can change it and send again.'
+										],
+										confirmLabel: 'Reject',
+										confirm: (reason, note) =>
+											rejectSend({ campaignId: item.campaignId!, reason, note }).then(() =>
+												setLast({
+													label: `Rejected “${item.title}”`,
+													undo: () => reopenSend({ campaignId: item.campaignId! })
+												})
+											)
+									}
+								: {
+										key: `take-down-${item.promotionId}`,
+										title: `Take down “${item.title}”?`,
+										description: `From ${item.publisher}. This is what happens:`,
+										consequences: takeDownConsequences,
+										confirmLabel: 'Take down',
+										confirm: (reason, note) =>
+											takeDown({ promotionId: item.promotionId!, reason, note }).then(() =>
+												setLast({
+													label: `Took down “${item.title}”`,
+													undo: () => restore({ promotionId: item.promotionId! })
+												})
+											)
+									}
 				);
 
 	return (
@@ -244,7 +278,7 @@ export function ModerationQueue() {
 						) : (
 							<output className="text-muted-foreground">{last?.label}.</output>
 						)}
-						{last ? (
+						{last?.undo ? (
 							<Button size="sm" variant="outline" disabled={busy} onClick={undo}>
 								<UndoIcon />
 								Undo
@@ -423,7 +457,7 @@ export function ModerationQueue() {
 										<XIcon />
 										{kinds[item.kind].reject}
 									</Button>
-									{item.kind === 'held' && !item.verified ? (
+									{(item.kind === 'held' || item.kind === 'update') && !item.verified ? (
 										<Button
 											variant="ghost"
 											disabled={busy}
@@ -492,8 +526,8 @@ export function ModerationQueue() {
  * isn't the promotion's current revision yet, so it renders in place.
  */
 function QueueFrame({ item }: { item: Item }) {
-	// A held send isn't current yet, and a taken-down promotion isn't served: both render in place.
-	const live = item.kind !== 'held' && item.kind !== 'appeal';
+	// A held send or update isn't current yet, and a taken-down promotion isn't served: both render in place.
+	const live = item.kind !== 'held' && item.kind !== 'update' && item.kind !== 'appeal';
 	const linkWindow = useLinkWindow(item.promotionId ?? item.publisherId);
 	const link = useQuery(
 		api.admin.contentLink,

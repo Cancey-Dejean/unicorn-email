@@ -1,24 +1,15 @@
 'use client';
 
-// A promotion's one primary action, and its "…" menu (06). Until publishing arrives (Phase 5),
-// a draft is edited and a published promotion previewed; Reschedule, Pause, View results,
-// Resume and Fix and retry join with their statuses. The menu also changes who can see it
+// A promotion's one primary action, and its "…" menu (06). A draft is edited, and so is a
+// published promotion (design 37); Reschedule, Pause, View results, Resume and Fix and retry join
+// with their statuses. The menu also changes who can see it
 // (design 12): making a promotion public asks first; subscribers only again doesn't. One taken
 // down by an admin can only be previewed.
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { EllipsisIcon, GlobeIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { PromotionFrame } from '@/components/promotion-frame';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle
-} from '@/components/ui/dialog';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -26,48 +17,16 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/convex/_generated/api';
 import { editorHref, type StudioPromotion } from '@/lib/studio';
 import { MakePublicDialog } from '../visibility';
+import { PreviewDialog } from './preview-dialog';
 
-function PreviewDialog({
-	promotion,
-	onClose
-}: {
-	promotion: StudioPromotion;
-	onClose: () => void;
-}) {
-	const sent = promotion.status === 'published' || promotion.status === 'removed';
-	const published = useQuery(api.studio.published, sent ? { promotionId: promotion._id } : 'skip');
-	const source = sent ? published : promotion.preview;
-	return (
-		<Dialog open onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="grid h-[min(48rem,calc(100svh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-3xl">
-				<DialogHeader>
-					<DialogTitle>{promotion.title}</DialogTitle>
-					<DialogDescription>
-						{promotion.status === 'removed'
-							? 'Taken down by Unicorn Email’s admins. Subscribers can no longer read it.'
-							: promotion.status === 'published'
-								? 'The published version, as subscribers see it.'
-								: 'The draft as last saved.'}
-					</DialogDescription>
-				</DialogHeader>
-				<div className="min-h-0 overflow-hidden rounded-lg border">
-					{source ? (
-						<PromotionFrame promotion={source} title={`Preview of ${promotion.title}`} />
-					) : (
-						<Skeleton className="size-full rounded-none" />
-					)}
-				</div>
-				<DialogFooter showCloseButton />
-			</DialogContent>
-		</Dialog>
-	);
-}
+/** A draft is edited, and so is a published one, to update it or send it again (design 37). */
+const editable = (promotion: StudioPromotion) =>
+	promotion.status === 'draft' || promotion.status === 'published';
 
-/** The row's button: Edit for a draft, Preview once published. */
+/** The row's button: Edit for a draft or a published one, and Preview otherwise. */
 export function PrimaryAction({
 	promotion,
 	onPreview
@@ -75,7 +34,7 @@ export function PrimaryAction({
 	promotion: StudioPromotion;
 	onPreview: () => void;
 }) {
-	if (promotion.status === 'draft' && promotion.draftId) {
+	if (editable(promotion) && promotion.draftId) {
 		return (
 			<Link
 				href={editorHref(promotion.draftId)}
@@ -138,7 +97,7 @@ export function PromotionActions({
 					<EllipsisIcon />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-44">
-					{promotion.status === 'draft' && promotion.draftId ? (
+					{editable(promotion) && promotion.draftId ? (
 						<DropdownMenuItem render={<Link href={editorHref(promotion.draftId)} />}>
 							Edit
 						</DropdownMenuItem>

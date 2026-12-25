@@ -34,6 +34,8 @@ const wording: Partial<Record<RateLimitedAction, (limit: number, when: string) =
 		`Your publisher has added ${limit} topics in the last hour. You can add another ${when}.`,
 	series: (limit, when) =>
 		`Your publisher has made ${limit} series in the last hour. You can make another ${when}.`,
+	updatePromotion: (limit, when) =>
+		`Your publisher has updated promotions ${limit} times in the last hour. You can update again ${when}.`,
 	compile: (limit, when) =>
 		`Your publisher has compiled Tailwind ${limit} times in the last hour. You can try again ${when}.`
 };

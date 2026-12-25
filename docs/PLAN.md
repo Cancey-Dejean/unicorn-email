@@ -72,7 +72,7 @@ Designer-supplied HTML/CSS is untrusted. A malicious designer could attempt cred
 - **Render only the sanitized artifact**, in the shared `PromotionFrame`: `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc>` — no `allow-scripts`, no `allow-same-origin` — with a restrictive CSP `<meta>` inside the document and a meaningful `title` on the iframe. The two popup flags only let a clicked link open in a new tab ([ADR-002](adr/002-content-trust-boundary.md)). Preview and reader share this one component.
 - **Never put privileged data in the artifact** or its URL. Artifacts are identical for every recipient.
 - **Enforce limits:** source size, asset size and type, artifact size, compile time, publish rate.
-- **Published revisions are immutable.** Edits create new revisions; deliveries pin the revision sent.
+- **Published revisions are immutable.** Edits create new revisions; deliveries pin the revision sent. A publisher can update its latest send without sending it again: that publishes another revision, through the same checks and review, which the send's deliveries then show in place of the one they pin. The pinned revision is kept.
 - Moving artifacts to a separate cookieless origin is Phase 7 and a prerequisite for any scripted content (Phase 11).
 
 ## Consent and privacy

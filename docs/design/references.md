@@ -228,7 +228,7 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Continue** leads to the "when" state once nothing must be fixed, the draft is saved and there is a subject. The subject starts from the last published one, or the promotion's title. Closing the panel goes back to its start, which is the way back from "when"; confirm has Back.
   - **Later is shown but disabled**, with "Scheduling for later comes next.", until scheduling (#51). The test send arrives with #50.
   - **Publishing has no button** until Pause comes with #51; it shows progress and that you can leave.
-  - **Published offers Publish changes** in place of View results, and only when the draft has changed since that send: it starts the panel over to publish the next revision. Back to promotions stays. View results waits for a results page.
+  - **Published offers Publish changes** in place of View results, and only when the draft has changed since that send: it starts the panel over to publish the next revision. (Replaced by the choice in 37.) Back to promotions stays. View results waits for a results page.
   - **A gallery template's panel** keeps its checks, with no subject or preheader, and says to start a promotion from it to publish.
 - **Built in #49, failed sends (approved by the owner on 2026-10-25):**
   - **Failed offers Try again** in place of Fix and retry: the revision is frozen, so there is nothing to fix in the send itself. Try again resumes it where it stopped, and nobody gets it twice. Back to promotions stays.
@@ -1061,3 +1061,31 @@ For each screen group the agent researches Mobbin through the Mobbin MCP, builds
   - **Moving down:** starts on the 1st and can be called off until then. Invites and sends for after that are held to the smaller plan at once. A plan too small for what the brand has says why, from an icon beside its name.
   - **Moving up:** shown, but not possible until a payment service is connected; until then an operator sets a plan from the command line. The amount for the rest of the month, cards and invoices wait for that too.
   - **Being told:** the owner is emailed once when four fifths of a limit is used, for sends once a month.
+
+### 37 — Updating a published promotion
+
+- **Date:** 2026-12-25
+- **Issue:** none of its own; it extends the Publish panel (#23). Asked for by the owner while testing. Each option shows the editor, the Promotions page, the reader, and a brand that isn’t verified. Controls at the bottom right switch between them. In every option an update changes only the most recent send; nobody is notified, read stays read, and it doesn’t count as a send; the subject and preheader stay as sent; the publishing checks run again; a brand that isn’t verified waits for review; every version is kept; and readers see that it was updated, and when. Today is always October 12, 2026.
+- **Options:**
+  1. [`designs/37-update-published/option-1.tsx`](../../designs/37-update-published/option-1.tsx) — Choose in the Publish panel: the Publish panel asks one question once a sent promotion has been changed: update the copy people have, or send a new one. Each choice says what followers will notice, so it is the hardest to get wrong, but it takes one more click.
+     - Mobbin: [Kajabi](https://mobbin.com/screens/5a66e666-c332-4373-9e2d-47095450d82a) — publishing the page and emailing people shown as two separate things in one panel
+     - Mobbin: [Patreon](https://mobbin.com/screens/d6421ccb-7327-464b-b4ec-3d9d7e11d2ad) — whether people are notified is its own choice, with a line on what it does
+     - Mobbin: [Quartz](https://mobbin.com/screens/d7627781-a783-4ce6-bd9e-f13eceec14c6) — the reader’s “Updated” date as quiet text in the line under the title
+  2. [`designs/37-update-published/option-2.tsx`](../../designs/37-update-published/option-2.tsx) — One Update button: after sending, Publish becomes Update, in the editor and on the Promotions page, and one press does it. Sending again is in the menu beside it. It is the quickest, but nothing asks first, so an unfinished change can go live by accident.
+     - Mobbin: [Webflow](https://mobbin.com/screens/ae2d9c22-341d-43cb-858c-b2e4eb994ab1) — Publish with an arrow beside it, and when it last went live shown right there
+     - Mobbin: [Craft](https://mobbin.com/screens/2c228896-7447-4b0b-ab65-4422d47febbd) — the button itself says it is live, and a short message confirms the update
+     - Mobbin: [Superhuman Docs](https://mobbin.com/screens/bfed088b-0f64-4644-8546-ed91586e5326) — the reader’s note as its own line above the text, with who changed it and when
+  3. [`designs/37-update-published/option-3.tsx`](../../designs/37-update-published/option-3.tsx) — Compare, then update: what followers have and the new version side by side, with an optional line telling readers what changed, and a list of every version to go back to. It is the safest and most open, but the most work for a typo and the largest to build.
+     - Mobbin: [Semrush](https://mobbin.com/screens/ed82aafc-c4dc-442d-87fc-359f7347f940) — the original and the new version side by side, with one button to go on with the new
+     - Mobbin: [Framer](https://mobbin.com/screens/6074cf77-b523-4ee5-8046-c7f108612cf6) — every version in a list with who made it and when, and a mark on the live one
+     - Mobbin: [Fibery](https://mobbin.com/screens/714aa790-1b39-4ef7-ab48-9402ebeb7aea) — putting an older version back from the same list
+- **Pick:** Option 1. Built as: [`designs/37-update-published/option-1.tsx`](../../designs/37-update-published/option-1.tsx)
+- **Reason:** Owner's choice on 2026-12-25.
+- **What this settles:**
+  - **One question:** once a sent promotion has been changed, the Publish panel asks whether to update the copy people have or send it again. Sending again goes on to the usual steps. This replaces Publish changes (08).
+  - **An update is not a send:** nobody is notified, read stays read, and it uses none of the plan's sends or the limit on publishing in a day. It has a limit of its own, 60 an hour per brand.
+  - **What changes:** the most recent send only, for everyone who got it. Older copies stay as they were. The subject and preheader stay as sent.
+  - **The checks:** the same ones run again, on the server. A brand that isn't verified has its update held in the moderation queue; followers keep the version they have until it's approved, and the brand can take it back.
+  - **Every version is kept.** A send remembers the version it went out as, and separately the one its followers see now.
+  - **Readers** see "Updated" and the date beside the date it arrived. An offline copy is the version last opened online.
+  - **Promotions page:** a published promotion's button is Edit; Preview is in its menu. The row says when it has changes followers don't have.

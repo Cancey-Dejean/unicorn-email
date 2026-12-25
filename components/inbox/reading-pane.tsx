@@ -16,7 +16,7 @@ import {
 	SheetHeader,
 	SheetTitle
 } from '@/components/ui/sheet';
-import { expandHref, formatReceived, frameTitle, inboxHref, viewFrom } from '@/lib/inbox';
+import { expandHref, frameTitle, inboxHref, receivedAndUpdated, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { PublisherAvatar } from './publisher-avatar';
 import { ReportDialog } from './report-dialog';
@@ -115,7 +115,7 @@ export function ReadingPane() {
 						<PublisherAvatar name={delivery.publisherName} className="size-6" showName />
 						{delivery.publisherVerified ? <VerifiedMark label /> : null}
 						<span className="ms-auto text-xs text-muted-foreground">
-							{formatReceived(delivery.receivedAt)}
+							{receivedAndUpdated(delivery.receivedAt, reader.updatedAt)}
 						</span>
 					</div>
 				</header>
@@ -123,7 +123,7 @@ export function ReadingPane() {
 				<div className="min-h-0 flex-1 bg-muted p-4">
 					<div className="h-full overflow-hidden rounded-lg border shadow-xs">
 						<PromotionView
-							key={delivery._id}
+							key={`${delivery._id}:${reader.revisionNumber}`}
 							promotion={reader}
 							title={frameTitle(delivery)}
 							frame={frame}

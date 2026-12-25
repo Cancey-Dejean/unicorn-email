@@ -78,6 +78,9 @@ export const auditAction = v.union(
 	v.literal('send.rejected'),
 	/** Issue 64, the moderation queue: an approval or rejection undone, back to waiting. */
 	v.literal('send.reopened'),
+	/** Design 37: an update to a sent promotion, held for review, approved or rejected. */
+	v.literal('update.approved'),
+	v.literal('update.rejected'),
 	/** Issue 64: a reported or flagged promotion looked at and left in inboxes, and its undo. */
 	v.literal('promotion.kept'),
 	v.literal('promotion.reopened'),
@@ -857,13 +860,30 @@ export default defineSchema({
 		 * but put the promotion in the moderation queue. `flagged` is set with them, for the index.
 		 */
 		warnings: v.optional(v.array(v.string())),
-		flagged: v.optional(v.literal(true))
+		flagged: v.optional(v.literal(true)),
+		/**
+		 * The revision its deliveries show since the publisher updated it without sending it again
+		 * (design 37), and when. `revisionId` stays the one that went out: see `lib/updates.ts`.
+		 */
+		update: v.optional(v.object({ revisionId: v.id('publicationRevisions'), at: v.number() })),
+		/** An update waiting for review, from a publisher who isn't verified. */
+		pendingUpdate: v.optional(
+			v.object({
+				revisionId: v.id('publicationRevisions'),
+				draftVersion: v.number(),
+				at: v.number(),
+				warnings: v.array(v.string())
+			})
+		),
+		/** The admin's reason, when the last update was rejected. Never the note. */
+		updateRejected: v.optional(v.string())
 	})
 		.index('by_publisher', ['publisherId'])
 		// For a month's sends (issue 78): `startedAt` is when it went, or is due to.
 		.index('by_publisher_started', ['publisherId', 'startedAt'])
 		.index('by_status', ['status'])
 		.index('by_flagged', ['flagged'])
+		.index('by_pending_update', ['pendingUpdate.at'])
 		.index('by_publisher_key', ['publisherId', 'idempotencyKey'])
 		.index('by_promotion', ['promotionId']),
 
@@ -900,8 +920,9 @@ export default defineSchema({
 		.index('by_status_updated', ['status', 'updatedAt']),
 
 	/**
-	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. The revision shown
-	 * is always this row's `revisionId`, never one the client supplies. Title, preheader and
+	 * A promotion in one subscriber's inbox. Readable only by `subscriberId`. `revisionId` is the
+	 * one it was sent with; what it shows is that, or its campaign's `update` (design 37), and never
+	 * one the client supplies. Title, preheader and
 	 * publisher name are copied in at delivery, for list rows and search. A test send (issue 50)
 	 * has no campaign, so it is in no campaign's counts, and is labelled Test in the inbox.
 	 */

@@ -14,6 +14,7 @@ import { change as countsChange, inboxChanged, visibleCounts } from './lib/inbox
 import { spendRate } from './lib/rateLimits';
 import { withoutTakenDown } from './promotions';
 import { ownLabel } from './labels';
+import { shownRevision } from './lib/updates';
 import { inFolder as belongsIn } from './lib/organize';
 import { inboxFolder } from './schema';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
@@ -453,6 +454,8 @@ export const get = query({
 			delivery: row,
 			revisionNumber: v.number(),
 			publishedAt: v.number(),
+			/** When the publisher last updated it, if they have since it arrived (design 37). */
+			updatedAt: v.optional(v.number()),
 			/** The caller has reported this promotion. */
 			reported: v.boolean(),
 			html: v.string(),
@@ -467,13 +470,14 @@ export const get = query({
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null) return null;
 		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return { removed: true as const };
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision, updatedAt } = await shownRevision(ctx, delivery);
 		const artifact = revision && (await ctx.db.get(revision.artifactId));
 		if (revision === null || artifact === null) return null;
 		return {
 			delivery: (await toRows(ctx, [delivery]))[0],
 			revisionNumber: revision.number,
 			publishedAt: revision.publishedAt,
+			updatedAt,
 			reported: (await existingReport(ctx, delivery.promotionId, user._id)) !== null,
 			html: artifact.html,
 			css: artifact.css
@@ -524,7 +528,7 @@ export const contentLink = query({
 		if (expires === null || user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		if (revision === null) return null;
 		return signedContentLink(ctx, {
 			promotionId: delivery.promotionId,
@@ -549,7 +553,7 @@ export const interactiveLink = query({
 		if (expires === null || user === null) return null;
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || (await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		if (revision === null) return null;
 		return signedInteractiveLink(ctx, { promotionId: delivery.promotionId, revision, expires });
 	}
@@ -570,7 +574,7 @@ export const engaged = mutation({
 		const delivery = await ownDelivery(ctx, user._id, deliveryId);
 		if (delivery === null || delivery.test || delivery.campaignId === undefined) return null;
 		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;
-		const revision = await ctx.db.get(delivery.revisionId);
+		const { revision } = await shownRevision(ctx, delivery);
 		const artifact = revision?.interactiveArtifactId
 			? await ctx.db.get(revision.interactiveArtifactId)
 			: null;
@@ -645,11 +649,12 @@ export const report = mutation({
 		}
 		if ((await existingReport(ctx, delivery.promotionId, user._id)) !== null) return null;
 		await spendRate(ctx, 'report', user._id);
+		const { revision } = await shownRevision(ctx, delivery);
 		await ctx.db.insert('promotionReports', {
 			promotionId: delivery.promotionId,
 			publisherId: delivery.publisherId,
 			reporterId: user._id,
-			revisionId: delivery.revisionId,
+			revisionId: revision?._id ?? delivery.revisionId,
 			reason,
 			note: trimmed
 		});

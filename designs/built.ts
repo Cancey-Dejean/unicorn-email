@@ -117,7 +117,10 @@ export const builtDesigns = [
 	'35-recurring-campaigns/option-3',
 	'36-plans/option-1',
 	'36-plans/option-2',
-	'36-plans/option-3'
+	'36-plans/option-3',
+	'37-update-published/option-1',
+	'37-update-published/option-2',
+	'37-update-published/option-3'
 ] as const;
 
 export const isBuilt = (group: string, option: string) =>

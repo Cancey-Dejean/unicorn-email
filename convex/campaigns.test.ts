@@ -951,7 +951,8 @@ describe('the Publish panel', () => {
 			preheader: '',
 			visibility: 'subscribers',
 			promotionId: expect.any(String),
-			latest: null
+			latest: null,
+			sent: null
 		});
 
 		await designer.action(api.campaigns.publish, publishArgs(templateId));

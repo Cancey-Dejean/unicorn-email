@@ -21,6 +21,7 @@ import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './l
 import { sessionTokenClaims } from './lib/clerkSessions';
 import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
 import { redactNote } from './lib/redact';
+import { applyUpdate } from './lib/updates';
 import { displayName, searchUsers, soleUserWithEmail } from './lib/userSearch';
 import { auditAction, membershipRole, promotionStatus, publisherStatus } from './schema';
 
@@ -602,10 +603,12 @@ export const suspend = mutation({
 	}
 });
 
-/** Cancels those of the campaigns that are scheduled and pauses those going out. */
+/** Cancels those of the campaigns that are scheduled or held, and pauses those going out. */
 async function callOffSends(ctx: MutationCtx, campaigns: Doc<'campaigns'>[]) {
 	const now = Date.now();
 	for (const campaign of campaigns) {
+		// An update still waiting for review goes the same way (design 37).
+		if (campaign.pendingUpdate) await ctx.db.patch(campaign._id, { pendingUpdate: undefined });
 		if (campaign.status === 'review') {
 			// A send still waiting for review is simply called off.
 			await ctx.db.patch(campaign._id, { status: 'canceled', finishedAt: now });
@@ -997,6 +1000,75 @@ export const rejectSend = mutation({
 	}
 });
 
+/** The campaign and its waiting update, or `WRONG_STATUS` when that is no longer the one seen. */
+async function heldUpdate(
+	ctx: MutationCtx,
+	campaignId: Id<'campaigns'>,
+	revisionId: Id<'publicationRevisions'>
+) {
+	const campaign = await ctx.db.get(campaignId);
+	if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+	const update = campaign.pendingUpdate;
+	if (update?.revisionId !== revisionId) throw new ConvexError({ code: 'WRONG_STATUS' });
+	return { campaign, update };
+}
+
+/**
+ * Approve an update held for review (design 37): everyone who got the promotion sees it at once.
+ * `revisionId` is the version the admin looked at, so one swapped in meanwhile isn't let through.
+ */
+export const approveUpdate = mutation({
+	args: { campaignId: v.id('campaigns'), revisionId: v.id('publicationRevisions') },
+	returns: v.null(),
+	handler: async (ctx, { campaignId, revisionId }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const { campaign, update } = await heldUpdate(ctx, campaignId, revisionId);
+		const publisher = (await ctx.db.get(campaign.publisherId))!;
+		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
+		const promotion = await ctx.db.get(campaign.promotionId);
+		if (promotion?.status !== 'active') throw new ConvexError({ code: 'PROMOTION_REMOVED' });
+		// The queue showed its warnings, so they're settled.
+		await applyUpdate(ctx, campaign, {
+			revisionId,
+			draftVersion: update.draftVersion,
+			warnings: []
+		});
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'update.approved',
+			publisherId: campaign.publisherId,
+			promotionId: campaign.promotionId
+		});
+		return null;
+	}
+});
+
+/** Reject an update held for review: followers keep the version they have. As `rejectSend`. */
+export const rejectUpdate = mutation({
+	args: {
+		campaignId: v.id('campaigns'),
+		revisionId: v.id('publicationRevisions'),
+		reason: v.string(),
+		note: v.optional(v.string())
+	},
+	returns: v.null(),
+	handler: async (ctx, { campaignId, revisionId, reason, note }) => {
+		const actor = await requireSuperAdmin(ctx);
+		const trimmed = checkedNote(reason, note);
+		const { campaign } = await heldUpdate(ctx, campaignId, revisionId);
+		await ctx.db.patch(campaignId, { pendingUpdate: undefined, updateRejected: reason });
+		await ctx.db.insert('auditEvents', {
+			actorId: actor._id,
+			action: 'update.rejected',
+			publisherId: campaign.publisherId,
+			promotionId: campaign.promotionId,
+			reason,
+			note: trimmed
+		});
+		return null;
+	}
+});
+
 /**
  * Sends waiting for review, oldest first, with what the admin needs to decide: the revision as
  * it would go out, who it would reach and when. For the moderation queue (issue 64).
@@ -1047,6 +1119,8 @@ export const heldSends = query({
 
 const queueKind = v.union(
 	v.literal('held'),
+	/** Design 37: an update to a promotion already sent, from a publisher who isn't verified. */
+	v.literal('update'),
 	v.literal('reported'),
 	v.literal('flagged'),
 	/** Issue 65: a publisher asking to be verified, whose proof was found. */
@@ -1059,8 +1133,10 @@ const queueItem = v.object({
 	kind: queueKind,
 	/** Absent for a verification request, which has no promotion. */
 	promotionId: v.optional(v.id('promotions')),
-	/** The send to decide on, for a held one. */
+	/** The send to decide on, for a held one or an update. */
 	campaignId: v.optional(v.id('campaigns')),
+	/** The version to decide on, for an update. */
+	revisionId: v.optional(v.id('publicationRevisions')),
 	publisherId: v.id('publishers'),
 	publisher: v.string(),
 	/** Verified publishers' sends go out without review. */
@@ -1158,6 +1234,36 @@ export const queue = query({
 			});
 		}
 
+		for (const campaign of await ctx.db
+			.query('campaigns')
+			.withIndex('by_pending_update', (q) => q.gt('pendingUpdate.at', 0))
+			.collect()) {
+			const update = campaign.pendingUpdate!;
+			const revision = (await ctx.db.get(update.revisionId))!;
+			const artifact = (await ctx.db.get(revision.artifactId))!;
+			const publisher = (await ctx.db.get(campaign.publisherId))!;
+			items.push({
+				kind: 'update',
+				promotionId: campaign.promotionId,
+				campaignId: campaign._id,
+				revisionId: revision._id,
+				publisherId: publisher._id,
+				publisher: publisher.name,
+				verified: publisher.verifiedAt !== undefined,
+				title: revision.title,
+				since: update.at,
+				why: [
+					`Changes a promotion ${plural(campaign.delivered, 'follower', 'followers')} already got`,
+					publisher.verifiedAt === undefined
+						? `${publisher.name} isn’t verified yet`
+						: `${publisher.name} was verified after this was sent`,
+					...update.warnings
+				],
+				html: artifact.html,
+				css: artifact.css
+			});
+		}
+
 		// Live promotions: reports and warnings newer than the last Keep.
 		const unsettled = new Map<
 			Id<'promotions'>,
@@ -1191,10 +1297,12 @@ export const queue = query({
 			.collect()) {
 			if (campaign.status === 'review' || campaign.status === 'rejected') continue;
 			if (campaign.status === 'canceled' && campaign.delivered === 0) continue;
-			if (campaign._creationTime <= (await lastKept(campaign.promotionId))) continue;
+			// The warnings are the update's, once there is one (design 37).
+			const flaggedAt = campaign.update?.at ?? campaign._creationTime;
+			if (flaggedAt <= (await lastKept(campaign.promotionId))) continue;
 			const found = entry(campaign.promotionId);
 			found.warnings.push(...(await secondSubject(ctx, campaign)), ...(campaign.warnings ?? []));
-			found.since = Math.min(found.since, campaign._creationTime);
+			found.since = Math.min(found.since, flaggedAt);
 		}
 
 		for (const [promotionId, found] of unsettled) {
@@ -1223,7 +1331,14 @@ export const queue = query({
 				verified: publisher.verifiedAt !== undefined,
 				title: revision.title,
 				since: found.since,
-				why: [...why, ...new Set(found.warnings)],
+				why: [
+					...why,
+					// What's shown here isn't what everyone reported.
+					...(found.reports.some((r) => r._creationTime < revision.publishedAt)
+						? ['Changed since it was reported']
+						: []),
+					...new Set(found.warnings)
+				],
 				html: artifact.html,
 				css: artifact.css
 			});

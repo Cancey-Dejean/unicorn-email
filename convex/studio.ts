@@ -5,6 +5,7 @@ import { isEnabled } from './featureFlags';
 import { followerCount } from './campaigns';
 import { openTest } from './lib/subjectTests';
 import { publisherCount } from './lib/topics';
+import { sentAt, updatable } from './lib/updates';
 import { getUser, requirePublisherMember, requireIdentity } from './lib/auth';
 import { promotionVisibility } from './schema';
 
@@ -86,8 +87,12 @@ const promotionRow = v.object({
 	draftId: v.optional(v.id('templates')),
 	/** The draft's working copy, for the dashboard's thumbnails. */
 	preview: v.optional(v.object({ html: v.string(), css: v.string() })),
-	/** When the draft was last saved, or the promotion last published. */
+	/** When the draft was last saved, or the promotion last published or updated. */
 	updatedAt: v.number(),
+	/** It was updated since it was sent (design 37), so `updatedAt` is when. */
+	updated: v.boolean(),
+	/** Published, with changes followers don't have, and where they stand. */
+	changes: v.optional(v.union(v.literal('unsent'), v.literal('review'), v.literal('rejected'))),
 	delivered: v.number(),
 	/** Going out, and still trying two subjects (issue 79). */
 	testing: v.boolean(),
@@ -128,6 +133,7 @@ export const promotions = query({
 				// A cancelled schedule that delivered nothing leaves the promotion as it was.
 				const send = own.findLast((c) => c.status !== 'canceled' || c.delivered > 0);
 				const latest = send?.status;
+				const sent = updatable(own.toReversed());
 				const removed = promotion.status === 'removed';
 				const status = removed
 					? ('removed' as const)
@@ -153,6 +159,17 @@ export const promotions = query({
 					draftId: draft?._id,
 					preview: !published && draft ? { html: draft.html, css: draft.css } : undefined,
 					updatedAt: revision?.publishedAt ?? draft?.updatedAt ?? promotion._creationTime,
+					updated: sent?.update !== undefined && sent.update.revisionId === revision?._id,
+					changes:
+						status !== 'published' || !sent || !draft
+							? undefined
+							: sent.pendingUpdate
+								? ('review' as const)
+								: sent.draftVersion === draft.version
+									? undefined
+									: sent.updateRejected
+										? ('rejected' as const)
+										: ('unsent' as const),
 					delivered: own.reduce((sum, c) => sum + publisherCount(c, c.delivered), 0),
 					testing: status === 'publishing' && !!send && openTest(send) !== undefined,
 					visibility: promotion.visibility ?? 'subscribers'
@@ -182,7 +199,14 @@ export const summary = query({
 			const revision = promotion.currentRevisionId
 				? await ctx.db.get(promotion.currentRevisionId)
 				: null;
-			if (revision && revision.publishedAt >= monthStart) publishedThisMonth++;
+			// Not `publishedAt` alone, which an update to an older one moves (design 37).
+			if (
+				revision &&
+				revision.publishedAt >= monthStart &&
+				(await sentAt(ctx, revision)) >= monthStart
+			) {
+				publishedThisMonth++;
+			}
 		}
 		return { name: publisher.name, followers, publishedThisMonth };
 	}

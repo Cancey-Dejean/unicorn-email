@@ -18,9 +18,9 @@ import { api } from '@/convex/_generated/api';
 import {
 	expandHref,
 	filtersOf,
-	formatReceived,
 	frameTitle,
 	inboxHref,
+	receivedAndUpdated,
 	viewFrom
 } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
@@ -121,7 +121,9 @@ export function ImmersiveReader() {
 					<p className="flex items-center gap-1 text-xs text-muted-foreground">
 						<span className="truncate">{delivery.publisherName}</span>
 						{delivery.publisherVerified ? <VerifiedMark className="size-3.5" label /> : null}
-						<span className="shrink-0">· {formatReceived(delivery.receivedAt)}</span>
+						<span className="shrink-0">
+							· {receivedAndUpdated(delivery.receivedAt, reader.updatedAt)}
+						</span>
 					</p>
 				</div>
 
@@ -176,7 +178,7 @@ export function ImmersiveReader() {
 
 			<main className="min-h-0 flex-1">
 				<PromotionView
-					key={delivery._id}
+					key={`${delivery._id}:${reader.revisionNumber}`}
 					promotion={reader}
 					title={frameTitle(delivery)}
 					frame={frame}

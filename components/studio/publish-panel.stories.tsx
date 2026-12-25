@@ -3,6 +3,7 @@ import type { Id } from '@/convex/_generated/dataModel';
 import type { InteractiveDraft } from '@/lib/interactive/studio';
 import { studioDocs } from '@/lib/interactive/studio-docs';
 import { FakeConvex } from '../../.storybook/fake-convex';
+import { PublishStatusLine, type Campaign } from './publish-flow';
 import { PublishPanel } from './publish-panel';
 import type { TemplateEditor } from './use-template-editor';
 
@@ -12,6 +13,30 @@ const interactive: InteractiveDraft = {
 	manifest: [placed('countdown'), placed('tabs'), placed('accordion')],
 	fallbackHtml: '<h1>Winter workshop</h1>\n<p>Open this in the app to see the full version.</p>'
 };
+
+const sent: Campaign = {
+	_id: 'campaign' as Id<'campaigns'>,
+	status: 'published',
+	audience: 12480,
+	delivered: 12480,
+	topics: undefined,
+	test: undefined,
+	revisionNumber: 1,
+	draftChanged: true,
+	startedAt: Date.parse('2026-10-10T09:00:00'),
+	scheduledFor: undefined,
+	finishedAt: Date.parse('2026-10-10T09:04:00'),
+	rejectedReason: undefined,
+	updatedAt: undefined,
+	updateHeld: false,
+	updateRejected: undefined
+};
+
+/** The panel for a promotion that has gone out (design 37). */
+const afterSending = (row: Partial<Campaign>): Story => ({
+	args: { editor: editorOf('<h1>Winter workshop</h1>') },
+	parameters: { sent: { ...sent, ...row } }
+});
 
 /** What the panel reads of the editor. */
 const editorOf = (html: string, draft?: InteractiveDraft) =>
@@ -34,7 +59,7 @@ const meta = {
 		onShowStatic: () => {}
 	},
 	decorators: [
-		(Story) => (
+		(Story, { parameters }) => (
 			<FakeConvex
 				signedIn
 				answers={{
@@ -46,13 +71,16 @@ const meta = {
 						followers: 3,
 						visibility: 'subscribers',
 						publisher: 'Alder & Oak',
-						latest: null
+						latest: parameters.sent ?? null,
+						sent: parameters.sent ?? null,
+						promotionId: 'promotion'
 					}
 				}}
 			>
 				<div className="flex justify-end p-2">
 					<Story />
 				</div>
+				<PublishStatusLine templateId={'template' as Id<'templates'>} />
 			</FakeConvex>
 		)
 	]
@@ -72,3 +100,15 @@ export const InteractiveWithProblems: Story = {
 	}
 };
 export const Static: Story = { args: { editor: editorOf('<h1>Winter workshop</h1>') } };
+
+export const ChangedSinceSending: Story = afterSending({});
+export const ChangedWithProblems: Story = {
+	...afterSending({}),
+	args: { editor: editorOf('<h1>Winter workshop</h1><script>a()</script>') }
+};
+export const UpdateNotApproved: Story = afterSending({ updateRejected: 'Spam or misleading' });
+export const UpdateInReview: Story = afterSending({ updateHeld: true });
+export const Updated: Story = afterSending({
+	draftChanged: false,
+	updatedAt: Date.parse('2026-10-12T14:20:00')
+});

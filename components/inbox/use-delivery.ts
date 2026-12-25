@@ -28,7 +28,8 @@ export type ReaderAction = {
 
 /**
  * One delivery for a reader, by the ID in the URL. Both the reading pane and the immersive view
- * use this, so they show the same revision: the one the delivery was sent with (`inbox.get`).
+ * use this, so they show the same revision: the one the delivery was sent with, or its
+ * publisher's update to it (`inbox.get`).
  * Undefined while loading, null when it isn't the caller's to read, and then `removed` says
  * whether that's because it was taken down.
  *
@@ -71,8 +72,10 @@ export function useDelivery(
 	// Kept on this device, read, so it opens offline too (issue 73).
 	const kept = useRef<string | null>(null);
 	useEffect(() => {
-		if (!reader || kept.current === deliveryId) return;
-		kept.current = deliveryId;
+		// Again when it's updated while open (design 37).
+		const key = `${deliveryId}:${reader?.revisionNumber}`;
+		if (!reader || kept.current === key) return;
+		kept.current = key;
 		keepPromotion({ ...reader.delivery, read: true }, reader.html, reader.css).catch(
 			(error: unknown) => console.error('Could not keep the promotion offline', error)
 		);
