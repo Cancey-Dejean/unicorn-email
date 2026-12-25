@@ -1,5 +1,6 @@
 import { auth } from '@clerk/nextjs/server';
 import {
+	ActivityIcon,
 	InboxIcon,
 	InfoIcon,
 	LayoutDashboardIcon,
@@ -96,6 +97,7 @@ function navFor(access: Access): NavItem[] {
 	];
 	if (access.publisherMember) {
 		navMain.push({ title: 'Studio', url: '/studio', icon: <LayoutDashboardIcon /> });
+		navMain.push({ title: 'Activity', url: '/activity', icon: <ActivityIcon /> });
 	}
 	if (access.superAdmin) {
 		navMain.push({ title: 'Admin', url: '/admin', icon: <StoreIcon /> });

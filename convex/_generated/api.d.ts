@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as analytics from "../analytics.js";
 import type * as appeals from "../appeals.js";
@@ -23,6 +24,7 @@ import type * as featureFlags from "../featureFlags.js";
 import type * as http from "../http.js";
 import type * as inbox from "../inbox.js";
 import type * as labels from "../labels.js";
+import type * as lib_activity from "../lib/activity.js";
 import type * as lib_adminReasons from "../lib/adminReasons.js";
 import type * as lib_analytics from "../lib/analytics.js";
 import type * as lib_appealDecisions from "../lib/appealDecisions.js";
@@ -108,6 +110,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  activity: typeof activity;
   admin: typeof admin;
   analytics: typeof analytics;
   appeals: typeof appeals;
@@ -122,6 +125,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   inbox: typeof inbox;
   labels: typeof labels;
+  "lib/activity": typeof lib_activity;
   "lib/adminReasons": typeof lib_adminReasons;
   "lib/analytics": typeof lib_analytics;
   "lib/appealDecisions": typeof lib_appealDecisions;

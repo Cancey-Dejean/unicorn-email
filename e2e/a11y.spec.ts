@@ -122,7 +122,13 @@ test('subscriber screens', async ({ page }) => {
 
 test('studio screens', async ({ page }) => {
 	await signIn(page, 'alderOakDesigner');
-	for (const path of ['/studio', '/studio/promotions', '/studio/templates', '/studio/assets']) {
+	for (const path of [
+		'/studio',
+		'/studio/promotions',
+		'/studio/templates',
+		'/studio/assets',
+		'/activity'
+	]) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 		await scan(page, path);

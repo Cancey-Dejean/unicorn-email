@@ -13,6 +13,7 @@ for (const path of [
 	'/subscriptions',
 	'/guides',
 	'/studio',
+	'/activity',
 	'/admin',
 	'/moderation',
 	'/users'
