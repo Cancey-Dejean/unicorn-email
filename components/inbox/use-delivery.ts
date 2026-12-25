@@ -14,12 +14,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { frameSource, useLinkWindow } from '@/components/use-content-link';
 import { api } from '@/convex/_generated/api';
+import type { Erasing } from './erase-dialog';
 import { forgetDeliveries, keepPromotion } from '@/lib/offline/store';
 
 /** `pressed` is set only for a toggle (Favorite), for `aria-pressed` and its filled star. */
 export type ReaderAction = {
 	/** Stable across label changes, so a toggled button keeps keyboard focus. */
-	id: 'favorite' | 'archive' | 'delete' | 'unread' | 'report';
+	id: 'favorite' | 'archive' | 'delete' | 'erase' | 'unread' | 'report';
 	label: string;
 	icon: LucideIcon;
 	pressed?: boolean;
@@ -41,9 +42,12 @@ export function useDelivery(
 	deliveryId: string,
 	{ fullScreen = false }: { fullScreen?: boolean } = {}
 ) {
+	const [erased, setErased] = useState<string | null>(null);
 	const result = useQuery(api.inbox.get, { deliveryId });
 	const removed = result != null && 'removed' in result;
-	const reader = removed ? null : result;
+	// Just deleted permanently here: the reader is on its way back to the list, so it doesn't say
+	// the promotion can't be found.
+	const reader = removed ? null : result === null && erased === deliveryId ? undefined : result;
 	// Where the frame loads the promotion from (issue 62): a signed content-origin link, or in
 	// place when there's none.
 	const linkWindow = useLinkWindow(deliveryId);
@@ -62,6 +66,7 @@ export function useDelivery(
 	const marked = useRef<string | null>(null);
 	const counted = useRef<string | null>(null);
 	const [reporting, setReporting] = useState(false);
+	const [erasing, setErasing] = useState<Erasing[]>([]);
 
 	useEffect(() => {
 		if (!reader || reader.delivery.read || marked.current === deliveryId) return;
@@ -147,6 +152,16 @@ export function useDelivery(
 					icon: delivery.deleted ? Undo2Icon : Trash2Icon,
 					run: () => setDeleted(!delivery.deleted)
 				},
+				...(delivery.deleted
+					? [
+							{
+								id: 'erase' as const,
+								label: 'Delete permanently',
+								icon: Trash2Icon,
+								run: () => setErasing([delivery])
+							}
+						]
+					: []),
 				{ id: 'unread', label: 'Mark unread', icon: MailIcon, run: () => set({ read: false }) },
 				// A test send is the member's own, so there is nothing to report.
 				...(delivery.test
@@ -177,6 +192,9 @@ export function useDelivery(
 		},
 		actions,
 		reporting,
-		closeReport: () => setReporting(false)
+		closeReport: () => setReporting(false),
+		erasing,
+		closeErase: () => setErasing([]),
+		onErased: () => setErased(deliveryId)
 	};
 }

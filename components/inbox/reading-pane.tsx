@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/sheet';
 import { expandHref, frameTitle, inboxHref, receivedAndUpdated, viewFrom } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
+import { EraseDialog } from './erase-dialog';
 import { PublisherAvatar } from './publisher-avatar';
 import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
@@ -52,8 +53,20 @@ export function PaneSheet({ title, children }: { title: string; children: React.
 export function ReadingPane() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
-	const { reader, removed, frame, interactive, onEngagement, actions, reporting, closeReport } =
-		useDelivery(deliveryId);
+	const router = useRouter();
+	const {
+		reader,
+		removed,
+		frame,
+		interactive,
+		onEngagement,
+		actions,
+		reporting,
+		closeReport,
+		erasing,
+		closeErase,
+		onErased
+	} = useDelivery(deliveryId);
 
 	if (reader === undefined) {
 		return (
@@ -137,6 +150,14 @@ export function ReadingPane() {
 					deliveryId={delivery._id}
 					publisher={delivery.publisherName}
 					onClose={closeReport}
+				/>
+				<EraseDialog
+					promotions={erasing}
+					onClose={closeErase}
+					onErased={() => {
+						onErased();
+						router.push(inboxHref(view), { scroll: false });
+					}}
 				/>
 			</section>
 		</PaneSheet>

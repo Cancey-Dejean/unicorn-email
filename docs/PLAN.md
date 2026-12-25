@@ -150,7 +150,7 @@ Every task from 5 to 8 passes the design gate above per screen group before anyt
 ## Phase 3 — Subscriber inbox on real data
 
 - Tables: `subscriptions` (consent timestamp/source/revoked), `promotions`, `publicationRevisions`, `renderArtifacts`, `inboxDeliveries` (index `by_subscriber_received`, `by_campaign_subscriber`, search index on title/publisher).
-- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/delete. Deleted promotions move to a Deleted folder and can be restored.
+- Queries/mutations: paginated list with folder + publisher filter, search, read delivery (revision derived from the delivery, never from client input), set read/favorite/archive/delete. Deleted promotions move to a Deleted folder, where they can be restored or, after a warning, deleted permanently.
 - Wire Phase 1 inbox screens; `/inbox/[deliveryId]` and `/inbox/[deliveryId]/expand` share one renderer; preserve filter and scroll; mark read on reader entry.
 - Follow/unfollow with consent record; unfollow stops future deliveries only.
 - Seeded, hand-reviewed artifacts until the studio exists.

@@ -49,7 +49,8 @@ export const emptyFolder: Record<Exclude<Folder, 'inbox'>, StateWords> = {
 	deleted: {
 		icon: Trash2Icon,
 		title: 'Nothing deleted',
-		description: 'Promotions you delete are kept here, in case you want one back.'
+		description:
+			'Promotions you delete are kept here until you restore them or delete them permanently.'
 	}
 };
 

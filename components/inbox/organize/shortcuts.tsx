@@ -21,6 +21,8 @@ export type ShortcutAction =
 	| 'select'
 	| 'archive'
 	| 'delete'
+	/** Delete permanently, in Deleted: it has no key, as it can't be undone. */
+	| 'erase'
 	| 'favorite'
 	| 'read'
 	| 'label'

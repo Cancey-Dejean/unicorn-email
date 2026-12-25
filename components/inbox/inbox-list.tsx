@@ -78,6 +78,7 @@ import {
 } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
 import { EmptyInbox } from './empty-inbox';
+import { EraseDialog, type Erasing } from './erase-dialog';
 import { readPosition, writePosition } from './list-position';
 import { LabelChip, LabelDot, LabelList, type Label } from './organize/labels';
 import { forgetDeliveries, keepRows } from '@/lib/offline/store';
@@ -254,6 +255,8 @@ export function InboxList() {
 	const [page, setPage] = useState<PalettePage>('root');
 	const [help, setHelp] = useState(false);
 	const [muting, setMuting] = useState<Muting[]>([]);
+	/** Being asked about: deleting these permanently. */
+	const [erasing, setErasing] = useState<Erasing[]>([]);
 	const [labelling, setLabelling] = useState(false);
 	// Save as view, in the filter row; Add view, beside the tabs.
 	const [saving, setSaving] = useState(false);
@@ -314,11 +317,13 @@ export function InboxList() {
 		const chosen = rowsOf(ids);
 		if (!chosen.length) return;
 		// In Deleted, a promotion can't be archived, favorited or labelled.
-		if (inDeleted && !['delete', 'read', 'mute'].includes(action)) return;
+		if (inDeleted && !['delete', 'erase', 'read', 'mute'].includes(action)) return;
 		switch (action) {
 			case 'delete':
 				void change(ids, { hidden: !inDeleted });
 				return setChecked([]);
+			case 'erase':
+				return setErasing(chosen.filter((r) => r.deleted));
 			case 'archive':
 				void change(ids, { archived: !chosen.every((r) => r.archived) });
 				return setChecked([]);
@@ -403,9 +408,12 @@ export function InboxList() {
 						{folders.map((folder) => (
 							<TabsTrigger key={folder.value} value={folder.value}>
 								{folder.label}{' '}
-								<span className="text-muted-foreground tabular-nums">
-									{counts?.[folder.value] ?? ''}
-								</span>
+								{counts ? (
+									// A circle for one digit, widening to a pill for more.
+									<span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-xs text-foreground tabular-nums">
+										{counts[folder.value].toLocaleString('en-US')}
+									</span>
+								) : null}
 							</TabsTrigger>
 						))}
 					</TabsList>
@@ -491,6 +499,16 @@ export function InboxList() {
 							{inDeleted ? <Undo2Icon /> : <Trash2Icon />}
 							<span className="sr-only sm:not-sr-only">{inDeleted ? 'Restore' : 'Delete'}</span>
 						</Button>
+						{inDeleted ? (
+							<Button
+								variant="destructive"
+								size="sm"
+								onClick={() => setErasing(rowsOf(checked).filter((r) => r.deleted))}
+							>
+								<Trash2Icon />
+								<span className="sr-only sm:not-sr-only">Delete permanently</span>
+							</Button>
+						) : null}
 						<Button variant="ghost" size="sm" className="ms-auto" onClick={() => setChecked([])}>
 							Clear
 						</Button>
@@ -662,6 +680,7 @@ export function InboxList() {
 									}
 									onOpen={() => open(row._id)}
 									onChange={(flags) => void change([row._id], flags)}
+									onErase={() => setErasing([row])}
 									onLabel={() => openPalette('label', row._id)}
 									onMute={() => setMuting([{ _id: row.publisherId, name: row.publisherName }])}
 									onUnmute={() => void setMuted({ publisherId: row.publisherId, muted: false })}
@@ -695,6 +714,11 @@ export function InboxList() {
 				onSaveSearch={() => setSaving(true)}
 			/>
 			<ShortcutsDialog open={help} onOpenChange={setHelp} />
+			<EraseDialog
+				promotions={erasing}
+				onClose={() => setErasing([])}
+				onErased={() => setChecked([])}
+			/>
 			<MuteDialog
 				publishers={muting}
 				onOpenChange={(isOpen) => {
@@ -731,6 +755,7 @@ function DeliveryRow({
 	onCheck,
 	onOpen,
 	onChange,
+	onErase,
 	onLabel,
 	onMute,
 	onUnmute
@@ -743,6 +768,7 @@ function DeliveryRow({
 	onCheck: () => void;
 	onOpen: () => void;
 	onChange: (flags: Flags) => void;
+	onErase: () => void;
 	onLabel: () => void;
 	onMute: () => void;
 	onUnmute: () => void;
@@ -877,6 +903,12 @@ function DeliveryRow({
 								{row.deleted ? 'Restore' : 'Delete'}
 								<DropdownMenuShortcut>{keysOf('delete')}</DropdownMenuShortcut>
 							</DropdownMenuItem>
+							{row.deleted ? (
+								<DropdownMenuItem variant="destructive" onClick={onErase}>
+									<Trash2Icon />
+									Delete permanently…
+								</DropdownMenuItem>
+							) : null}
 						</DropdownMenuGroup>
 						{followed ? (
 							<>

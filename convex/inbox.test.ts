@@ -1,7 +1,7 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
 import { describe, expect, test } from 'vite-plus/test';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
 import { inboxChanged, noCounts } from './lib/inboxCounts';
@@ -367,6 +367,84 @@ describe('update', () => {
 		expect(await titles(subscriber, 'favorites')).toEqual(['Oak table']);
 		expect(await titles(subscriber, 'unread')).toContain('Walnut chair');
 		expect(await subscriber.query(api.inbox.counts, {})).toMatchObject({ deleted: 0, archive: 1 });
+	});
+
+	test('delete permanently: gone for good, with its labels, leaving other people’s', async () => {
+		const { t, as, sent } = await seed();
+		const subscriber = as('subscriber');
+		const id = sent['Oak table'];
+		const labelId = await subscriber.mutation(api.labels.create, { name: 'Ideas' });
+		await subscriber.mutation(api.labels.apply, { deliveryIds: [id], labelId, on: true });
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], favorite: true });
+		await subscriber.mutation(api.inbox.opened, { deliveryId: id });
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: true });
+
+		await subscriber.mutation(api.inbox.erase, { deliveryIds: [id, id] });
+
+		expect(await titles(subscriber, 'deleted')).toEqual([]);
+		expect(await subscriber.query(api.inbox.counts, {})).toMatchObject({ inbox: 3, deleted: 0 });
+		expect(await subscriber.query(api.inbox.get, { deliveryId: id })).toBeNull();
+		expect(
+			await errorCode(subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: false }))
+		).toBe('NOT_FOUND');
+		expect(await titles(as('other'), 'inbox')).toHaveLength(4);
+		await t.run(async (ctx) => {
+			expect(await ctx.db.get(id)).toBeNull();
+			expect(await ctx.db.query('deliveryLabels').collect()).toEqual([]);
+			// The publisher's report keeps the open, and no longer counts the star.
+			expect(await ctx.db.query('promotionStats').collect()).toMatchObject([
+				{ opened: 1, favorited: 0 }
+			]);
+			// All sent, so there is nothing to remember.
+			expect(await ctx.db.query('erasedDeliveries').collect()).toEqual([]);
+		});
+	});
+
+	test('delete permanently: only the caller’s own, and only from Deleted', async () => {
+		const { as, sent } = await seed();
+		const subscriber = as('subscriber');
+		const deleted = sent['Oak table'];
+		const kept = sent['Walnut chair'];
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [deleted], hidden: true });
+		expect(await errorCode(as('other').mutation(api.inbox.erase, { deliveryIds: [deleted] }))).toBe(
+			'NOT_FOUND'
+		);
+		// One that isn't in Deleted stops all of them.
+		expect(
+			await errorCode(subscriber.mutation(api.inbox.erase, { deliveryIds: [deleted, kept] }))
+		).toBe('NOT_DELETED');
+		expect(await titles(subscriber, 'deleted')).toEqual(['Oak table']);
+	});
+
+	test('delete permanently: a send still going out doesn’t deliver it again', async () => {
+		const { t, as, sent, subscriber: subscriberId } = await seed();
+		const subscriber = as('subscriber');
+		const id = sent['Oak table'];
+		const campaignId = await t.run(async (ctx) => {
+			const { campaignId } = (await ctx.db.get(id))!;
+			await ctx.db.patch(campaignId!, { status: 'publishing' });
+			return campaignId!;
+		});
+		const jobId = await t.run((ctx) =>
+			ctx.db.insert('deliveryJobs', {
+				campaignId,
+				status: 'running',
+				cursor: null,
+				batches: 0,
+				attempts: 0,
+				updatedAt: 0
+			})
+		);
+		await subscriber.mutation(api.inbox.update, { deliveryIds: [id], hidden: true });
+		await subscriber.mutation(api.inbox.erase, { deliveryIds: [id] });
+
+		expect(await t.run((ctx) => deliver(ctx, { campaignId, subscriberId }))).toBeNull();
+		await t.mutation(internal.fanout.batch, { jobId });
+		expect(await titles(subscriber, 'inbox')).not.toContain('Oak table');
+		expect(await t.run((ctx) => ctx.db.get(campaignId))).toMatchObject({
+			status: 'published',
+			delivered: 0
+		});
 	});
 
 	test('Deleted can be filtered, searched and paged through', async () => {

@@ -25,6 +25,7 @@ import {
 	viewFrom
 } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
+import { EraseDialog } from './erase-dialog';
 import { PublisherAvatar } from './publisher-avatar';
 import { ReportDialog } from './report-dialog';
 import { TestBadge } from './test-badge';
@@ -102,10 +103,19 @@ export function ImmersiveReader() {
 	const { deliveryId } = useParams<{ deliveryId: string }>();
 	const view = viewFrom(useSearchParams());
 	const router = useRouter();
-	const { reader, removed, frame, interactive, onEngagement, actions, reporting, closeReport } =
-		useDelivery(deliveryId, {
-			fullScreen: true
-		});
+	const {
+		reader,
+		removed,
+		frame,
+		interactive,
+		onEngagement,
+		actions,
+		reporting,
+		closeReport,
+		erasing,
+		closeErase,
+		onErased
+	} = useDelivery(deliveryId, { fullScreen: true });
 	// Paging follows the folder and filters; search results are ranked, not dated, so
 	// a reader opened from a search has no previous / next.
 	const place = useQuery(api.inbox.neighbors, view.q ? 'skip' : { deliveryId, ...filtersOf(view) });
@@ -246,6 +256,14 @@ export function ImmersiveReader() {
 				deliveryId={delivery._id}
 				publisher={delivery.publisherName}
 				onClose={closeReport}
+			/>
+			<EraseDialog
+				promotions={erasing}
+				onClose={closeErase}
+				onErased={() => {
+					onErased();
+					router.push(inboxHref(view));
+				}}
 			/>
 		</div>
 	);

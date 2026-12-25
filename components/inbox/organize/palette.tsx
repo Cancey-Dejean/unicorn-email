@@ -67,7 +67,7 @@ export function Palette({
 	onSaveSearch: () => void;
 }) {
 	const [typed, setTyped] = useState('');
-	/** In Deleted, a promotion can only be restored or marked read. */
+	/** In Deleted, a promotion can only be restored, deleted permanently or marked read. */
 	const deleted = view.folder === 'deleted';
 	const close = () => onOpenChange(false);
 	const act = (action: ShortcutAction) => {
@@ -123,6 +123,14 @@ export function Palette({
 									action="delete"
 									onSelect={act}
 								/>
+								{deleted ? (
+									<Action
+										icon={Trash2Icon}
+										label="Delete permanently…"
+										action="erase"
+										onSelect={act}
+									/>
+								) : null}
 								<Action
 									icon={MailOpenIcon}
 									label="Mark read or unread"

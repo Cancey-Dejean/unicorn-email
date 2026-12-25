@@ -946,7 +946,8 @@ export default defineSchema({
 		read: v.boolean(),
 		favorite: v.boolean(),
 		archived: v.boolean(),
-		/** Deleted by the subscriber: only in the Deleted folder, until they restore it. */
+		/** Deleted by the subscriber: only in the Deleted folder, until they restore it or
+		 * delete it permanently, which deletes this row. */
 		hidden: v.boolean(),
 		/** A test send to the member who made it. */
 		test: v.optional(v.literal(true)),
@@ -983,6 +984,18 @@ export default defineSchema({
 			searchField: 'searchText',
 			filterFields: ['subscriberId', 'publisherId', 'hidden', 'archived', 'read', 'favorite']
 		}),
+
+	/**
+	 * That a subscriber permanently deleted their delivery while its campaign was still going out,
+	 * so the rest of the send doesn't deliver it to them again. Kept only for such a campaign: once
+	 * it is all sent, nothing would.
+	 */
+	erasedDeliveries: defineTable({
+		campaignId: v.id('campaigns'),
+		subscriberId: v.id('users')
+	})
+		.index('by_campaign_subscriber', ['campaignId', 'subscriberId'])
+		.index('by_subscriber', ['subscriberId']),
 
 	/**
 	 * A subscriber's notification channels (issue 71): the email digest and browser

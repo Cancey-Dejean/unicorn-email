@@ -92,3 +92,7 @@ export const PaneDeleted: Story = {
 	render: () => <ReadingPane />
 };
 export const FullScreen: Story = { render: () => <ImmersiveReader /> };
+export const FullScreenDeleted: Story = {
+	parameters: { ...inDeleted, rows: deleted },
+	render: () => <ImmersiveReader />
+};

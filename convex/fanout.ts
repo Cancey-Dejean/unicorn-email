@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation } from './_generated/server';
-import { insertDelivery } from './deliveries';
+import { erasedFrom, insertDelivery } from './deliveries';
 import { audienceOf } from './lib/topicCounts';
 import { countOpens, openTest, settleTest, startWaiting } from './lib/subjectTests';
 import { testGroup } from './lib/subjects';
@@ -84,6 +84,13 @@ export const batch = internalMutation({
 		const revisions = await Promise.all(
 			(test?.revisionIds ?? [campaign.revisionId]).map((id) => ctx.db.get(id))
 		);
+		// Anyone who already permanently deleted theirs isn't sent it again. Rare, so looked up for
+		// each follower only when someone has.
+		const anyErased =
+			(await ctx.db
+				.query('erasedDeliveries')
+				.withIndex('by_campaign_subscriber', (q) => q.eq('campaignId', campaign._id))
+				.first()) !== null;
 		const delivered = revisions.map(() => 0);
 		for (const subscription of page.page) {
 			// They asked for only some topics, and it is about none of them (issue 79).
@@ -103,6 +110,7 @@ export const batch = internalMutation({
 				)
 				.unique();
 			if (already !== null) continue;
+			if (anyErased && (await erasedFrom(ctx, campaign._id, subscription.subscriberId))) continue;
 			await insertDelivery(ctx, { campaign, revision, publisher, subscription });
 			delivered[subject]++;
 		}

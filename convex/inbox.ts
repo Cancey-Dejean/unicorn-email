@@ -53,7 +53,7 @@ const row = v.object({
 	read: v.boolean(),
 	favorite: v.boolean(),
 	archived: v.boolean(),
-	/** The caller deleted it: it is only in Deleted, until they restore it. */
+	/** The caller deleted it: it is only in Deleted, until they restore it or delete it permanently. */
 	deleted: v.boolean(),
 	/** A test send from the caller's own publisher (issue 50). */
 	test: v.boolean(),
@@ -709,6 +709,54 @@ export const update = mutation({
 			if (change.favorite !== undefined && change.favorite !== delivery.favorite) {
 				await bump(ctx, delivery, 'favorited', change.favorite ? 1 : -1);
 			}
+		}
+		return null;
+	}
+});
+
+/**
+ * Permanently deletes some of the caller's deliveries, which must already be in Deleted: the rows,
+ * their labels and what they reported go, and nothing brings them back. Throws `NOT_FOUND` or
+ * `NOT_DELETED`, changing nothing, if any isn't the caller's or isn't in Deleted. The publisher's
+ * totals stay, as they are of what happened, except favorites, which are of what is starred now.
+ * A report they made stays with the promotion.
+ */
+export const erase = mutation({
+	args: { deliveryIds: v.array(v.id('inboxDeliveries')) },
+	returns: v.null(),
+	handler: async (ctx, { deliveryIds }) => {
+		const user = await requireUser(ctx);
+		if (deliveryIds.length > maxUpdate) throw new ConvexError({ code: 'TOO_MANY' });
+		const deliveries: Doc<'inboxDeliveries'>[] = [];
+		for (const id of new Set(deliveryIds)) {
+			const delivery = await ownDelivery(ctx, user._id, id);
+			if (delivery === null) throw new ConvexError({ code: 'NOT_FOUND' });
+			if (!delivery.hidden) throw new ConvexError({ code: 'NOT_DELETED' });
+			deliveries.push(delivery);
+		}
+		for (const delivery of deliveries) {
+			const labels = await ctx.db
+				.query('deliveryLabels')
+				.withIndex('by_delivery', (q) => q.eq('deliveryId', delivery._id))
+				.collect();
+			for (const label of labels) await ctx.db.delete(label._id);
+			const engagements = await ctx.db
+				.query('promotionEngagements')
+				.withIndex('by_delivery_event', (q) => q.eq('deliveryId', delivery._id))
+				.collect();
+			for (const engagement of engagements) await ctx.db.delete(engagement._id);
+			if (delivery.favorite) await bump(ctx, delivery, 'favorited', -1);
+
+			// Still going out: remember, or the rest of the send would deliver it again.
+			const campaign = delivery.campaignId && (await ctx.db.get(delivery.campaignId));
+			if (campaign && campaign.status !== 'published' && campaign.status !== 'canceled') {
+				await ctx.db.insert('erasedDeliveries', {
+					campaignId: campaign._id,
+					subscriberId: user._id
+				});
+			}
+			await ctx.db.delete(delivery._id);
+			await inboxChanged(ctx, user._id, countsChange(delivery, null));
 		}
 		return null;
 	}
