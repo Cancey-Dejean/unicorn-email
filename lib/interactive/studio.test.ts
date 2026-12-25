@@ -5,6 +5,7 @@ import { registry } from './registry';
 import {
 	fieldLabel,
 	findProblems,
+	moveItem,
 	parsePropProblem,
 	removeSlot,
 	slotCount,
@@ -17,6 +18,20 @@ import { studioDocs } from './studio-docs';
 
 const html =
 	'<h1>Winter</h1>\n<unicorn-slot></unicorn-slot>\n<p>Made in Vermont.</p>\n<unicorn-slot></unicorn-slot>\n';
+
+describe('moveItem', () => {
+	test('moves one either way, keeping the others in order', () => {
+		expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+		expect(moveItem(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
+	});
+
+	test('leaves the list it was given, and one with no such item, alone', () => {
+		const list = ['a', 'b'];
+		moveItem(list, 0, 1);
+		expect(list).toEqual(['a', 'b']);
+		expect(moveItem(list, 5, 0)).toEqual(['a', 'b']);
+	});
+});
 
 describe('slots', () => {
 	test('are found in order, skipping ones in comments', () => {

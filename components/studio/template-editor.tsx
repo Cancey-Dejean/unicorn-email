@@ -512,6 +512,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 						onSelect={components.setSelected}
 						onInsert={components.insert}
 						onRemove={components.remove}
+						onMove={components.move}
 						onChangeProps={components.changeProps}
 						onGo={(problem) =>
 							withCode((c) => c.showFile(problem.where === 'Static version' ? 'static' : 'html'))

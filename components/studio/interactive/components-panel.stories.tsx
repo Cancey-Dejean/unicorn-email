@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { registry } from '@/lib/interactive/registry';
 import {
 	findProblems,
+	moveItem,
 	removeSlot,
 	slotMarkup,
 	type InteractiveDraft
@@ -74,6 +75,15 @@ function Harness({ initial }: { initial: InteractiveDraft | undefined }) {
 					});
 					setSelected(null);
 				}}
+				onMove={(from, to) =>
+					setSource({
+						...source,
+						interactive: interactive && {
+							...interactive,
+							manifest: moveItem(interactive.manifest, from, to)
+						}
+					})
+				}
 				onChangeProps={(index, props) =>
 					setSource({
 						...source,
@@ -102,4 +112,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Interactive: Story = { args: { initial: start } };
+/** Three, to drag into another order. */
+export const Several: Story = {
+	args: {
+		initial: {
+			...start,
+			manifest: [
+				...start.manifest,
+				{ name: 'tabs', version: '1.0.0', props: studioDocs.tabs!.starter() }
+			]
+		}
+	}
+};
 export const Static: Story = { args: { initial: undefined } };

@@ -7,6 +7,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import { registry, type RegistryEntry } from '@/lib/interactive/registry';
 import {
 	findProblems,
+	moveItem,
 	removeSlot,
 	slotIndexAt,
 	slotMarkup,
@@ -74,6 +75,14 @@ export function useComponents(editor: TemplateEditor, controls: RefObject<CodeCo
 			editor.setInteractive(
 				(current) =>
 					current && { ...current, manifest: current.manifest.filter((_, n) => n !== index) }
+			);
+			setSelected(null);
+		},
+
+		/** Puts a component in another slot; the HTML's slots stay where they are. */
+		move: (from: number, to: number) => {
+			editor.setInteractive(
+				(current) => current && { ...current, manifest: moveItem(current.manifest, from, to) }
 			);
 			setSelected(null);
 		},

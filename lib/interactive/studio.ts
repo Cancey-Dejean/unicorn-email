@@ -55,6 +55,15 @@ export function removeSlot(html: string, index: number) {
 	return html.slice(0, range.from) + html.slice(to);
 }
 
+/** `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+	const next = [...list];
+	const [item] = next.splice(from, 1);
+	if (item === undefined) return next;
+	next.splice(to, 0, item);
+	return next;
+}
+
 /** A first static version: the interactive HTML with each slot marked for its text. */
 export function staticFromInteractive(html: string) {
 	let index = 0;

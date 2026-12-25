@@ -41,6 +41,7 @@ import {
 import { studioDocs } from '@/lib/interactive/studio-docs';
 import { cn } from '@/lib/utils';
 import { ForDesigners } from './for-designers';
+import { PlacedList } from './placed-list';
 import { PropsForm } from './props-form';
 
 const icons: Record<string, LucideIcon> = {
@@ -63,6 +64,7 @@ export function ComponentsPanel({
 	onSelect,
 	onInsert,
 	onRemove,
+	onMove,
 	onChangeProps,
 	onGo,
 	onMakeStatic,
@@ -75,6 +77,8 @@ export function ComponentsPanel({
 	onSelect: (index: number | null) => void;
 	onInsert: (entry: RegistryEntry) => void;
 	onRemove: (index: number) => void;
+	/** Moves a component to another place in the list, and so to another slot. */
+	onMove: (from: number, to: number) => void;
 	onChangeProps: (index: number, props: unknown) => void;
 	/** Goes to a problem that isn't one component's: the HTML or the static version. */
 	onGo: (problem: StudioProblem) => void;
@@ -200,48 +204,16 @@ export function ComponentsPanel({
 							) : null}
 						</div>
 						{manifest.length ? (
-							<ol className="grid gap-1.5">
-								{manifest.map((placed, index) => {
-									const Icon = iconOf(placed.name);
-									const own = problems.filter((p) => p.component === index);
-									const level = own.some((p) => p.level === 'blocking')
-										? 'blocking'
-										: own.length
-											? 'warning'
-											: null;
-									return (
-										<li key={index}>
-											<button
-												type="button"
-												onClick={() => {
-													onSelect(index);
-													setTab('props');
-												}}
-												className="flex w-full items-center gap-3 rounded-lg border p-2.5 text-start hover:bg-accent/60"
-											>
-												<span className="w-4 text-center text-xs text-muted-foreground tabular-nums">
-													{index + 1}
-												</span>
-												<Icon className="size-4" aria-hidden />
-												<span className="flex-1 text-sm font-medium">
-													{componentTitle(placed.name)}
-												</span>
-												{level === 'blocking' ? (
-													<OctagonXIcon
-														aria-label="Has a problem"
-														className="size-4 text-destructive"
-													/>
-												) : level === 'warning' ? (
-													<TriangleAlertIcon
-														aria-label="Has a warning"
-														className="size-4 text-amber-600"
-													/>
-												) : null}
-											</button>
-										</li>
-									);
-								})}
-							</ol>
+							<PlacedList
+								manifest={manifest}
+								problems={problems}
+								iconOf={iconOf}
+								onSelect={(index) => {
+									onSelect(index);
+									setTab('props');
+								}}
+								onMove={onMove}
+							/>
 						) : (
 							<p className="text-sm text-muted-foreground">
 								{interactive
@@ -252,6 +224,7 @@ export function ComponentsPanel({
 						{manifest.length ? (
 							<p className="text-xs text-muted-foreground">
 								Numbered in slot order: component 1 fills the first {'<unicorn-slot>'} in your HTML.
+								{manifest.length > 1 ? ' Drag one to move it to another slot.' : null}
 							</p>
 						) : null}
 						{interactive ? <MakeStatic interactive={interactive} onConfirm={onMakeStatic} /> : null}
