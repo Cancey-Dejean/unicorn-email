@@ -53,9 +53,12 @@ const seededFirstLine = '<main class="bg-[#f6efe6] font-sans text-stone-900">';
 async function restoreSeeded(page: Page) {
 	const restore = page.getByRole('button', { name: 'Restore revision 1', exact: true });
 	const older = page.getByRole('button', { name: 'Show older revisions', disabled: false });
-	await expect(
-		page.getByRole('list', { name: 'Revisions, newest first' }).getByRole('listitem').first()
-	).toBeVisible();
+	const revisions = page
+		.getByRole('list', { name: 'Revisions, newest first' })
+		.getByRole('listitem');
+	await expect(revisions.first()).toBeVisible();
+	// A draft just started has only its first revision, with nothing to restore.
+	if ((await revisions.count()) === 1 && !(await older.isVisible())) return;
 	while (!(await restore.isVisible()) && (await older.isVisible())) {
 		await older.click();
 		await expect(restore.or(older)).toBeVisible();
@@ -65,14 +68,38 @@ async function restoreSeeded(page: Page) {
 }
 
 /**
+ * Shows the dashboard with the walnut draft on it. Someone testing by hand on the shared
+ * deployment can have published the draft: then start it again from its template, as the seed did.
+ */
+async function withWalnutDraft(page: Page) {
+	await page.goto('/studio');
+	const edit = page.getByRole('link', { name: `Edit ${walnut}` }).first();
+	// One or the other shows once the drafts have loaded.
+	await expect(
+		page.getByText('Pick up where you left off').or(page.getByText('No drafts in progress'))
+	).toBeVisible();
+	if (await edit.isVisible()) return edit;
+	await page.getByRole('button', { name: 'New promotion' }).click();
+	await expect(page).toHaveURL('/studio/new');
+	await page.getByRole('tab', { name: /Your templates/ }).click();
+	await page.getByRole('button', { name: /Seasonal collection/ }).click();
+	await page.getByLabel('Promotion name').fill(walnut);
+	await page.getByRole('button', { name: 'Start promotion' }).click();
+	await expect(page).toHaveURL(/\/studio\/templates\/[^/]+$/);
+	await expect(saveStatus(page)).toHaveText('Saved');
+	await page.goto('/studio');
+	await expect(edit).toBeVisible();
+	return edit;
+}
+
+/**
  * Opens the seeded walnut draft from the dashboard, put back to its seeded revision first. The
  * draft is shared, and a run that stopped partway (CI cancels a run when a newer commit arrives)
  * can leave its edit anywhere in it, not only where tests type, so it is always restored rather
  * than checked.
  */
 async function openWalnut(page: Page) {
-	await page.goto('/studio');
-	await page.getByRole('link', { name: `Edit ${walnut}` }).click();
+	await (await withWalnutDraft(page)).click();
 	await expect(page).toHaveURL(/\/studio\/templates\/[^/]+$/);
 	await expect(page.getByRole('heading', { name: walnut })).toBeAttached();
 	await expect(saveStatus(page)).toHaveText('Saved');
@@ -85,14 +112,16 @@ async function openWalnut(page: Page) {
 
 test('the studio lists show only this publisher, and Edit opens the draft', async ({ page }) => {
 	await signIn(page, 'alderOakDesigner');
-	await page.goto('/studio');
+	await expect(await withWalnutDraft(page)).toBeVisible();
 	await expect(page.getByText('Pick up where you left off')).toBeVisible();
-	await expect(page.getByText(walnut)).toBeVisible();
 
 	const nav = page.getByRole('navigation', { name: 'Studio' });
 	await nav.getByRole('link', { name: 'Promotions' }).click();
 	await expect(page.getByRole('row').filter({ hasText: autumn })).toContainText('Published');
-	await expect(page.getByRole('row').filter({ hasText: walnut })).toContainText('Draft');
+	// A copy published by hand can be listed beside the draft.
+	await expect(
+		page.getByRole('row').filter({ hasText: walnut }).filter({ hasText: 'Draft' }).first()
+	).toBeVisible();
 	await expect(page.getByText('Holiday blend preorder')).toHaveCount(0);
 
 	await nav.getByRole('link', { name: 'Templates' }).click();
