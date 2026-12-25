@@ -803,9 +803,9 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 		}
 	] as const;
 	return (
-		<ul aria-label="Interactive checks" className="grid gap-2 border-t px-4 py-3">
+		<ul aria-label="Interactive checks" className="grid grid-cols-1 gap-2 border-t px-4 py-3">
 			{rows.map((row) => (
-				<li key={row.label} className="flex items-center gap-2 text-sm">
+				<li key={row.label} className="flex items-start gap-2 text-sm [&>svg]:mt-0.5">
 					{row.level === 'pass' ? (
 						<CheckIcon aria-hidden className="size-4 shrink-0 text-emerald-600" />
 					) : row.level === 'warning' ? (
@@ -816,7 +816,7 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 					) : (
 						<CircleAlertIcon aria-hidden className="size-4 shrink-0 text-destructive" />
 					)}
-					<span className="font-medium">{row.label}</span>
+					<span className="shrink-0 font-medium">{row.label}</span>
 					<span className="sr-only">
 						{row.level === 'pass'
 							? 'passed'
@@ -824,7 +824,7 @@ function InteractiveRows({ checks }: { checks: Check[] }) {
 								? 'worth fixing'
 								: 'must fix'}
 					</span>
-					<span className="ms-auto truncate text-end text-xs text-muted-foreground">
+					<span className="min-w-0 flex-1 pt-0.5 text-end text-xs text-balance wrap-anywhere text-muted-foreground">
 						{row.text}
 					</span>
 				</li>
