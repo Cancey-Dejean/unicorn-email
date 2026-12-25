@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import {
 	InboxIcon,
+	InfoIcon,
 	LayoutDashboardIcon,
 	ShieldCheckIcon,
 	UserSearchIcon,
@@ -104,13 +105,21 @@ function navFor(access: Access): NavItem[] {
 	return navMain;
 }
 
+/** The guides, for people who run a brand or the site. The page itself opens for anyone signed in. */
+function helpFor(access: Access): NavItem[] {
+	if (!access.publisherMember && !access.superAdmin) return [];
+	return [{ title: 'Guides', url: '/guides', icon: <InfoIcon /> }];
+}
+
 function Shell({
 	navMain,
+	navHelp,
 	header,
 	footer,
 	children
 }: {
 	navMain: NavItem[];
+	navHelp?: NavItem[];
 	/** In place of the Unicorn Email mark: the studio's publisher switcher. */
 	header?: React.ReactNode;
 	footer: React.ReactNode;
@@ -118,7 +127,13 @@ function Shell({
 }) {
 	return (
 		<>
-			<AppSidebar variant="inset" navMain={navMain} header={header} footer={footer} />
+			<AppSidebar
+				variant="inset"
+				navMain={navMain}
+				navHelp={navHelp}
+				header={header}
+				footer={footer}
+			/>
 			<SidebarInset className="min-h-0 min-w-0 overflow-hidden">{children}</SidebarInset>
 		</>
 	);
@@ -130,6 +145,7 @@ async function GuardedShell({ area, children }: { area: Area; children: React.Re
 	return (
 		<Shell
 			navMain={navFor(access)}
+			navHelp={helpFor(access)}
 			header={area === 'studio' ? <PublisherSwitcher /> : undefined}
 			footer={<AppUser />}
 		>
@@ -149,7 +165,7 @@ async function OpenShell({ children }: { children: React.ReactNode }) {
 	}
 	const access = await accessFor(await getToken({ template: 'convex' }));
 	return (
-		<Shell navMain={navFor(access)} footer={<AppUser />}>
+		<Shell navMain={navFor(access)} navHelp={helpFor(access)} footer={<AppUser />}>
 			{children}
 		</Shell>
 	);

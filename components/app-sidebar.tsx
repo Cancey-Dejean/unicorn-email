@@ -101,6 +101,7 @@ export type Persona = keyof typeof personas;
 export function AppSidebar({
 	persona = 'subscriber',
 	navMain,
+	navHelp,
 	header,
 	footer,
 	...props
@@ -108,6 +109,8 @@ export function AppSidebar({
 	persona?: Persona;
 	/** Real navigation for the app. Replaces the persona's mock lists, which only /design shows. */
 	navMain?: NavItem[];
+	/** Help, at the foot of the real navigation. */
+	navHelp?: NavItem[];
 	/** Replaces the Unicorn Email mark at the top, as a publisher switcher does. */
 	header?: React.ReactNode;
 	/** Replaces the placeholder user menu. */
@@ -119,7 +122,10 @@ export function AppSidebar({
 			<SidebarHeader>{header ?? <AppMark />}</SidebarHeader>
 			<SidebarContent>
 				{navMain ? (
-					<NavMain items={navMain} />
+					<>
+						<NavMain items={navMain} />
+						{navHelp?.length ? <NavMain items={navHelp} className="mt-auto" /> : null}
+					</>
 				) : (
 					<>
 						<NavMain items={data.navMain} />

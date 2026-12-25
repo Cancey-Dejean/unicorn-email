@@ -100,6 +100,10 @@ test('subscriber screens', async ({ page }) => {
 	await scan(page, 'follow dialog');
 	await page.keyboard.press('Escape');
 
+	await page.goto('/guides');
+	await page.waitForLoadState('networkidle');
+	await scan(page, '/guides');
+
 	await page.goto('/account');
 	await page.waitForLoadState('networkidle');
 	await scan(page, '/account');
