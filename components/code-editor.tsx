@@ -9,11 +9,12 @@ import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { linter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+import { textReplacement } from '@/lib/text-replacement';
 import { cn } from '@/lib/utils';
 
 // Syntax colours as Tailwind classes so they follow light and dark mode and keep AA contrast.
@@ -54,6 +55,10 @@ const theme = EditorView.theme({
 		{ backgroundColor: 'color-mix(in oklab, var(--ring) 35%, transparent)' }
 });
 
+/** An explicit tabindex, so checkers see the scroller has focusable content. */
+const labelled = (label: string) =>
+	EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' });
+
 type CodeEditorProps = {
 	value: string;
 	onChange: (value: string) => void;
@@ -88,10 +93,13 @@ export function CodeEditor({
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView | null>(null);
 	// The extensions are created once, so they read the latest props through a ref.
-	const props = useRef({ value, onChange, ...callbacks });
+	const props = useRef({ value, onChange, label, ...callbacks });
 	useEffect(() => {
-		props.current = { value, onChange, ...callbacks };
+		props.current = { value, onChange, label, ...callbacks };
 	});
+	// The label can change while someone is writing, when a draft becomes interactive. Swapped in
+	// place: making the editor again would lose the cursor and the undo history.
+	const labelling = useRef(new Compartment());
 	const allProblems = (text: string): Diagnostic[] => [
 		...(props.current.problems?.(text) ?? []),
 		...(props.current.extraProblems ?? []).filter((p) => p.to <= text.length)
@@ -106,8 +114,7 @@ export function CodeEditor({
 				basicSetup,
 				language === 'html' ? html() : css(),
 				EditorView.lineWrapping,
-				// An explicit tabindex, so checkers see the scroller has focusable content.
-				EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
+				labelling.current.of(labelled(props.current.label)),
 				EditorView.updateListener.of((update) => {
 					if (update.docChanged) props.current.onChange(update.state.doc.toString());
 				}),
@@ -153,7 +160,11 @@ export function CodeEditor({
 			view.current = null;
 			if (outside) outside.current = null;
 		};
-	}, [language, label]);
+	}, [language]);
+
+	useEffect(() => {
+		view.current?.dispatch({ effects: labelling.current.reconfigure(labelled(label)) });
+	}, [label]);
 
 	// Problems found elsewhere arrive after the linter has run on the text, so show them as
 	// they come rather than waiting for the next edit.
@@ -168,9 +179,11 @@ export function CodeEditor({
 	useEffect(() => {
 		const editor = view.current;
 		if (editor && value !== editor.state.doc.toString()) {
-			editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
+			const { changes, move } = textReplacement(editor.state.doc.toString(), value);
+			const { anchor, head } = editor.state.selection.main;
+			editor.dispatch({ changes, selection: { anchor: move(anchor), head: move(head) } });
 		}
-	}, [value, language, label]);
+	}, [value, language]);
 
 	return (
 		<div ref={host} className={cn('h-full min-h-0 overflow-hidden bg-background', className)} />
