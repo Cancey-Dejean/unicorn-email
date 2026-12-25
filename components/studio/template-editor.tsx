@@ -484,8 +484,9 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 						<>
 							<ResizablePanel
 								id="code"
-								defaultSize="40"
+								defaultSize="320px"
 								minSize="300px"
+								maxSize="320px"
 								groupResizeBehavior="preserve-pixel-size"
 							>
 								<section aria-label="Code" className="h-full">

@@ -149,7 +149,9 @@ Development uses the local origin instead (`http://localhost:41873`). Without `R
 
 ## Notifications
 
-Notifications (issue 71) are opt-in notices that a promotion arrived. The digest is emailed from `digest@unicornemail.com` through the same Resend setup as team invites, so it needs `RESEND_API_KEY` and `SITE_URL` too. A cron runs every hour on the hour and sends each subscriber's digest at 8am in their own time zone (weekly ones on Monday), skipping anyone with nothing new. Each digest has a one-click unsubscribe link to this deployment's `/digest/unsubscribe` route, which only turns the digest off.
+Notifications (issue 71) are opt-in notices that a promotion arrived. The digest is emailed from `digest@unicornemail.com` through the same Resend setup as team invites, so it needs `RESEND_API_KEY` and `SITE_URL` too. A cron runs every hour on the hour and sends each subscriber's digest at 8am in their own time zone (weekly ones on Monday), skipping anyone with nothing new. Each digest has a one-click unsubscribe link to this deployment's `/digest/unsubscribe` route, which only turns email notifications off.
+
+A subscriber can choose an email for each promotion as it arrives instead of a digest. Those come from `inbox@unicornemail.com`, on the same domain and settings, one per delivery with the same unsubscribe link. They count against Resend's sending limits one for one, so watch them as followers opt in.
 
 Browser notifications use Web Push with a VAPID key pair per deployment. Generate a pair and set both halves without showing them:
 

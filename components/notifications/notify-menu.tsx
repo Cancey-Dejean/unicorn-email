@@ -17,8 +17,8 @@ import {
 export type NotifyChoice = 'both' | 'digest' | 'browser' | 'off';
 
 export const notifyInfo: Record<NotifyChoice, { label: string; says: string }> = {
-	both: { label: 'Digest and browser', says: 'In your digest, and a browser notification' },
-	digest: { label: 'Digest only', says: 'Listed in your email digest' },
+	both: { label: 'Email and browser', says: 'By email, and a browser notification' },
+	digest: { label: 'Email only', says: 'As often as your notification settings say' },
 	browser: { label: 'Browser only', says: 'A browser notification when it arrives' },
 	off: { label: 'Off', says: 'Only in your inbox' }
 };

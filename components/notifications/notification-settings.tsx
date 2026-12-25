@@ -1,7 +1,7 @@
 'use client';
 
 // Notification settings (design 23, option 2): the two channels, opened from Subscriptions'
-// header or a digest's "Change what's in it" link (`?notifications=settings`). Everything is
+// header or an email's settings link (`?notifications=settings`). Everything is
 // saved as it changes.
 import { useMutation, useQuery } from 'convex/react';
 import { Settings2Icon, TriangleAlertIcon } from 'lucide-react';
@@ -34,6 +34,7 @@ export const contentNote =
 	'Notices only: a promotion’s name and who sent it, with a link to read it here. Promotions themselves are never emailed.';
 
 const frequencies = [
+	{ value: 'instant', label: 'As soon as it arrives' },
 	{ value: 'daily', label: 'Daily, at 8am' },
 	{ value: 'weekly', label: 'Weekly, on Monday at 8am' }
 ] as const;
@@ -42,7 +43,7 @@ const frequencies = [
 export const browserProblem: Record<Exclude<EnableResult, 'on'>, string> = {
 	denied:
 		'This browser blocks notifications from Unicorn Email. Allow them in the browser’s site settings, then try again.',
-	unsupported: 'This browser can’t show notifications. Try another, or use the digest.',
+	unsupported: 'This browser can’t show notifications. Try another, or use email.',
 	unavailable: 'Browser notifications aren’t available right now. Try again later.'
 };
 
@@ -125,10 +126,11 @@ function Channels() {
 			<div className="grid gap-3">
 				<div className="flex items-start justify-between gap-4">
 					<div className="grid gap-0.5">
-						<Label htmlFor="digest">Email digest</Label>
+						<Label htmlFor="digest">Email notifications</Label>
 						<p className="text-sm text-muted-foreground">
-							A list of what arrived, sent to {settings.email ?? 'your email address'}. Skipped when
-							nothing did.
+							{settings.digest && settings.frequency === 'instant'
+								? `An email for each promotion that arrives, sent to ${settings.email ?? 'your email address'}.`
+								: `A list of what arrived, sent to ${settings.email ?? 'your email address'}. Skipped when nothing did.`}
 						</p>
 					</div>
 					<Switch
@@ -145,7 +147,10 @@ function Channels() {
 						<Select
 							value={settings.frequency}
 							onValueChange={(value) =>
-								void update({ frequency: value as 'daily' | 'weekly', timeZone: timeZone() })
+								void update({
+									frequency: value as (typeof frequencies)[number]['value'],
+									timeZone: timeZone()
+								})
 							}
 							items={frequencies}
 						>

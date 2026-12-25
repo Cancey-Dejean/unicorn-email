@@ -26,8 +26,8 @@ import { withoutTakenDown } from './promotions';
 import { digestFrequency, notifyMode } from './schema';
 import { activeSubscription } from './subscriptions';
 
-// Opt-in notifications (issue 71, design 23 option 2): an email digest and browser
-// notifications, both off until the subscriber turns them on, and per followed publisher which
+// Opt-in notifications (issue 71, design 23 option 2): email (a digest, or one for each promotion
+// as it arrives) and browser notifications, both off until the subscriber turns them on, and per followed publisher which
 // of them it uses. Notices only. Turning them off never unfollows; unfollowing stops them.
 
 const settingsOf = (ctx: QueryCtx | MutationCtx, userId: Id<'users'>) =>
@@ -82,7 +82,7 @@ export const settings = query({
 	}
 });
 
-/** Turns a channel on or off, or changes how often the digest comes. */
+/** Turns a channel on or off, or changes how often email comes. */
 export const updateSettings = mutation({
 	args: {
 		digest: v.optional(v.boolean()),
@@ -98,6 +98,9 @@ export const updateSettings = mutation({
 		await ctx.db.patch(row._id, {
 			...(digest === undefined ? {} : { digest }),
 			...(frequency === undefined ? {} : { frequency }),
+			...(row.frequency === 'instant' && frequency !== undefined && frequency !== 'instant'
+				? { instantUntil: Date.now() }
+				: {}),
 			...(browser === undefined ? {} : { browser })
 		});
 		return null;
@@ -198,19 +201,49 @@ export const removePushSubscription = mutation({
 });
 
 /**
- * After a delivery: a browser notification, if this publisher uses the browser and the
- * subscriber turned browser notifications on. Called from `deliveries.deliver`.
+ * After a delivery: a browser notification and an email, whichever this publisher uses and the
+ * subscriber turned on, the email only if they want one each time. Called from
+ * `deliveries.deliver`.
  */
 export async function afterDelivery(
 	ctx: MutationCtx,
 	subscription: Doc<'subscriptions'>,
 	deliveryId: Id<'inboxDeliveries'>
 ) {
-	// Muted (issue 72): quiet, so no browser notification. The digest still lists it.
-	if (!usesBrowser(subscription.notify) || subscription.muted) return;
+	// Muted (issue 72): quiet, so neither. A digest still lists it.
+	if (subscription.notify === undefined || subscription.muted) return;
 	const row = await settingsOf(ctx, subscription.subscriberId);
-	if (!row?.browser) return;
-	await ctx.scheduler.runAfter(0, internal.notificationSender.push, { deliveryId });
+	if (row === null) return;
+	if (wantsPush(subscription, row)) {
+		await ctx.scheduler.runAfter(0, internal.notificationSender.push, { deliveryId });
+	}
+	if (wantsNewEmail(subscription, row)) {
+		await ctx.scheduler.runAfter(0, internal.notificationSender.sendNewEmail, { deliveryId });
+	}
+}
+
+const wantsPush = (follow: Doc<'subscriptions'>, row: Doc<'notificationSettings'>) =>
+	usesBrowser(follow.notify) && row.browser;
+const wantsNewEmail = (follow: Doc<'subscriptions'>, row: Doc<'notificationSettings'>) =>
+	usesDigest(follow.notify) && row.digest && row.frequency === 'instant';
+
+/**
+ * The delivery a queued notice is about, unless it shouldn't go out any more: they may have
+ * unfollowed, muted or turned it off since, or the promotion was taken down.
+ */
+async function stillWanted(
+	ctx: QueryCtx,
+	deliveryId: Id<'inboxDeliveries'>,
+	wants: typeof wantsPush
+) {
+	const delivery = await ctx.db.get(deliveryId);
+	if (delivery === null || delivery.hidden) return null;
+	const follow = await activeSubscription(ctx, delivery.subscriberId, delivery.publisherId);
+	if (follow === null || follow.muted) return null;
+	const row = await settingsOf(ctx, delivery.subscriberId);
+	if (row === null || !wants(follow, row)) return null;
+	if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;
+	return { delivery, row };
 }
 
 /** What a browser notification for a delivery says, and where it goes. */
@@ -227,14 +260,9 @@ export const pushFor = internalQuery({
 		})
 	),
 	handler: async (ctx, { deliveryId }) => {
-		const delivery = await ctx.db.get(deliveryId);
-		if (delivery === null || delivery.hidden) return null;
-		// Checked again now: they may have unfollowed or turned it off since it was queued.
-		const subscription = await activeSubscription(ctx, delivery.subscriberId, delivery.publisherId);
-		if (!usesBrowser(subscription?.notify) || subscription?.muted) return null;
-		const row = await settingsOf(ctx, delivery.subscriberId);
-		if (!row?.browser) return null;
-		if ((await withoutTakenDown(ctx, [delivery])).length === 0) return null;
+		const wanted = await stillWanted(ctx, deliveryId, wantsPush);
+		if (wanted === null) return null;
+		const { delivery } = wanted;
 		const targets = await ctx.db
 			.query('pushSubscriptions')
 			.withIndex('by_user', (q) => q.eq('userId', delivery.subscriberId))
@@ -246,6 +274,35 @@ export const pushFor = internalQuery({
 			path: deliveryPath(deliveryId),
 			tag: deliveryId,
 			targets: targets.map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth }))
+		};
+	}
+});
+
+/** What the email about one delivery says, and who it goes to. */
+export const newEmailFor = internalQuery({
+	args: { deliveryId: v.id('inboxDeliveries') },
+	returns: v.union(
+		v.null(),
+		v.object({
+			to: v.string(),
+			publisherName: v.string(),
+			title: v.string(),
+			path: v.string(),
+			unsubscribeToken: v.string()
+		})
+	),
+	handler: async (ctx, { deliveryId }) => {
+		const wanted = await stillWanted(ctx, deliveryId, wantsNewEmail);
+		if (wanted === null) return null;
+		const { delivery, row } = wanted;
+		const user = await ctx.db.get(delivery.subscriberId);
+		if (!user?.email || user.deletedAt !== undefined) return null;
+		return {
+			to: user.email,
+			publisherName: delivery.publisherName,
+			title: delivery.title,
+			path: deliveryPath(deliveryId),
+			unsubscribeToken: row.unsubscribeToken
 		};
 	}
 });
@@ -275,12 +332,13 @@ export const queueDigests = internalMutation({
 			.withIndex('by_digest', (q) => q.eq('digest', true))
 			.collect();
 		for (const row of on) {
-			if (!digestDue(row, now)) continue;
+			const { frequency } = row;
+			if (frequency === 'instant' || !digestDue(row, now)) continue;
 			// Claimed here, in the same transaction, so a second run can't send it again.
 			await ctx.db.patch(row._id, { digestSentAt: now });
 			await ctx.scheduler.runAfter(0, internal.notificationSender.sendDigest, {
 				userId: row.userId,
-				since: digestSince(row, now),
+				since: digestSince({ ...row, frequency }, now),
 				until: now
 			});
 		}
@@ -295,7 +353,7 @@ export const digestFor = internalQuery({
 		v.null(),
 		v.object({
 			to: v.string(),
-			frequency: digestFrequency,
+			frequency: v.union(v.literal('daily'), v.literal('weekly')),
 			timeZone: v.string(),
 			unsubscribeToken: v.string(),
 			total: v.number(),
@@ -313,6 +371,8 @@ export const digestFor = internalQuery({
 		const user = await ctx.db.get(userId);
 		const row = await settingsOf(ctx, userId);
 		if (!user?.email || user.deletedAt !== undefined || !row?.digest) return null;
+		// They changed to an email each time since it was queued.
+		if (row.frequency === 'instant') return null;
 		const follows = await ctx.db
 			.query('subscriptions')
 			.withIndex('by_subscriber_revoked', (q) =>
@@ -349,7 +409,7 @@ export const digestFor = internalQuery({
 	}
 });
 
-/** The digest's one-click unsubscribe: turns the digest off, signed out. Follows stay. */
+/** The emails' one-click unsubscribe: turns them off, digest or not, signed out. Follows stay. */
 export const unsubscribeDigest = internalMutation({
 	args: { token: v.string() },
 	returns: v.boolean(),
