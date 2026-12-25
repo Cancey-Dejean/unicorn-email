@@ -17,10 +17,22 @@ import { maxAppealReplyLength } from './lib/appeals';
 import { auditGroup, auditGroups, maxAuditExport, type AuditGroup } from './lib/auditGroups';
 import { contentLinkResult, linkExpiry, signedContentLink } from './lib/contentLinks';
 import { signedInteractiveLink } from './lib/interactiveLinks';
-import { requireIdentity, requireRecentSuperAdmin, requireSuperAdmin } from './lib/auth';
+import {
+	ownBrands,
+	platformRole,
+	refuseOwnBrand,
+	requireIdentity,
+	requireRecentSiteModerator,
+	requireRecentSuperAdmin,
+	requireSiteModerator,
+	requireSuperAdmin,
+	type SiteModerator
+} from './lib/auth';
 import { sessionTokenClaims } from './lib/clerkSessions';
 import { minutesSinceVerified, reverifyAfterMinutes } from './lib/reverification';
 import { redactNote } from './lib/redact';
+import { decideCase, undecideCase } from './lib/reportCases';
+import { caseDays, reportsAfterClosing } from './lib/reportRouting';
 import { applyUpdate } from './lib/updates';
 import { displayName, searchUsers, soleUserWithEmail } from './lib/userSearch';
 import { auditAction, membershipRole, promotionStatus, publisherStatus } from './schema';
@@ -31,6 +43,8 @@ import { auditAction, membershipRole, promotionStatus, publisherStatus } from '.
 // are cancelled and one going out is paused, to be resumed by the publisher once reinstated.
 // Taking down a promotion (issue 54) is one status change, so it hides every delivery and the
 // public pages at once; nothing is deleted, and restoring brings it all back.
+// Site Moderators (design 38) decide about promotions too, for every brand but their own: the
+// functions that call `requireSiteModerator`. Everything else here is for SuperAdmins.
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -104,7 +118,10 @@ const auditLine = v.object({
  * An event as a line of the log, with what is sensitive left out (issue 55): the actor by name
  * and never by email, no IDs beyond the event's own, and the note redacted.
  */
-async function toAuditLine(ctx: Ctx, event: Doc<'auditEvents'>): Promise<Infer<typeof auditLine>> {
+export async function toAuditLine(
+	ctx: Ctx,
+	event: Doc<'auditEvents'>
+): Promise<Infer<typeof auditLine>> {
 	const actor = await ctx.db.get(event.actorId);
 	const promotion = event.promotionId ? await ctx.db.get(event.promotionId) : null;
 	const revision = promotion?.currentRevisionId
@@ -196,12 +213,12 @@ export const reverify = action({
 	}
 });
 
-/** Records a confirmation for the caller's session. SuperAdmins only. */
+/** Records a confirmation for the caller's session. SuperAdmins and Site Moderators only. */
 export const recordReverification = internalMutation({
 	args: { sid: v.string(), verifiedAt: v.number() },
 	returns: v.null(),
 	handler: async (ctx, { sid, verifiedAt }) => {
-		const user = await requireSuperAdmin(ctx);
+		const { user } = await requireSiteModerator(ctx);
 		const existing = await ctx.db
 			.query('adminReverifications')
 			.withIndex('by_sid', (q) => q.eq('sid', sid))
@@ -318,23 +335,29 @@ const userRow = v.object({
 	name: v.string(),
 	email: v.optional(v.string()),
 	joinedAt: v.number(),
-	superAdmin: v.boolean()
+	superAdmin: v.boolean(),
+	/** Design 38. A SuperAdmin decides about promotions without it. */
+	siteModerator: v.boolean()
 });
 
-async function superAdminIds(ctx: Ctx) {
-	return new Set(
-		(await ctx.db.query('platformRoles').collect())
-			.filter((r) => r.role === 'superadmin')
-			.map((r) => r.userId)
-	);
+async function roleIds(ctx: Ctx) {
+	const roles = await ctx.db.query('platformRoles').collect();
+	const holding = (role: Doc<'platformRoles'>['role']) =>
+		new Set(roles.filter((r) => r.role === role).map((r) => r.userId));
+	return { admins: holding('superadmin'), moderators: holding('moderator') };
 }
+const superAdminIds = async (ctx: Ctx) => (await roleIds(ctx)).admins;
 
-const toUserRow = (user: Doc<'users'>, admins: Set<Id<'users'>>): Infer<typeof userRow> => ({
+const toUserRow = (
+	user: Doc<'users'>,
+	{ admins, moderators }: Awaited<ReturnType<typeof roleIds>>
+): Infer<typeof userRow> => ({
 	_id: user._id,
 	name: displayName(user),
 	email: user.email,
 	joinedAt: user._creationTime,
-	superAdmin: admins.has(user._id)
+	superAdmin: admins.has(user._id),
+	siteModerator: moderators.has(user._id) && !admins.has(user._id)
 });
 
 /**
@@ -347,9 +370,9 @@ export const users = query({
 	returns: v.object({ users: v.array(userRow), more: v.boolean() }),
 	handler: async (ctx, { search }) => {
 		await requireSuperAdmin(ctx);
-		const admins = await superAdminIds(ctx);
+		const roles = await roleIds(ctx);
 		const { users, more } = await searchUsers(ctx, search);
-		return { users: users.map((u) => toUserRow(u, admins)), more };
+		return { users: users.map((u) => toUserRow(u, roles)), more };
 	}
 });
 
@@ -371,6 +394,11 @@ export const user = query({
 			),
 			follows: v.number(),
 			reportsMade: v.number(),
+			/** The last time they were made a Site Moderator or stopped being one. */
+			moderatorSince: v.union(
+				v.null(),
+				v.object({ granted: v.boolean(), at: v.number(), by: v.string() })
+			),
 			history: v.array(auditLine)
 		}),
 		v.null()
@@ -398,8 +426,14 @@ export const user = query({
 			.withIndex('by_actor', (q) => q.eq('actorId', userId))
 			.order('desc')
 			.take(50);
+		const change = await ctx.db
+			.query('platformRoleEvents')
+			.withIndex('by_user', (q) => q.eq('userId', userId))
+			.order('desc')
+			.first();
+		const changedBy = change && (await ctx.db.get(change.actorId));
 		return {
-			...toUserRow(found, await superAdminIds(ctx)),
+			...toUserRow(found, await roleIds(ctx)),
 			memberships: (
 				await Promise.all(
 					memberships.map(async (m) => {
@@ -412,8 +446,47 @@ export const user = query({
 				.sort((a, b) => a.name.localeCompare(b.name)),
 			follows: follows.length,
 			reportsMade: reports.length,
+			moderatorSince: change && {
+				granted: change.granted,
+				at: change._creationTime,
+				by: changedBy ? displayName(changedBy) : 'An admin'
+			},
 			history: await Promise.all(history.map((event) => toAuditLine(ctx, event)))
 		};
+	}
+});
+
+/**
+ * Make someone a Site Moderator, or take it away (design 38). SuperAdmins only, who can't be made
+ * one: they already do all a Site Moderator does.
+ */
+export const setSiteModerator = mutation({
+	args: { userId: v.id('users'), on: v.boolean() },
+	returns: v.null(),
+	handler: async (ctx, { userId, on }) => {
+		const actor = await requireRecentSuperAdmin(ctx);
+		const user = await ctx.db.get(userId);
+		if (user === null || user.deletedAt !== undefined) throw new ConvexError({ code: 'NOT_FOUND' });
+		const role = await platformRole(ctx, userId);
+		if (role === 'superadmin') throw new ConvexError({ code: 'ALREADY_ADMIN' });
+		if (on === (role === 'moderator')) return null;
+		if (on) {
+			await ctx.db.insert('platformRoles', { userId, role: 'moderator' });
+		} else {
+			for (const row of await ctx.db
+				.query('platformRoles')
+				.withIndex('by_user', (q) => q.eq('userId', userId))
+				.collect()) {
+				await ctx.db.delete(row._id);
+			}
+		}
+		await ctx.db.insert('platformRoleEvents', {
+			actorId: actor._id,
+			userId,
+			role: 'moderator',
+			granted: on
+		});
+		return null;
 	}
 });
 
@@ -643,12 +716,18 @@ export const makeFirstSuperAdmin = internalMutation({
 	args: { email: v.string() },
 	returns: v.null(),
 	handler: async (ctx, { email }) => {
-		if ((await ctx.db.query('platformRoles').first()) !== null) {
+		if ((await superAdminIds(ctx)).size > 0) {
 			throw new ConvexError({ code: 'ALREADY_SET_UP' });
 		}
 		const user = await soleUserWithEmail(ctx, email);
 		if (user === null) throw new ConvexError({ code: 'NOT_FOUND' });
-		await ctx.db.insert('platformRoles', { userId: user._id, role: 'superadmin' });
+		// A Site Moderator's row becomes the SuperAdmin's, so nobody has two.
+		const moderator = await ctx.db
+			.query('platformRoles')
+			.withIndex('by_user', (q) => q.eq('userId', user._id))
+			.first();
+		if (moderator) await ctx.db.patch(moderator._id, { role: 'superadmin' });
+		else await ctx.db.insert('platformRoles', { userId: user._id, role: 'superadmin' });
 		return null;
 	}
 });
@@ -713,9 +792,10 @@ export const promotion = query({
 		})
 	),
 	handler: async (ctx, { promotionId }) => {
-		await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
 		const promotion = await ctx.db.get(promotionId);
 		if (promotion === null || promotion.currentRevisionId === undefined) return null;
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		const revision = (await ctx.db.get(promotion.currentRevisionId))!;
 		const artifact = (await ctx.db.get(revision.artifactId))!;
 		const publisher = (await ctx.db.get(promotion.publisherId))!;
@@ -747,10 +827,11 @@ export const contentLink = query({
 	args: { promotionId: v.id('promotions'), window: v.number() },
 	returns: contentLinkResult,
 	handler: async (ctx, { promotionId, window }) => {
-		await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
 		const expires = linkExpiry(window, Date.now());
 		const promotion = await ctx.db.get(promotionId);
 		if (expires === null || promotion === null || promotion.status === 'removed') return null;
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		if (promotion.currentRevisionId === undefined) return null;
 		const revision = await ctx.db.get(promotion.currentRevisionId);
 		if (revision === null) return null;
@@ -767,10 +848,11 @@ export const interactiveLink = query({
 	args: { promotionId: v.id('promotions'), window: v.number() },
 	returns: contentLinkResult,
 	handler: async (ctx, { promotionId, window }) => {
-		await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
 		const expires = linkExpiry(window, Date.now());
 		const promotion = await ctx.db.get(promotionId);
 		if (expires === null || promotion === null || promotion.status === 'removed') return null;
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		if (promotion.currentRevisionId === undefined) return null;
 		const revision = await ctx.db.get(promotion.currentRevisionId);
 		if (revision === null) return null;
@@ -788,9 +870,11 @@ export const takeDown = mutation({
 	args: { promotionId: v.id('promotions'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { promotionId, reason, note }) => {
-		const actor = await requireRecentSuperAdmin(ctx);
+		const moderator = await requireRecentSiteModerator(ctx);
+		const actor = moderator.user;
 		const trimmed = checkedNote(reason, note);
 		const promotion = await promotionIn(ctx, promotionId, 'active');
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		await ctx.db.patch(promotionId, {
 			status: 'removed',
 			statusReason: reason,
@@ -804,6 +888,7 @@ export const takeDown = mutation({
 			reason,
 			note: trimmed
 		});
+		await decideCase(ctx, promotionId, 'removed');
 		await callOffSends(
 			ctx,
 			await ctx.db
@@ -837,6 +922,7 @@ async function restorePromotion(
 		publisherId: promotion.publisherId,
 		promotionId
 	});
+	await undecideCase(ctx, promotionId);
 	await settleWaitingAppeals(ctx, actor, {
 		publisherId: promotion.publisherId,
 		kind: 'takedown',
@@ -844,12 +930,40 @@ async function restorePromotion(
 	});
 }
 
+/**
+ * A Site Moderator may only put back what they took down themselves, and not once the brand has
+ * appealed: a SuperAdmin decides that (design 38).
+ */
+async function refuseOthersTakedown(
+	ctx: MutationCtx,
+	moderator: SiteModerator,
+	promotionId: Id<'promotions'>
+) {
+	const promotion = await promotionIn(ctx, promotionId, 'removed');
+	await refuseOwnBrand(ctx, moderator, promotion.publisherId);
+	const takedown = await ctx.db
+		.query('auditEvents')
+		.withIndex('by_publisher', (q) => q.eq('publisherId', promotion.publisherId))
+		.order('desc')
+		.filter((q) =>
+			q.and(q.eq(q.field('promotionId'), promotionId), q.eq(q.field('action'), 'promotion.removed'))
+		)
+		.first();
+	if (takedown?.actorId !== moderator.user._id) throw new ConvexError({ code: 'NOT_YOURS' });
+	const appeal = await ctx.db
+		.query('appeals')
+		.withIndex('by_decision', (q) => q.eq('decisionId', takedown._id))
+		.first();
+	if (appeal !== null) throw new ConvexError({ code: 'APPEALED' });
+}
+
 export const restore = mutation({
 	args: { promotionId: v.id('promotions') },
 	returns: v.null(),
 	handler: async (ctx, { promotionId }) => {
-		const actor = await requireRecentSuperAdmin(ctx);
-		await restorePromotion(ctx, actor, promotionId);
+		const moderator = await requireRecentSiteModerator(ctx);
+		if (!moderator.superAdmin) await refuseOthersTakedown(ctx, moderator, promotionId);
+		await restorePromotion(ctx, moderator.user, promotionId);
 		return null;
 	}
 });
@@ -951,8 +1065,10 @@ export const approveSend = mutation({
 	args: { campaignId: v.id('campaigns') },
 	returns: v.null(),
 	handler: async (ctx, { campaignId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const campaign = await heldSend(ctx, campaignId);
+		await refuseOwnBrand(ctx, moderator, campaign.publisherId);
 		const publisher = (await ctx.db.get(campaign.publisherId))!;
 		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
 		const promotion = await ctx.db.get(campaign.promotionId);
@@ -978,9 +1094,11 @@ export const rejectSend = mutation({
 	args: { campaignId: v.id('campaigns'), reason: v.string(), note: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { campaignId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const trimmed = checkedNote(reason, note);
 		const campaign = await heldSend(ctx, campaignId);
+		await refuseOwnBrand(ctx, moderator, campaign.publisherId);
 		const now = Date.now();
 		await ctx.db.patch(campaignId, { status: 'rejected', rejectedReason: reason, finishedAt: now });
 		const job = await ctx.db
@@ -1021,8 +1139,10 @@ export const approveUpdate = mutation({
 	args: { campaignId: v.id('campaigns'), revisionId: v.id('publicationRevisions') },
 	returns: v.null(),
 	handler: async (ctx, { campaignId, revisionId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const { campaign, update } = await heldUpdate(ctx, campaignId, revisionId);
+		await refuseOwnBrand(ctx, moderator, campaign.publisherId);
 		const publisher = (await ctx.db.get(campaign.publisherId))!;
 		if (publisher.status !== 'approved') throw new ConvexError({ code: 'PUBLISHER_INACTIVE' });
 		const promotion = await ctx.db.get(campaign.promotionId);
@@ -1053,9 +1173,11 @@ export const rejectUpdate = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, { campaignId, revisionId, reason, note }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const trimmed = checkedNote(reason, note);
 		const { campaign } = await heldUpdate(ctx, campaignId, revisionId);
+		await refuseOwnBrand(ctx, moderator, campaign.publisherId);
 		await ctx.db.patch(campaignId, { pendingUpdate: undefined, updateRejected: reason });
 		await ctx.db.insert('auditEvents', {
 			actorId: actor._id,
@@ -1146,6 +1268,15 @@ const queueItem = v.object({
 	since: v.number(),
 	/** Why it's here, one short line each. */
 	why: v.array(v.string()),
+	/** What readers wrote, with contact details taken out. Never shown to the brand. */
+	notes: v.optional(v.array(v.string())),
+	/** For reports the brand had first (design 38): why they're here, and what it wrote. */
+	fromBrand: v.optional(
+		v.object({
+			why: v.string(),
+			wrote: v.optional(v.object({ text: v.string(), by: v.string(), at: v.number() }))
+		})
+	),
 	/** For a held send: its followers now, and when it would go out. */
 	send: v.optional(v.object({ followers: v.number(), scheduledFor: v.optional(v.number()) })),
 	/** For a verification request: the website, the domain and how its proof was found. */
@@ -1195,11 +1326,36 @@ async function secondSubject(ctx: QueryCtx, campaign: Doc<'campaigns'>) {
  * published with prepublish warnings since then. A promotion both reported and flagged shows
  * once, as reported, with its warnings among the reasons.
  */
+/** How a case left its brand, for whoever decides it now. */
+async function fromBrand(ctx: Ctx, found: Doc<'reportCases'>) {
+	const { escalation, closed } = found;
+	if (!escalation) return undefined;
+	const wrote =
+		escalation.why === 'sent' && escalation.message
+			? { text: escalation.message, by: escalation.by, at: escalation.at }
+			: closed && { text: closed.reply, by: closed.by, at: closed.at };
+	const author = wrote?.by ? await ctx.db.get(wrote.by) : null;
+	return {
+		why: {
+			sent: 'The brand sent it to you',
+			overdue: `Nobody at the brand closed it in ${caseDays} days`,
+			more: `The brand closed it, then ${reportsAfterClosing} more readers reported it`
+		}[escalation.why],
+		wrote: wrote && {
+			text: wrote.text,
+			by: author ? displayName(author) : 'Someone at the brand',
+			at: wrote.at
+		}
+	};
+}
+
 export const queue = query({
 	args: {},
 	returns: v.array(queueItem),
 	handler: async (ctx) => {
-		const user = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const { user } = moderator;
+		const own = await ownBrands(ctx, moderator);
 		const items: Infer<typeof queueItem>[] = [];
 
 		for (const campaign of await ctx.db
@@ -1285,10 +1441,15 @@ export const queue = query({
 			}
 			return reviewedAt.get(promotionId)!;
 		};
+		const cases = new Map<Id<'promotions'>, Doc<'reportCases'>>();
 		for (const report of await ctx.db.query('promotionReports').collect()) {
+			const reportCase = report.caseId ? await ctx.db.get(report.caseId) : null;
+			// The brand has it, or has dealt with it.
+			if (reportCase?.status === 'open' || reportCase?.status === 'closed') continue;
 			if (report._creationTime <= (await lastKept(report.promotionId))) continue;
 			const found = entry(report.promotionId);
 			found.reports.push(report);
+			if (reportCase) cases.set(report.promotionId, reportCase);
 			found.since = Math.min(found.since, report._creationTime);
 		}
 		for (const campaign of await ctx.db
@@ -1323,6 +1484,8 @@ export const queue = query({
 							.join(', ')}`
 					]
 				: [];
+			const notes = found.reports.flatMap((r) => (r.note ? [redactNote(r.note)] : []));
+			const reportCase = cases.get(promotionId);
 			items.push({
 				kind: found.reports.length ? 'reported' : 'flagged',
 				promotionId,
@@ -1339,9 +1502,15 @@ export const queue = query({
 						: []),
 					...new Set(found.warnings)
 				],
+				notes: notes.length ? notes : undefined,
+				fromBrand: reportCase && (await fromBrand(ctx, reportCase)),
 				html: artifact.html,
 				css: artifact.css
 			});
+		}
+		// Appeals and verification are for SuperAdmins.
+		if (!moderator.superAdmin) {
+			return items.filter((i) => !own.has(i.publisherId)).sort((a, b) => a.since - b.since);
 		}
 		const admins = await superAdminIds(ctx);
 		for (const appeal of await ctx.db
@@ -1436,8 +1605,10 @@ export const keep = mutation({
 	args: { promotionId: v.id('promotions') },
 	returns: v.null(),
 	handler: async (ctx, { promotionId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const promotion = await promotionIn(ctx, promotionId, 'active');
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		// Settles exactly what exists now: the newest report or send it has, which can be a fraction
 		// of a millisecond later than `Date.now()`. Anything made after this Keep is newer still.
 		const reports = await ctx.db
@@ -1453,6 +1624,7 @@ export const keep = mutation({
 			reviewedAt: newest,
 			previousReviewedAt: promotion.reviewedAt
 		});
+		await decideCase(ctx, promotionId, 'kept');
 		await ctx.db.insert('auditEvents', {
 			actorId: actor._id,
 			action: 'promotion.kept',
@@ -1468,13 +1640,16 @@ export const undoKeep = mutation({
 	args: { promotionId: v.id('promotions') },
 	returns: v.null(),
 	handler: async (ctx, { promotionId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const promotion = await promotionIn(ctx, promotionId, 'active');
+		await refuseOwnBrand(ctx, moderator, promotion.publisherId);
 		if (promotion.reviewedAt === undefined) throw new ConvexError({ code: 'WRONG_STATUS' });
 		await ctx.db.patch(promotionId, {
 			reviewedAt: promotion.previousReviewedAt,
 			previousReviewedAt: undefined
 		});
+		await undecideCase(ctx, promotionId);
 		await ctx.db.insert('auditEvents', {
 			actorId: actor._id,
 			action: 'promotion.reopened',
@@ -1493,9 +1668,11 @@ export const reopenSend = mutation({
 	args: { campaignId: v.id('campaigns') },
 	returns: v.null(),
 	handler: async (ctx, { campaignId }) => {
-		const actor = await requireSuperAdmin(ctx);
+		const moderator = await requireSiteModerator(ctx);
+		const actor = moderator.user;
 		const campaign = await ctx.db.get(campaignId);
 		if (campaign === null) throw new ConvexError({ code: 'NOT_FOUND' });
+		await refuseOwnBrand(ctx, moderator, campaign.publisherId);
 		const approvedNotStarted = campaign.status === 'scheduled' && campaign.scheduledStart;
 		if (!campaign.held || (campaign.status !== 'rejected' && !approvedNotStarted)) {
 			throw new ConvexError({ code: 'WRONG_STATUS' });

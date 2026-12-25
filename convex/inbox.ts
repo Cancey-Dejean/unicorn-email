@@ -9,6 +9,7 @@ import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { isReportReason, maxReportNoteLength } from './lib/adminReasons';
 import { getUser, requireIdentity, requireUser } from './lib/auth';
+import { caseForReport } from './lib/reportCases';
 import { bump } from './lib/promotionStats';
 import { change as countsChange, inboxChanged, noCounts, visibleCounts } from './lib/inboxCounts';
 import { spendRate } from './lib/rateLimits';
@@ -663,7 +664,10 @@ export const report = mutation({
 		if ((await existingReport(ctx, delivery.promotionId, user._id)) !== null) return null;
 		await spendRate(ctx, 'report', user._id);
 		const { revision } = await shownRevision(ctx, delivery);
+		// Minor ones are the brand's to answer first (design 38).
+		const caseId = await caseForReport(ctx, { ...delivery, reason });
 		await ctx.db.insert('promotionReports', {
+			caseId,
 			promotionId: delivery.promotionId,
 			publisherId: delivery.publisherId,
 			reporterId: user._id,

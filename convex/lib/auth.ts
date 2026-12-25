@@ -81,15 +81,66 @@ export const managerRoles = ['owner', 'publisher_admin'] as const;
 export const isManager = (role: Doc<'publisherMemberships'>['role']) =>
 	(managerRoles as readonly string[]).includes(role);
 
+/** The roles that answer readers' reports about their own brand (design 38). */
+export const moderatorRoles = ['owner', 'publisher_admin', 'moderator'] as const;
+
+/** Whether `role` is one of `moderatorRoles`. */
+export const canModerate = (role: Doc<'publisherMemberships'>['role']) =>
+	(moderatorRoles as readonly string[]).includes(role);
+
+/** The user's platform role, if any: SuperAdmin when they somehow have both. */
+export async function platformRole(ctx: Ctx, userId: Id<'users'>) {
+	const roles = await ctx.db
+		.query('platformRoles')
+		.withIndex('by_user', (q) => q.eq('userId', userId))
+		.collect();
+	return (roles.find((r) => r.role === 'superadmin') ?? roles[0])?.role ?? null;
+}
+
 /** The caller, when they hold the SuperAdmin platform role. Throws `FORBIDDEN` otherwise. */
 export async function requireSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 	const user = await requireUser(ctx);
-	const role = await ctx.db
-		.query('platformRoles')
-		.withIndex('by_user', (q) => q.eq('userId', user._id))
-		.first();
-	if (role === null || role.role !== 'superadmin') throw new AuthError('FORBIDDEN');
+	if ((await platformRole(ctx, user._id)) !== 'superadmin') throw new AuthError('FORBIDDEN');
 	return user;
+}
+
+/** Someone who decides about promotions of every brand (design 38). */
+export type SiteModerator = {
+	user: Doc<'users'>;
+	/** A SuperAdmin, who may decide about any brand, their own included. */
+	superAdmin: boolean;
+};
+
+/**
+ * The caller, when they are a Site Moderator or a SuperAdmin. Throws `FORBIDDEN` otherwise. A
+ * function about one brand must also call `refuseOwnBrand`, and a list must leave out `ownBrands`.
+ */
+export async function requireSiteModerator(ctx: Ctx): Promise<SiteModerator> {
+	const user = await requireUser(ctx);
+	const role = await platformRole(ctx, user._id);
+	if (role === null) throw new AuthError('FORBIDDEN');
+	return { user, superAdmin: role === 'superadmin' };
+}
+
+/** The brands a Site Moderator is on the team of, and so never moderates. None for a SuperAdmin. */
+export async function ownBrands(ctx: Ctx, moderator: SiteModerator) {
+	if (moderator.superAdmin) return new Set<Id<'publishers'>>();
+	const memberships = await ctx.db
+		.query('publisherMemberships')
+		.withIndex('by_user', (q) => q.eq('userId', moderator.user._id))
+		.collect();
+	return new Set(memberships.map((m) => m.publisherId));
+}
+
+/** Throws `OWN_BRAND` when a Site Moderator is on this brand's team. */
+export async function refuseOwnBrand(
+	ctx: Ctx,
+	moderator: SiteModerator,
+	publisherId: Id<'publishers'>
+) {
+	if ((await ownBrands(ctx, moderator)).has(publisherId)) {
+		throw new ConvexError({ code: 'OWN_BRAND' });
+	}
 }
 
 /**
@@ -100,6 +151,18 @@ export async function requireSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
  */
 export async function requireRecentSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 	const user = await requireSuperAdmin(ctx);
+	await requireRecentConfirmation(ctx, user);
+	return user;
+}
+
+/** `requireSiteModerator`, confirmed recently as `requireRecentSuperAdmin` asks. */
+export async function requireRecentSiteModerator(ctx: Ctx): Promise<SiteModerator> {
+	const moderator = await requireSiteModerator(ctx);
+	await requireRecentConfirmation(ctx, moderator.user);
+	return moderator;
+}
+
+async function requireRecentConfirmation(ctx: Ctx, user: Doc<'users'>) {
 	const { sid } = await requireIdentity(ctx);
 	const receipt =
 		typeof sid === 'string'
@@ -119,5 +182,4 @@ export async function requireRecentSuperAdmin(ctx: Ctx): Promise<Doc<'users'>> {
 			afterMinutes: reverifyAfterMinutes
 		});
 	}
-	return user;
 }

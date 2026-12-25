@@ -3370,5 +3370,116 @@ export const groups: DesignGroup[] = [
 				]
 			}
 		]
+	},
+	{
+		slug: '38-moderators',
+		title: 'Moderators',
+		scope:
+			'Sharing the work of answering reports: a brand’s own Moderator inbox for minor reports, all brands for Unicorn Email’s Site Moderators, and giving people either role on Team and Users.',
+		persona: 'designer',
+		status: 'reviewed',
+		issue: 64,
+		options: [
+			{
+				slug: 'option-1',
+				title: 'Works like your inbox',
+				summary:
+					'Reports sit in a list on the left and the chosen one opens beside it with its history and an answer box, as in the Inbox. It shows what’s waiting and the details together, and works for one report or thirty, but the promotion itself is a click away.',
+				mobbin: [
+					{
+						app: 'Gorgias',
+						url: 'https://mobbin.com/screens/3dc49cfa-55d8-4bc7-9d95-b19b93451711',
+						taken:
+							'A narrow list beside the open ticket, whose history says when it was closed and reopened.'
+					},
+					{
+						app: 'Plain',
+						url: 'https://mobbin.com/screens/e033237e-d023-4678-9e56-be551b39dc08',
+						taken: 'Each row says what it is, how it stands and how old it is, without opening it.'
+					},
+					{
+						app: 'Aboard',
+						url: 'https://mobbin.com/screens/869bdacb-44bf-40a7-9437-3fc11985bf50',
+						taken: 'A report from someone who isn’t named, with its answer box right under it.'
+					}
+				]
+			},
+			{
+				slug: 'option-2',
+				title: 'One at a time',
+				summary:
+					'Today’s Moderation page, for brands too: the reported promotion fills the page, the answer sits beside it, and settling one moves on to the next. It is the quickest through a pile and the least change, but it never shows everything at once or what was closed before.',
+				mobbin: [
+					{
+						app: 'Reddit',
+						url: 'https://mobbin.com/screens/c20fd251-fbfe-471b-b3a4-c0175cf1ada4',
+						taken:
+							'The reason readers gave shown on the reported thing itself, with the decisions under it.'
+					},
+					{
+						app: 'Pinterest',
+						url: 'https://mobbin.com/screens/9b93318e-7497-4ada-bf8d-05e876d34b32',
+						taken: 'What it’s about stays in view while you deal with what people said.'
+					},
+					{
+						app: 'Buffer',
+						url: 'https://mobbin.com/screens/af871c1d-00d1-4c74-a4a4-87ae2e9455c8',
+						taken:
+							'What’s wrong as a band across the top of the post itself, with the way to fix it.'
+					}
+				]
+			},
+			{
+				slug: 'option-3',
+				title: 'A table by deadline',
+				summary:
+					'Every report as a row, the one that runs out soonest first, with tabs for open, closed and with Unicorn Email; a row opens in a sheet. It is the best overview of what the team did, but the most to take in for a brand with one report.',
+				mobbin: [
+					{
+						app: 'Slite',
+						url: 'https://mobbin.com/screens/0770c989-07b5-49e9-9e8d-a5fd038dc496',
+						taken:
+							'Reported and solved as tabs over one table, and a second switch for whose they are.'
+					},
+					{
+						app: 'Circle',
+						url: 'https://mobbin.com/screens/d695963e-5465-44f1-8a86-171fd1f7c121',
+						taken:
+							'A Moderation page with its counts on the tabs and the number of reports as a column.'
+					},
+					{
+						app: 'Linear',
+						url: 'https://mobbin.com/screens/212fda35-366e-4dc0-a1d1-3b679659d6ab',
+						taken:
+							'Calm one-line rows with the due date at the end, and the details beside the list.'
+					}
+				]
+			},
+			{
+				slug: 'chosen',
+				title: 'Option 1, with tabs and a search',
+				chosen: true,
+				summary:
+					'The owner’s pick: option 1 with All, Open and Closed as tabs over the list, starting on Open, and a search by name or email on Users.',
+				mobbin: [
+					{
+						app: 'Gorgias',
+						url: 'https://mobbin.com/screens/3dc49cfa-55d8-4bc7-9d95-b19b93451711',
+						taken:
+							'A narrow list beside the open ticket, whose history says when it was closed and reopened.'
+					},
+					{
+						app: 'Plain',
+						url: 'https://mobbin.com/screens/e033237e-d023-4678-9e56-be551b39dc08',
+						taken: 'Each row says what it is, how it stands and how old it is, without opening it.'
+					},
+					{
+						app: 'Aboard',
+						url: 'https://mobbin.com/screens/869bdacb-44bf-40a7-9437-3fc11985bf50',
+						taken: 'A report from someone who isn’t named, with its answer box right under it.'
+					}
+				]
+			}
+		]
 	}
 ];

@@ -4,13 +4,14 @@ import {
 	BadgeCheckIcon,
 	CalendarClockIcon,
 	FilePenIcon,
+	FlagIcon,
 	SendIcon,
 	ShieldCheckIcon,
 	UsersIcon
 } from 'lucide-react';
 import Link from 'next/link';
 import type { api } from '@/convex/_generated/api';
-import { roleInfo } from '@/convex/lib/team';
+import { aRole } from '@/convex/lib/team';
 
 export type ActivityEntry = FunctionReturnType<typeof api.activity.list>['lines'][number];
 
@@ -32,6 +33,7 @@ function Icon({ action, group }: Pick<ActivityEntry, 'action' | 'group'>) {
 		return <CalendarClockIcon {...props} />;
 	}
 	if (action === 'publisher.verified') return <BadgeCheckIcon {...props} />;
+	if (action.startsWith('case.')) return <FlagIcon {...props} />;
 	if (group === 'team') return <UsersIcon {...props} />;
 	if (group === 'decisions') return <ShieldCheckIcon {...props} />;
 	return <FilePenIcon {...props} />;
@@ -57,7 +59,7 @@ function sentence(entry: ActivityEntry) {
 		<Strong>{name}</Strong>
 	);
 	const person = <Strong>{entry.target ?? 'someone'}</Strong>;
-	const asRole = role ? ` as ${role === 'designer' ? 'a designer' : `an ${roleLabel(role)}`}` : '';
+	const asRole = role ? ` as ${aRole(role)}` : '';
 	const reached = delivered
 		? ` to ${delivered.toLocaleString('en-US')} ${delivered === 1 ? 'follower' : 'followers'}`
 		: '';
@@ -127,7 +129,7 @@ function sentence(entry: ActivityEntry) {
 		case 'role.changed':
 			return (
 				<>
-					{who} made {person} {role === 'designer' ? 'a designer' : `an ${roleLabel(role)}`}
+					{who} made {person} {role ? aRole(role) : 'something else'}
 				</>
 			);
 		case 'removed':
@@ -212,14 +214,30 @@ function sentence(entry: ActivityEntry) {
 					{us} reversed its decision{entry.target ? <> about {target}</> : null} after the appeal
 				</>
 			);
+		case 'case.opened':
+			return <>Readers reported {target}</>;
+		case 'case.closed':
+			return (
+				<>
+					{who} closed the reports about {target}
+				</>
+			);
+		case 'case.escalated':
+			return entry.actor ? (
+				<>
+					{who} sent the reports about {target} to {us}
+				</>
+			) : (
+				<>
+					The reports about {target} went to {us}
+				</>
+			);
 		// Never sent: these only concern Unicorn Email's own queue.
 		case 'promotion.kept':
 		case 'promotion.reopened':
 			return null;
 	}
 }
-
-const roleLabel = (role: ActivityEntry['role']) => (role ? roleInfo[role].label.toLowerCase() : '');
 
 export function ActivityLine({ entry }: { entry: ActivityEntry }) {
 	return (
@@ -233,7 +251,8 @@ export function ActivityLine({ entry }: { entry: ActivityEntry }) {
 				dateTime={new Date(entry.at).toISOString()}
 				className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums"
 			>
-				{time.format(entry.at)}
+				{/* A brand is told the day of a report, not the time. */}
+				{entry.action === 'case.opened' ? null : time.format(entry.at)}
 			</time>
 		</li>
 	);

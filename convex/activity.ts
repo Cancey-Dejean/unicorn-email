@@ -2,8 +2,9 @@ import { v, type Infer } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { activityFilter, maxActivity } from './lib/activity';
-import { isManager, requirePublisherMember } from './lib/auth';
+import { canModerate, isManager, requirePublisherMember } from './lib/auth';
 import { publisherCount } from './lib/topics';
+import { dayOf } from './lib/reportRouting';
 import { displayName } from './lib/userSearch';
 import { auditAction, membershipRole, teamAction } from './schema';
 
@@ -13,7 +14,7 @@ import { auditAction, membershipRole, teamAction } from './schema';
 //
 // It shows a member nothing they can't see elsewhere in the studio: admins are never named and
 // their notes never leave the server, followers are only counted, and invites are left out for
-// anyone who can't send them.
+// anyone who can't send them. Cases are left out for designers, who don't see reports.
 
 const action = v.union(
 	teamAction,
@@ -25,7 +26,11 @@ const action = v.union(
 	v.literal('send.scheduled'),
 	v.literal('send.published'),
 	v.literal('send.canceled'),
-	v.literal('appeal.sent')
+	v.literal('appeal.sent'),
+	/** Design 38: readers' reports, only for those who can answer them. */
+	v.literal('case.opened'),
+	v.literal('case.closed'),
+	v.literal('case.escalated')
 );
 
 const line = v.object({
@@ -47,7 +52,7 @@ const line = v.object({
 	delivered: v.optional(v.number()),
 	/** When a scheduled send is due. */
 	due: v.optional(v.number()),
-	/** Unicorn Email's reason, as the publisher was given it. */
+	/** Unicorn Email's reason, as the publisher was given it, or what was written about a case. */
 	reason: v.optional(v.string())
 });
 
@@ -155,6 +160,61 @@ async function promotionEntries(
 	];
 }
 
+async function caseEntries(
+	ctx: QueryCtx,
+	publisherId: Id<'publishers'>,
+	n: number
+): Promise<Entry[]> {
+	const cases = await ctx.db
+		.query('reportCases')
+		.withIndex('by_publisher_status', (q) => q.eq('publisherId', publisherId))
+		.collect();
+	return cases
+		.sort((a, b) => b._creationTime - a._creationTime)
+		.slice(0, n)
+		.flatMap(({ _id, _creationTime, promotionId, closed, escalation }) => {
+			const about = { group: 'promotions' as const, promotionId };
+			return [
+				{
+					...about,
+					key: `${_id}:opened`,
+					// Only the day, as a brand isn't told when a report was made: its middle, or
+					// before what was done about it.
+					at: Math.min(
+						dayOf(_creationTime) + 12 * 60 * 60_000,
+						(closed?.at ?? Infinity) - 1,
+						(escalation?.at ?? Infinity) - 1
+					),
+					action: 'case.opened' as const
+				},
+				...(closed
+					? [
+							{
+								...about,
+								key: `${_id}:closed`,
+								at: closed.at,
+								action: 'case.closed' as const,
+								actorId: closed.by,
+								reason: closed.reply
+							}
+						]
+					: []),
+				...(escalation
+					? [
+							{
+								...about,
+								key: `${_id}:escalated`,
+								at: escalation.at,
+								action: 'case.escalated' as const,
+								actorId: escalation.by,
+								reason: escalation.message
+							}
+						]
+					: [])
+			];
+		});
+}
+
 async function teamEntries(
 	ctx: QueryCtx,
 	publisherId: Id<'publishers'>,
@@ -243,6 +303,9 @@ export const list = query({
 		const found = await Promise.all([
 			all || show === 'promotions'
 				? promotionEntries(ctx, publisherId, limit + 1, show === 'yours' ? user._id : undefined)
+				: [],
+			(all || show === 'promotions') && canModerate(membership.role)
+				? caseEntries(ctx, publisherId, maxActivity)
 				: [],
 			all || show === 'team' ? teamEntries(ctx, publisherId, n, isManager(membership.role)) : [],
 			all || show === 'decisions' ? decisionEntries(ctx, publisherId, n) : []

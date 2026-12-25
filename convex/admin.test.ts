@@ -679,11 +679,11 @@ describe('reports', () => {
 		});
 		await as('second').mutation(api.inbox.report, {
 			deliveryId: second,
-			reason: 'Spam or misleading'
+			reason: 'Scam or misleading'
 		});
 
 		const stored = await ids.t.run((ctx) => ctx.db.query('promotionReports').collect());
-		expect(stored.map((r) => r.reason)).toEqual(['Impersonation', 'Spam or misleading']);
+		expect(stored.map((r) => r.reason)).toEqual(['Impersonation', 'Scam or misleading']);
 		expect(stored[0].note).toBe('Not the real shop');
 
 		const rows = await admin.query(api.admin.queue, {});
@@ -693,11 +693,12 @@ describe('reports', () => {
 				promotionId,
 				title: 'Oak table',
 				publisher: 'Alder & Oak',
-				why: ['2 reports: Impersonation (1), Spam or misleading (1)']
+				why: ['2 reports: Impersonation (1), Scam or misleading (1)']
 			})
 		]);
 		expect(JSON.stringify(rows)).not.toContain('reporterId');
-		expect(JSON.stringify(rows)).not.toContain('Not the real shop');
+		// What they wrote is for Unicorn Email's moderators (design 38).
+		expect(rows[0].notes).toEqual(['Not the real shop']);
 		expect((await admin.query(api.admin.promotion, { promotionId }))!.reports).toBe(2);
 		expect(
 			(await admin.query(api.admin.publisher, { publisherId: alderOak }))!.promotions[0].reports
@@ -722,15 +723,15 @@ describe('reports', () => {
 
 		await as('second').mutation(api.inbox.report, {
 			deliveryId: second,
-			reason: 'Spam or misleading'
+			reason: 'Scam or misleading'
 		});
 		expect((await admin.query(api.admin.queue, {})).map((item) => item.why)).toEqual([
-			['1 report: Spam or misleading (1)']
+			['1 report: Scam or misleading (1)']
 		]);
 		await admin.mutation(api.admin.keep, { promotionId });
 		await admin.mutation(api.admin.undoKeep, { promotionId });
 		expect((await admin.query(api.admin.queue, {})).map((item) => item.why)).toEqual([
-			['1 report: Spam or misleading (1)']
+			['1 report: Scam or misleading (1)']
 		]);
 		const actions = await ids.t.run(async (ctx) =>
 			(await ctx.db.query('auditEvents').collect()).map((event) => event.action)

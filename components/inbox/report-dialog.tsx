@@ -1,8 +1,9 @@
 'use client';
 
-// A subscriber reports a promotion to Unicorn Email's admins, in the shape of the admin's reason
+// A subscriber reports a promotion, to its publisher first when it's something the publisher can
+// put right (design 38), else to Unicorn Email, in the shape of the admin's reason
 // dialog (issue 54; the owner's choice, noted under design 09): a reason from a list and an
-// optional note. The publisher never learns who reported it.
+// optional note. The publisher never learns who reported it, or what they wrote.
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { isMinorReason } from '@/convex/lib/reportRouting';
 import { rateLimitRefusal } from '@/lib/rate-limits';
 import {
 	isReportReason,
@@ -82,7 +84,9 @@ function ReportForm({
 			<DialogHeader>
 				<DialogTitle>Report this promotion?</DialogTitle>
 				<DialogDescription>
-					Unicorn Email’s admins will look at it. {publisher} won’t see who reported it.
+					{reason && isMinorReason(reason)
+						? `${publisher} may be asked to put it right. They see the reason, never who you are or your note.`
+						: `Unicorn Email will look at it. ${publisher} won’t see who reported it.`}
 				</DialogDescription>
 			</DialogHeader>
 			<div className="grid gap-2">

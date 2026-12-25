@@ -38,6 +38,8 @@ Decisions locked for the MVP:
 | Follow / unfollow publishers; read, favorite, archive, delete, restore | As subscriber                   | As subscriber           | Yes        | No (sign up first)   |
 | Compose / reply / forward                                              | No                              | No                      | No         | No                   |
 
+Brand admins and Moderators of both kinds came later: see [Phase 8](#phase-8--full-moderation-and-admin) and [Phase 9](#phase-9--publisher-growth-and-insight).
+
 Authorization rules:
 
 1. Clerk establishes identity; Convex tables (`platformRoles`, `publisherMemberships`) establish permissions. Never trust a role claim from the client.
@@ -212,6 +214,10 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 - Moderation queue fed by subscriber reports and automated prepublish flags; optional `pending_review` gate for new publishers.
 - Publisher verification workflow and verified badge; admin user management; audit log filters/export; step-up auth for privileged actions (Clerk reverification).
 - Publisher-facing notices: rejection reasons, appeal.
+- Moderators (design 38), so the work is shared. All of it is in the Moderator inbox at `/moderation`:
+  - A **Brand Moderator** (`moderator` in `publisherMemberships`), with the owner and admins, answers minor reports about the brand's own promotions: closes the case, saying what was done, or sends it to Unicorn Email. They can also design and publish. They see the reason, how many and the day, never who reported it or their note.
+  - A **Site Moderator** (`moderator` in `platformRoles`) decides reports, flagged promotions and held sends for every brand except those whose team they're on. Verification, suspensions, appeals and people stay with SuperAdmins, who give the role on Users.
+  - Which reports go where, and when a case leaves its brand by itself: `convex/lib/reportRouting.ts`.
 
 **Acceptance:** a reported promotion can be reviewed, taken down and appealed with a full audit trail; unverified publishers can't publish without review.
 
@@ -219,7 +225,7 @@ Each post-MVP phase gets its own milestone and issues on the board (labelled `po
 
 - Privacy-preserving analytics: delivered / opened / expanded / favorited / unfollowed as aggregates only, minimum-cohort threshold, no per-subscriber view.
 - Shareable follow links and an embeddable follow button (public brand pages and the directory moved before launch, see [Public brand pages](#public-brand-pages-before-launch)).
-- Teams: invite members, roles (`owner`, `publisher_admin`, `designer`), switch between publishers.
+- Teams: invite members, roles (`owner`, `publisher_admin`, `moderator`, `designer`), switch between publishers.
 - Template gallery: starter templates, duplicate across promotions, reusable snippets.
 
 **Acceptance:** analytics never expose an individual subscriber; a new user can go from a shared link to following a publisher in one flow; role changes are audited.

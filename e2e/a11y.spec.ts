@@ -127,7 +127,9 @@ test('studio screens', async ({ page }) => {
 		'/studio/promotions',
 		'/studio/templates',
 		'/studio/assets',
-		'/activity'
+		'/activity',
+		// The designer is their brand's owner, so they answer its reports.
+		'/moderation'
 	]) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');

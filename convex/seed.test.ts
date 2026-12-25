@@ -63,7 +63,9 @@ test('seeds one admin, eight publishers, four with a designer each, and three su
 	});
 	expect(await as('admin').query(api.users.access, {})).toEqual({
 		superAdmin: true,
-		publisherMember: false
+		siteModerator: false,
+		publisherMember: false,
+		brandModerator: false
 	});
 	expect(
 		(await as('admin').query(api.admin.publishers, {}))
@@ -82,13 +84,17 @@ test('seeds one admin, eight publishers, four with a designer each, and three su
 	] as const) {
 		expect(await as(designer).query(api.users.access, {})).toEqual({
 			superAdmin: false,
-			publisherMember: true
+			siteModerator: false,
+			publisherMember: true,
+			brandModerator: true
 		});
 	}
 	for (const subscriber of ['subscriberOne', 'subscriberTwo', 'coreFlowSubscriber'] as const) {
 		expect(await as(subscriber).query(api.users.access, {})).toEqual({
 			superAdmin: false,
-			publisherMember: false
+			siteModerator: false,
+			publisherMember: false,
+			brandModerator: false
 		});
 	}
 });

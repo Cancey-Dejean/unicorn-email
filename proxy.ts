@@ -3,8 +3,7 @@ import { NextResponse } from 'next/server';
 import { accessFor, landingPath } from '@/lib/access';
 
 // The private areas: the subscriber's inbox, Subscriptions, Account and Guides, the studio and a
-// brand's Activity, and admin's
-// Applications (`/admin`), Moderation and Users. Brands
+// brand's Activity, Moderator, and admin's Applications (`/admin`) and Users. Brands
 // (`/brands`) is open to everyone, and `/discover` redirects there (`next.config.ts`).
 // Signed-out requests go to sign-in and come back afterwards; which persona may open which area
 // is checked by each route group's layout (`AppShell`), and again by every Convex function

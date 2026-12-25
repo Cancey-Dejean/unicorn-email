@@ -39,11 +39,17 @@ export const planLimit = v.object({
 export const membershipRole = v.union(
 	v.literal('owner'),
 	v.literal('publisher_admin'),
+	/** Answers readers' reports about the brand, and designs (design 38). */
+	v.literal('moderator'),
 	v.literal('designer')
 );
 
 /** The roles an invite can give: never owner. */
-export const invitableRole = v.union(v.literal('publisher_admin'), v.literal('designer'));
+export const invitableRole = v.union(
+	v.literal('publisher_admin'),
+	v.literal('moderator'),
+	v.literal('designer')
+);
 
 /** Where an invite is (issue 69): `waiting` for the invitee, then one of the others. */
 export const inviteStatus = v.union(
@@ -90,6 +96,16 @@ export const auditAction = v.union(
 	v.literal('appeal.upheld'),
 	v.literal('appeal.reversed')
 );
+
+/** Where a brand's case is (design 38): see `reportCases`. */
+export const caseStatus = v.union(
+	v.literal('open'),
+	v.literal('closed'),
+	v.literal('escalated'),
+	v.literal('decided')
+);
+/** Why a case went to Unicorn Email: the brand sent it, ran out of time, or more readers reported it. */
+export const caseEscalation = v.union(v.literal('sent'), v.literal('overdue'), v.literal('more'));
 
 /** Where an appeal is (issue 66): `waiting` for an admin, then `upheld` or `reversed`. */
 export const appealStatus = v.union(
@@ -225,10 +241,21 @@ export default defineSchema({
 		.index('by_deleted_name', ['deletedAt', 'name'])
 		.searchIndex('search_text', { searchField: 'searchText' }),
 
-	/** Platform-wide roles. Having a row is what makes someone a SuperAdmin. */
+	/**
+	 * Platform-wide roles: a SuperAdmin runs the site, and a moderator (design 38, "Site Moderator")
+	 * decides about promotions of every brand but their own.
+	 */
 	platformRoles: defineTable({
 		userId: v.id('users'),
-		role: v.literal('superadmin')
+		role: v.union(v.literal('superadmin'), v.literal('moderator'))
+	}).index('by_user', ['userId']),
+
+	/** Who made someone a Site Moderator, or took it away (design 38). Append-only. */
+	platformRoleEvents: defineTable({
+		actorId: v.id('users'),
+		userId: v.id('users'),
+		role: v.literal('moderator'),
+		granted: v.boolean()
 	}).index('by_user', ['userId']),
 
 	publishers: defineTable({
@@ -615,7 +642,7 @@ export default defineSchema({
 
 	/**
 	 * A subscriber's report of a promotion they received (issue 54), at most one per subscriber
-	 * and promotion: see `inbox.report`. Read only by admins; publishers never see who reported.
+	 * and promotion: see `inbox.report`. Publishers never see who reported, or the note.
 	 */
 	promotionReports: defineTable({
 		promotionId: v.id('promotions'),
@@ -624,10 +651,50 @@ export default defineSchema({
 		/** The revision they were reading. */
 		revisionId: v.id('publicationRevisions'),
 		reason: v.string(),
-		note: v.optional(v.string())
+		note: v.optional(v.string()),
+		/** The brand's case it went to first (design 38). Absent for one Unicorn Email looks at. */
+		caseId: v.optional(v.id('reportCases'))
 	})
 		.index('by_promotion_reporter', ['promotionId', 'reporterId'])
-		.index('by_reporter', ['reporterId']),
+		.index('by_reporter', ['reporterId'])
+		.index('by_case', ['caseId']),
+
+	/**
+	 * Minor reports about one promotion, for its brand to answer (design 38). `open` until the brand
+	 * closes it or it goes to Unicorn Email (`escalated`); `decided` once Unicorn Email has kept the
+	 * promotion or taken it down. At most one that isn't decided per promotion: `lib/reportCases.ts`.
+	 */
+	reportCases: defineTable({
+		promotionId: v.id('promotions'),
+		publisherId: v.id('publishers'),
+		status: caseStatus,
+		/** When it goes to Unicorn Email by itself, if it's still open. */
+		dueAt: v.number(),
+		/** How the brand closed it. Kept when it's escalated later. */
+		closed: v.optional(v.object({ by: v.id('users'), at: v.number(), reply: v.string() })),
+		/** Readers who reported it after that. */
+		reportsSinceClosed: v.optional(v.number()),
+		escalation: v.optional(
+			v.object({
+				why: caseEscalation,
+				at: v.number(),
+				/** When someone at the brand sent it: who, and what they wrote. */
+				by: v.optional(v.id('users')),
+				message: v.optional(v.string())
+			})
+		),
+		decision: v.optional(
+			v.object({
+				outcome: v.union(v.literal('kept'), v.literal('removed')),
+				at: v.number(),
+				/** Where it was before, for an undo. */
+				before: v.union(v.literal('open'), v.literal('closed'), v.literal('escalated'))
+			})
+		)
+	})
+		.index('by_promotion', ['promotionId'])
+		.index('by_publisher_status', ['publisherId', 'status'])
+		.index('by_status', ['status']),
 
 	/**
 	 * Designer-authored HTML and CSS (issue 41). Without `promotionId` it is a template in the

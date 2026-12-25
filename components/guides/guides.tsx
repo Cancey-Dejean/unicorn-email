@@ -1,6 +1,7 @@
 // The guides at `/guides`: short how-tos, written with the exact words of the screens they are
 // about. Change a guide with its screen: these are `components/studio/team/team.tsx` and
 // `components/team/join-page.tsx`.
+import { caseDays, reportsAfterClosing } from '@/convex/lib/reportRouting';
 import { roleInfo } from '@/convex/lib/team';
 
 export type Guide = {
@@ -98,8 +99,44 @@ export const guides: Guide[] = [
 			</>
 		],
 		page: team
+	},
+	{
+		id: 'moderators',
+		title: 'Let someone answer reports',
+		tab: 'Moderators',
+		about:
+			'A moderator answers what readers report about the brand’s promotions, and can make and publish them too.',
+		who: whoInvites,
+		steps: [
+			openTeam,
+			<>
+				Go to <Ui>Team</Ui>. Open the role menu beside their name and choose <Ui>Moderator</Ui>. If
+				they aren’t on the team yet, invite them with that role instead.
+			</>,
+			<>
+				They open <Ui>Moderator</Ui> in the sidebar, which has a dot while reports are waiting. We
+				also email them about each new case.
+			</>,
+			<>
+				They put the promotion right if it needs it, say what they did, and choose{' '}
+				<Ui>Close the case</Ui>. If it’s not something they can settle, they choose{' '}
+				<Ui>Send to Unicorn Email</Ui>.
+			</>
+		],
+		notes: [
+			'The owner and admins can answer reports too. Designers don’t see them.',
+			`Nobody at the brand sees who reported a promotion or what they wrote: only the reason, how many and the day.`,
+			`A case goes to Unicorn Email by itself after ${caseDays} days, or when ${reportsAfterClosing} more readers report the promotion after it was closed.`,
+			'Serious reports, such as a scam, go straight to Unicorn Email. So do all reports about a brand that isn’t verified, or a promotion that reached only a few people.'
+		],
+		page: team
 	}
 ];
 
 /** What each role can do, for the table the guides share. */
-export const roles = [roleInfo.owner, roleInfo.publisher_admin, roleInfo.designer];
+export const roles = [
+	roleInfo.owner,
+	roleInfo.publisher_admin,
+	roleInfo.moderator,
+	roleInfo.designer
+];

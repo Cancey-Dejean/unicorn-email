@@ -156,8 +156,7 @@ describe('inviting', () => {
 			to: 'sol@fieldwork.design',
 			publisherName: 'Alder & Oak',
 			inviterName: 'Maya Lindqvist',
-			roleSentence:
-				'As a designer you can make, edit and publish promotions, and see their reports.'
+			roleSentence: 'As a designer you can make, edit and publish promotions, and see how they did.'
 		});
 		// Emailed again since: the older queued email has nothing to send.
 		vi.advanceTimersByTime(1000);

@@ -90,7 +90,7 @@ export const team = query({
 			.query('publisherMemberships')
 			.withIndex('by_publisher_user', (q) => q.eq('publisherId', publisherId))
 			.collect();
-		const order = { owner: 0, publisher_admin: 1, designer: 2 } as const;
+		const order = { owner: 0, publisher_admin: 1, moderator: 2, designer: 3 } as const;
 		const members = (
 			await Promise.all(
 				memberships.map(async (m) => {
@@ -124,7 +124,7 @@ export const team = query({
 });
 
 /**
- * Invite someone by email, as an admin or designer. Inviting an address already waiting changes
+ * Invite someone by email, as an admin, moderator or designer. Inviting an address already waiting changes
  * its role and emails it again. Owner and admins only; limited per publisher, and refused with
  * `PLAN_LIMIT` when the plan has no seat left (issue 78).
  */
@@ -253,7 +253,7 @@ async function changeableMember(
 	return membership;
 }
 
-/** Make another member an admin or a designer. Owner and admins only; never the owner. */
+/** Make another member an admin, moderator or designer. Owner and admins only; never the owner. */
 export const setRole = mutation({
 	args: { publisherId: v.id('publishers'), userId: v.id('users'), role: invitableRole },
 	returns: v.null(),

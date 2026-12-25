@@ -196,7 +196,7 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 		const report = subscriber.getByRole('dialog', { name: 'Report this promotion?' });
 		await expect(report.getByRole('button', { name: 'Report', exact: true })).toBeDisabled();
 		await report.getByRole('combobox', { name: 'Reason' }).click();
-		await subscriber.getByRole('option', { name: 'Spam or misleading' }).click();
+		await subscriber.getByRole('option', { name: 'Scam or misleading' }).click();
 		await report.getByRole('textbox', { name: /Note/ }).fill('Checked by the core flow e2e test');
 		await report.getByRole('button', { name: 'Report', exact: true }).click();
 		await expect(report).toBeHidden();
@@ -207,19 +207,17 @@ test('create, preview, publish, follow, receive, read, favorite and archive', as
 
 		// An admin takes it down: an open reader says it was removed, and it leaves every folder.
 		admin = await signedIn(browser, 'admin');
-		// It is in the moderation queue (issue 64), one item at a time: skip on until it shows.
+		// It is in the moderation queue (issue 64), in the list for all brands.
 		await admin.goto('/moderation');
-		const review = admin.getByRole('complementary', { name: 'Review' });
-		await expect(review).toBeVisible();
-		// Earlier runs on the shared dev deployment leave items ahead of it, oldest first.
-		const next = review.getByRole('button', { name: 'Skip to the next' });
-		while ((await review.getByRole('heading', { level: 2 }).textContent()) !== title) {
-			if (await next.isDisabled()) break;
-			await next.click();
-		}
+		await admin
+			.getByRole('navigation', { name: 'Reports' })
+			.getByRole('button')
+			.filter({ hasText: title })
+			.click();
+		const review = admin.getByRole('region', { name: 'Report' });
 		await expect(review.getByRole('heading', { level: 2 })).toHaveText(title);
 		await expect(review).toContainText('Reported');
-		await expect(review).toContainText('1 report: Spam or misleading (1)');
+		await expect(review).toContainText('1 report: Scam or misleading (1)');
 		await expect(review.getByRole('button', { name: 'Keep it' })).toBeVisible();
 		await admin.goto('/admin');
 		await admin
