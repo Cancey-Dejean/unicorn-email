@@ -49,7 +49,9 @@ const listedAsset = v.object({
 	/** Templates and promotion drafts whose working copy uses it. */
 	usedIn: v.number(),
 	/** Whether a published promotion shows it, so it can't be deleted. */
-	published: v.boolean()
+	published: v.boolean(),
+	/** Whether any promotion uses it, in its draft or a published version: see `promotions`. */
+	inPromotion: v.boolean()
 });
 
 /**
@@ -200,12 +202,83 @@ export const list = query({
 		]);
 		return assets.map((asset) => {
 			const path = assetPath(asset._id);
+			const using = templates.filter((template) => uses(template, path));
+			const published = artifacts.some((artifact) => uses(artifact, path));
 			return {
 				...row(asset),
-				usedIn: templates.filter((template) => uses(template, path)).length,
-				published: artifacts.some((artifact) => uses(artifact, path))
+				usedIn: using.length,
+				published,
+				inPromotion: published || using.some((template) => template.promotionId !== undefined)
 			};
 		});
+	}
+});
+
+/**
+ * The promotions that use an asset, newest first, and which part of each does: the version
+ * followers have, else the draft, else only an earlier version or a test send. Gallery templates
+ * aren't promotions, so they're left out. Empty once the asset is deleted.
+ */
+export const promotions = query({
+	args: { assetId: v.id('assets') },
+	returns: v.array(
+		v.object({
+			_id: v.id('promotions'),
+			title: v.string(),
+			/** The promotion's draft, which the editor opens. */
+			draftId: v.optional(v.id('templates')),
+			where: v.union(v.literal('current'), v.literal('draft'), v.literal('earlier'))
+		})
+	),
+	handler: async (ctx, { assetId }) => {
+		const asset = await ctx.db.get(assetId);
+		if (asset === null) return [];
+		const { publisherId } = asset;
+		await requirePublisherMember(ctx, publisherId);
+		const path = assetPath(assetId);
+		const [promotions, templates, artifacts] = await Promise.all([
+			ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.order('desc')
+				.collect(),
+			ctx.db
+				.query('templates')
+				.withIndex('by_publisher_promotion', (q) => q.eq('publisherId', publisherId))
+				.collect(),
+			ctx.db
+				.query('renderArtifacts')
+				.withIndex('by_publisher_hash', (q) => q.eq('publisherId', publisherId))
+				.collect()
+		]);
+		const drafts = new Map(templates.map((template) => [template.promotionId, template]));
+		const showing = new Set(artifacts.filter((a) => uses(a, path)).map((a) => a._id));
+		const rows = await Promise.all(
+			promotions.map(async (promotion) => {
+				const draft = drafts.get(promotion._id);
+				// Only a published use needs the revisions read.
+				const revisions = showing.size
+					? await ctx.db
+							.query('publicationRevisions')
+							.withIndex('by_promotion_number', (q) => q.eq('promotionId', promotion._id))
+							.collect()
+					: [];
+				const shown = revisions.filter(
+					(r) =>
+						showing.has(r.artifactId) ||
+						(r.interactiveArtifactId !== undefined && showing.has(r.interactiveArtifactId))
+				);
+				const where = shown.some((r) => r._id === promotion.currentRevisionId)
+					? ('current' as const)
+					: draft && uses(draft, path)
+						? ('draft' as const)
+						: shown.length
+							? ('earlier' as const)
+							: undefined;
+				return where && { _id: promotion._id, title: promotion.title, draftId: draft?._id, where };
+			})
+		);
+		return rows.filter((r) => r !== undefined);
 	}
 });
 

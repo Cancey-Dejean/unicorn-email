@@ -413,6 +413,7 @@ export function TemplateEditorScreen({ templateId }: { templateId: string }) {
 		<>
 			<ImagesSheet
 				publisherId={editor.template.publisherId}
+				templateId={editor.template._id}
 				onInsert={(text, select) => {
 					if (controls.current) controls.current.insertHtml(text, select);
 					// With only the preview showing, the image goes at the top of the HTML.

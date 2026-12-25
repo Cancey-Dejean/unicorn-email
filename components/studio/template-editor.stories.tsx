@@ -50,6 +50,16 @@ const meta = {
 					'templates:preparePreview': { ok: true },
 					'templates:interactivePreviewLink': { reason: 'not-set-up' },
 					'assets:list': parameters.assets ?? [],
+					'assets:promotions': [
+						{ _id: 'promotion', title: 'Interactive test', draftId: 'template', where: 'current' },
+						{ _id: 'two', title: 'Interactive Test 2', draftId: 'draft-two', where: 'draft' },
+						{
+							_id: 'three',
+							title: 'Autumn table settings, with a title too long for one line',
+							draftId: 'draft-three',
+							where: 'earlier'
+						}
+					],
 					'snippets:list': [],
 					'topics:list': { topics: [] },
 					'campaigns:forDraft': {
@@ -87,7 +97,8 @@ export const ManyImages: Story = {
 			size: 48_000 + i * 1000,
 			url: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=',
 			published: false,
-			usedIn: 0
+			usedIn: 0,
+			inPromotion: i % 3 === 0
 		}))
 	}
 };

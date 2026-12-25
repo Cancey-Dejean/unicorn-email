@@ -94,7 +94,7 @@ describe('register', () => {
 			url: `/assets/${asset._id}`
 		});
 		expect(await as('designer').query(api.assets.list, { publisherId: alderOak })).toEqual([
-			{ ...asset, usedIn: 0, published: false }
+			{ ...asset, usedIn: 0, published: false, inPromotion: false }
 		]);
 	});
 
@@ -277,6 +277,8 @@ describe('serving and deleting', () => {
 			['unused', 1, false],
 			['used', 0, true]
 		]);
+		// A gallery template isn't a promotion.
+		expect(listed.map((a) => a.inPromotion)).toEqual([false, true]);
 
 		expect(await failure(as('designer').mutation(api.assets.remove, { assetId: used._id }))).toBe(
 			'IN_USE'
@@ -336,5 +338,68 @@ describe('serving and deleting', () => {
 		expect(await failure(as('designer').mutation(api.assets.remove, { assetId: image._id }))).toBe(
 			'IN_USE'
 		);
+	});
+
+	test('lists the promotions that use an image, and which part of each does', async () => {
+		const { t, as, upload, alderOak, designer } = await seed();
+		const image = await as('designer').action(api.assets.register, {
+			publisherId: alderOak,
+			storageId: await upload(png),
+			name: 'table'
+		});
+		const shows = `<img src="https://site.example${image.url}" alt="Table">`;
+		const used = () => as('designer').query(api.assets.promotions, { assetId: image._id });
+		expect(await used()).toEqual([]);
+
+		await t.run(async (ctx) => {
+			const promotion = async (title: string, versions: string[], draft: string) => {
+				const promotionId = await ctx.db.insert('promotions', {
+					publisherId: alderOak,
+					title,
+					createdBy: designer,
+					status: 'active'
+				});
+				for (const html of versions) {
+					const artifactId = await storeArtifact(ctx, { publisherId: alderOak, html, css: '' });
+					await publishRevision(ctx, {
+						promotionId,
+						artifactId,
+						title,
+						preheader: '',
+						publishedBy: designer
+					});
+				}
+				await ctx.db.insert('templates', {
+					publisherId: alderOak,
+					promotionId,
+					name: title,
+					html: draft,
+					css: '',
+					version: 1,
+					createdBy: designer,
+					updatedBy: designer,
+					updatedAt: 0
+				});
+			};
+			await promotion('Sent', [shows], shows);
+			await promotion('Replaced', [shows, '<p>New</p>'], '<p>New</p>');
+			await promotion('Draft', [], shows);
+			await promotion('Added since', ['<p>Old</p>'], shows);
+			await promotion('Without it', ['<p>Old</p>'], '<p>Old</p>');
+		});
+		const rows = await used();
+		expect(rows.map((r) => [r.title, r.where])).toEqual([
+			['Added since', 'draft'],
+			['Draft', 'draft'],
+			['Replaced', 'earlier'],
+			['Sent', 'current']
+		]);
+		expect(rows.every((r) => r.draftId !== undefined)).toBe(true);
+
+		for (const person of ['subscriber', 'other-designer']) {
+			expect(await failure(as(person).query(api.assets.promotions, { assetId: image._id }))).toBe(
+				'FORBIDDEN'
+			);
+		}
 	});
 });
