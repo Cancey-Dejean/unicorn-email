@@ -1,6 +1,6 @@
 import { convexTest } from 'convex-test';
 import { ConvexError } from 'convex/values';
-import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { deliver } from './deliveries';
@@ -393,6 +393,53 @@ describe('takedown', () => {
 			);
 		}
 		expect((await ids.t.run((ctx) => ctx.db.get(promotionId)))!.status).toBe('active');
+	});
+
+	test('a brand’s page lists every published promotion and event under its own name', async () => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		onTestFinished(() => void vi.useRealTimers());
+		const ids = await seed();
+		const { t, admin, alderOak } = ids;
+		const promotionIds: Id<'promotions'>[] = [];
+		for (const title of ['Oak table', 'Oak chair', 'Oak shelf']) {
+			vi.advanceTimersByTime(1000);
+			const { promotionId, revisionId, deliveryId } = await published(ids);
+			await t.run((ctx) => ctx.db.patch(revisionId, { title }));
+			if (title === 'Oak chair') {
+				await ids
+					.as('subscriber')
+					.mutation(api.inbox.report, { deliveryId, reason: 'Impersonation' });
+			}
+			promotionIds.push(promotionId);
+		}
+		const [table, chair] = promotionIds;
+		await t.run(async (ctx) => {
+			const { createdBy, publisherId } = (await ctx.db.get(table))!;
+			await ctx.db.insert('promotions', {
+				publisherId,
+				title: 'Unfinished',
+				createdBy,
+				status: 'active'
+			});
+		});
+		await admin.mutation(api.admin.takeDown, { promotionId: table, reason: 'Legal request' });
+		await admin.mutation(api.admin.restore, { promotionId: table });
+		await admin.mutation(api.admin.takeDown, { promotionId: chair, reason: 'Impersonation' });
+		await admin.mutation(api.admin.suspend, { publisherId: alderOak, reason: 'Impersonation' });
+
+		const detail = (await admin.query(api.admin.publisher, { publisherId: alderOak }))!;
+		// Newest first, without the draft.
+		expect(detail.promotions.map((p) => [p.title, p.status, p.reports])).toEqual([
+			['Oak shelf', 'active', 0],
+			['Oak chair', 'removed', 1],
+			['Oak table', 'active', 0]
+		]);
+		expect(detail.history.map((e) => [e.action, e.target, e.actor])).toEqual([
+			['publisher.suspended', 'Alder & Oak', 'Morgan Reyes'],
+			['promotion.removed', 'Oak chair', 'Morgan Reyes'],
+			['promotion.restored', 'Oak table', 'Morgan Reyes'],
+			['promotion.removed', 'Oak table', 'Morgan Reyes']
+		]);
 	});
 
 	test('the subscriber loses it everywhere, the records stay, and restoring brings it back', async () => {
