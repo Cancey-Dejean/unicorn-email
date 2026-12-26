@@ -1,7 +1,7 @@
 import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { ConvexError, v, type Infer } from 'convex/values';
 import { internal } from './_generated/api';
-import type { Doc, Id } from './_generated/dataModel';
+import type { Doc, Id, TableNames } from './_generated/dataModel';
 import {
 	action,
 	internalMutation,
@@ -114,26 +114,38 @@ const auditLine = v.object({
 	note: v.optional(v.string())
 });
 
+/** Reads documents by ID, each only once however often it's asked for. */
+function readOnce(ctx: Ctx) {
+	const reads = new Map<string, Promise<unknown>>();
+	return <T extends TableNames>(id: Id<T>) => {
+		const read = reads.get(id) ?? ctx.db.get(id);
+		reads.set(id, read);
+		return read as Promise<Doc<T> | null>;
+	};
+}
+
 /**
  * An event as a line of the log, with what is sensitive left out (issue 55): the actor by name
- * and never by email, no IDs beyond the event's own, and the note redacted.
+ * and never by email, no IDs beyond the event's own, and the note redacted. Pass one `readOnce`
+ * for many events about the same things.
  */
 export async function toAuditLine(
 	ctx: Ctx,
-	event: Doc<'auditEvents'>
+	event: Doc<'auditEvents'>,
+	get = readOnce(ctx)
 ): Promise<Infer<typeof auditLine>> {
-	const actor = await ctx.db.get(event.actorId);
-	const promotion = event.promotionId ? await ctx.db.get(event.promotionId) : null;
-	const revision = promotion?.currentRevisionId
-		? await ctx.db.get(promotion.currentRevisionId)
-		: null;
-	const publisher = (await ctx.db.get(event.publisherId))!;
+	const [actor, promotion, publisher] = await Promise.all([
+		get(event.actorId),
+		event.promotionId ? get(event.promotionId) : null,
+		get(event.publisherId)
+	]);
+	const revision = promotion?.currentRevisionId ? await get(promotion.currentRevisionId) : null;
 	return {
 		_id: event._id,
 		_creationTime: event._creationTime,
 		actor: actor?.name ?? 'An admin',
 		action: event.action,
-		target: revision?.title ?? promotion?.title ?? publisher.name,
+		target: revision?.title ?? promotion?.title ?? publisher!.name,
 		reason: event.reason,
 		note: event.note && redactNote(event.note)
 	};
@@ -527,37 +539,46 @@ export const publisher = query({
 		const publisher = await ctx.db.get(publisherId);
 		if (publisher === null) return null;
 
-		// Published promotions only, newest first; drafts are the publisher's own business.
-		const promotions = [];
-		for (const promotion of await ctx.db
-			.query('promotions')
-			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
-			.collect()) {
-			if (promotion.currentRevisionId === undefined) continue;
-			const revision = (await ctx.db.get(promotion.currentRevisionId))!;
-			promotions.push({
-				_id: promotion._id,
-				title: revision.title,
-				status: promotion.status,
-				publishedAt: revision.publishedAt,
-				reports: await reportCount(ctx, promotion._id)
-			});
-		}
-		promotions.sort((a, b) => b.publishedAt - a.publishedAt);
-
-		const events = await ctx.db
-			.query('auditEvents')
-			.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
-			.order('desc')
-			.collect();
-		const history = await Promise.all(events.map((event) => toAuditLine(ctx, event)));
+		// A busy brand has hundreds of promotions and events, and this runs again after each change
+		// to them, so it reads them together and each only once.
+		const get = readOnce(ctx);
+		const [all, events, followers] = await Promise.all([
+			ctx.db
+				.query('promotions')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.collect(),
+			ctx.db
+				.query('auditEvents')
+				.withIndex('by_publisher', (q) => q.eq('publisherId', publisherId))
+				.order('desc')
+				.collect(),
+			followerCount(ctx, publisherId)
+		]);
+		const [published, history] = await Promise.all([
+			Promise.all(
+				all.map(async ({ _id, status, currentRevisionId }) => {
+					// Drafts are the publisher's own business.
+					if (currentRevisionId === undefined) return null;
+					const [revision, reports] = await Promise.all([
+						get(currentRevisionId),
+						reportCount(ctx, _id)
+					]);
+					const { title, publishedAt } = revision!;
+					return { _id, title, status, publishedAt, reports };
+				})
+			),
+			Promise.all(events.map((event) => toAuditLine(ctx, event, get)))
+		]);
+		const promotions = published
+			.filter((promotion) => promotion !== null)
+			.sort((a, b) => b.publishedAt - a.publishedAt);
 
 		return {
 			...toRow(publisher),
 			description: publisher.description,
 			website: publisher.website,
 			cadence: publisher.cadence,
-			followers: await followerCount(ctx, publisherId),
+			followers,
 			promotions,
 			history
 		};
